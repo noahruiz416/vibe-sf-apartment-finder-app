@@ -16,7 +16,6 @@ The app collects listings by itself, so your computer doesn't need to be on. To 
 a Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), Node 24 or newer, and a cable.
 
 ```sh
-cd web
 npm ci
 npm run ios
 npx cap open ios
@@ -38,13 +37,11 @@ After pulling new code, run `npm run ios` and press Run again.
 
 ## Web app
 
-You need Python 3.11 and Node 24, or newer.
+You need Node 24 or newer.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e .
-(cd web && npm ci && npm run build)
-.venv/bin/vibe serve
+npm ci
+npm start
 ```
 
 Open http://localhost:8000. The first search takes about 40 seconds.
@@ -57,23 +54,24 @@ iPhone app and the web app keep separate data and don't sync.
 On a Mac or Linux computer, this collects listings every day at 7:00, whether or not Vibe is open:
 
 ```sh
-.venv/bin/vibe schedule 07:00
+npm run schedule 07:00
 ```
 
 It uses launchd on a Mac and cron on Linux. A Mac that is asleep at 7:00 runs the job when it
-wakes. Output goes to `data/refresh.log`, and `vibe schedule --off` removes the job.
+wakes. Output goes to `data/refresh.log`, and `npm run schedule off` removes the job.
 
 The iPhone app updates the first time you open it each day. iOS decides when an app may work in the
 background and often doesn't allow it, so Vibe doesn't rely on that. You can turn on a daily
 reminder in Settings.
 
-Both versions also have a **Refresh listings** button.
+Both versions also have a **Refresh** button and refresh every 6 hours while open. The **New** tab shows
+homes that turned up in the last 24 hours.
 
 ## Agents
 
 ### Ask agents from Vibe
 
-Add an agent in Settings, then press **Ask agents** above the list or on a single listing. If you
+Add an agent in Settings, then press **Ask agents** at the bottom of the screen or on a single listing. If you
 add several, they all answer the same question.
 
 Vibe talks to anything with an OpenAI-style `POST /chat/completions` endpoint, which includes
@@ -107,16 +105,11 @@ in the app's private storage on the iPhone.
 ### Let agents search Vibe
 
 Vibe is also an [MCP](https://modelcontextprotocol.io) server with one read-only tool,
-`search_listings`. It reads the web app's data, not the iPhone's. Install the extra package:
-
-```sh
-.venv/bin/pip install -e ".[mcp]"
-```
-
-Then add it to your harness, using the full path to this folder:
+`search_listings`. It reads the web app's data, not the iPhone's. Run `npm run build` once, then add
+this to your harness with the full path to this folder:
 
 ```json
-{"mcpServers": {"vibe": {"command": "/path/to/vibe-sf-apartment-finder-app/.venv/bin/vibe", "args": ["mcp"]}}}
+{"mcpServers": {"vibe": {"command": "node", "args": ["/path/to/vibe-sf-apartment-finder-app/build/main.js", "mcp"]}}}
 ```
 
 ## Where listings come from
@@ -153,24 +146,22 @@ before you host it or share it.
 
 ## Settings
 
-The web app works without any settings. To turn sources off, add a RentCast key or change how often
-it refreshes, copy `.env.example` to `.env` and edit it.
+None are required. To add a RentCast key or keep the data somewhere else, copy `.env.example` to
+`.env` and edit it.
 
 ## Working on the code
 
 ```sh
-.venv/bin/pip install -e ".[dev,mcp]"
-.venv/bin/pytest
-.venv/bin/ruff check .
-cd web
 npm test
 npm run test:live   # fetches the real sites
-npm run dev         # needs `vibe serve` running
+npm run dev         # reloads as you edit; needs `npm start` running too
 ```
 
-The Python code in `vibe/` serves the web app. The iPhone app can't run Python, so `web/src/engine/`
-does the same work in TypeScript. If you change how a source is read, change it in both places.
+- `src/engine/` collects, stores and searches listings. The iPhone app and the server both run it.
+- `src/` is the interface.
+- `server/` holds what only a computer needs: the web server, the daily job and MCP.
+- `ios/` is the Xcode project.
 
-To add a source, write a `fetch` function in `vibe/sources/` and `web/src/engine/sources/`, register
-it in the `__init__.py` and `index.ts` there, and add its name to `PREFERENCE` in `search.py` and
-`search.ts`. Tests use made-up listings. Please don't commit real ones.
+To add a source, write a `fetch` function in `src/engine/sources/`, list it in `index.ts` there, and add
+its name to `PREFERENCE` in `src/engine/search.ts`. Tests use made-up listings. Please don't commit
+real ones.

@@ -7,16 +7,9 @@
 
 # scraped listings and local state: never commit
 data/
-*.db
-*.db-*
-*.sqlite*
 
 # build and tooling
-__pycache__/
-*.egg-info/
-.venv/
-.pytest_cache/
-.ruff_cache/
 node_modules/
-dist/
+/dist/
+/build/
 .DS_Store
