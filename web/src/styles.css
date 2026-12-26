@@ -1,0 +1,109 @@
+:root {
+  --ink: #17262e;
+  --muted: #566871;
+  --fog: #e9eef0;
+  --line: #ccd6da;
+  --paper: #fff;
+  --accent: #b93a22; /* bridge paint */
+  --good: #1d6b4c;
+  --warn-bg: #fdf0d2;
+  --warn-ink: #6d4700;
+  font: 15px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--fog);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, input:not([type="checkbox"]) {
+  min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--paper);
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: inherit; }
+
+.app { height: 100dvh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 20px; padding: 12px 20px; background: var(--paper); }
+h1 { font: 800 28px/1 "Bricolage Grotesque Variable", system-ui; letter-spacing: -0.03em; color: var(--accent); }
+header input { flex: 1; min-width: 0; max-width: 520px; }
+.status { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--muted); white-space: nowrap; }
+
+.filters {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 0 20px 12px;
+  background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.group { display: flex; }
+.group button { border-radius: 0; margin-left: -1px; }
+.group button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.group button:last-child { border-radius: 0 8px 8px 0; }
+.money { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.money input { width: 88px; }
+button.plain { border-color: transparent; text-decoration: underline; }
+.more { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 12px 32px; max-height: 45dvh; overflow: auto; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0 0 4px; }
+fieldset label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.checks { columns: 190px; }
+small { color: var(--muted); }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(420px, 46%) 1fr; }
+.list { overflow-y: auto; padding: 12px 20px 40px; }
+.listbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.listbar > label { margin-left: auto; }
+.banner { background: var(--warn-bg); color: var(--warn-ink); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+.empty { padding: 48px 12px; text-align: center; color: var(--muted); }
+.show-more { display: block; margin: 0 auto; }
+
+.card { display: grid; grid-template-columns: 168px 1fr; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.photo { position: relative; padding: 0; border: 0; border-radius: 0; background: var(--fog); color: var(--muted); min-height: 150px; }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.body { padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.price { font: 700 20px/1.2 "Bricolage Grotesque Variable", system-ui; }
+.size { color: var(--muted); }
+.card h3 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; }
+.place, .muted { color: var(--muted); }
+.good { color: var(--good); }
+.warn { background: var(--warn-bg); color: var(--warn-ink); padding: 6px 8px; border-radius: 6px; font-size: 14px; }
+.note, .facts { font-size: 13px; color: var(--muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.facts b { color: var(--ink); }
+textarea { width: 100%; min-height: 56px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; }
+.offers { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+
+.map { z-index: 0; background: var(--fog); }
+.map.picking { cursor: crosshair; }
+.map .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.9) brightness(1.05); }
+.pill { display: grid; place-items: center; border-radius: 12px; background: var(--ink); color: #fff; font: 600 12px/1 system-ui; border: 1px solid #fff; }
+.pill.saved, .pill.active { background: var(--accent); }
+.near { display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--accent); font-size: 18px; border: 2px solid var(--accent); }
+.switch { display: none; }
+
+@media (max-width: 900px) {
+  header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
+  header input { order: 3; flex-basis: 100%; max-width: none; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; padding: 0 14px 10px; flex-shrink: 0; }
+  .filters:has(.more) { flex-wrap: wrap; overflow-y: auto; max-height: 60dvh; }
+  .more { grid-template-columns: 1fr; max-height: none; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .list { padding: 12px 14px 80px; }
+  .map { display: none; }
+  .show-map .map { display: block; }
+  .show-map .list { display: none; }
+  .switch { display: block; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; min-height: 44px; padding: 0 20px; z-index: 10; }
+  button, select, input:not([type="checkbox"]) { min-height: 40px; }
+}
+@media (max-width: 520px) {
+  .card { grid-template-columns: 1fr; }
+  .photo { min-height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
