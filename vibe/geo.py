@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
+import re
 import time
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 OPEN_DATA = "https://data.sfgov.org/resource"
-CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
+CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/addressbatch"
 INCIDENT_DAYS = 90
 MILE = 1609.344
 
@@ -45,6 +48,9 @@ class Neighborhoods:
 
     def __init__(self, geojson: dict):
         self.shapes = []
+        self.names = {
+            f["properties"]["nhood"].lower(): f["properties"]["nhood"] for f in geojson["features"]
+        }
         for feature in geojson["features"]:
             geometry = feature["geometry"]
             polygons = geometry["coordinates"]
@@ -138,11 +144,28 @@ class OpenData:
         return [(float(r["latitude"]), float(r["longitude"])) for r in rows]
 
 
-async def geocode(client, address: str) -> tuple[float, float] | None:
-    """US Census geocoder: free, no key. Only published listing addresses are sent."""
-    params = {"address": address, "benchmark": "Public_AR_Current", "format": "json"}
-    matches = (await client.get(CENSUS, params=params)).json()["result"]["addressMatches"]
-    if not matches:
-        return None
-    point = matches[0]["coordinates"]
-    return point["y"], point["x"]
+async def geocode(client, addresses: list[str]) -> dict[str, tuple[float, float] | None]:
+    """Look up many addresses in one request to the US Census batch geocoder.
+
+    It is free and needs no key. Only published listing addresses are sent.
+    """
+    upload = io.StringIO()
+    writer = csv.writer(upload)
+    for index, address in enumerate(addresses):
+        zipcode = re.search(r"\b\d{5}$", address)
+        street = address.split(",")[0]
+        writer.writerow([index, street, "San Francisco", "CA", zipcode[0] if zipcode else ""])
+    response = await client.request(
+        "POST",
+        CENSUS,
+        data={"benchmark": "Public_AR_Current"},
+        files={"addressFile": ("addresses.csv", upload.getvalue(), "text/csv")},
+        timeout=60,
+    )
+    found = dict.fromkeys(addresses)
+    # Columns: id, input, Match/No_Match/Tie, exactness, matched address, "lng,lat", ...
+    for row in csv.reader(io.StringIO(response.text)):
+        if len(row) > 5 and row[2] == "Match":
+            lng, lat = row[5].split(",")
+            found[addresses[int(row[0])]] = (float(lat), float(lng))
+    return found

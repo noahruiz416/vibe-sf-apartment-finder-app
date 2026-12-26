@@ -8,6 +8,7 @@ const PAGE = 40;
 const NEAR_KEY = "vibe.near";
 const BEDS = [["0", "Studio"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4+"]];
 const KINDS = [["apartment", "Apartments"], ["room", "Rooms"], ["sublet", "Sublets"], ["affordable", "Income-restricted"]];
+const FEATURES = [["laundry", "In-unit laundry"], ["parking", "Parking"], ["dishwasher", "Dishwasher"], ["outdoor", "Outdoor space"], ["furnished", "Furnished"]];
 const VIEWS = [["all", "All"], ["saved", "Saved"], ["hidden", "Hidden"]] as const;
 
 function storedNear(): api.Point | null {
@@ -69,7 +70,7 @@ export function App() {
       setVersion((v) => v + 1); // a refresh just finished: reload the list
       return;
     }
-    const timer = setInterval(loadMeta, 3000);
+    const timer = setInterval(loadMeta, 1500);
     return () => clearInterval(timer);
   }, [refreshing, loadMeta]);
 
@@ -98,9 +99,10 @@ export function App() {
     setSelected(id);
   };
 
+  const enabled = meta?.sources.filter((s) => s.enabled) ?? [];
   const problems = meta?.sources.filter((s) => s.enabled && s.ok === false) ?? [];
-  const extra = [filters.neighborhood, filters.source].filter((x) => x.length).length +
-    [filters.baths_min, filters.bart_max_m, filters.pets].filter(Boolean).length;
+  const extra = [filters.neighborhood, filters.source, filters.feature].filter((x) => x.length).length +
+    [filters.baths_min, filters.bart_max_m, filters.sqft_min, filters.hide_low, filters.pets].filter(Boolean).length;
   const isFiltered = api.toQuery({ ...filters, view: "all", sort: "newest" }).size > 0;
 
   return (
@@ -117,12 +119,12 @@ export function App() {
         <div className="status">
           <span>
             {refreshing
-              ? "Checking sources…"
+              ? `Checking sources: ${meta?.checked ?? 0} of ${enabled.length} done`
               : meta?.last_refresh
-                ? `Updated ${ago(meta.last_refresh)}`
+                ? `Updated ${ago(meta.last_refresh)}${meta.new_homes !== null ? `, ${meta.new_homes} new` : ""}`
                 : ""}
           </span>
-          <button onClick={refresh} disabled={refreshing}>Refresh</button>
+          <button onClick={refresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh listings"}</button>
         </div>
       </header>
 
@@ -151,6 +153,14 @@ export function App() {
             </button>
           ))}
         </div>
+        <select aria-label="Date posted" value={filters.max_age_days}
+          onChange={(e) => update({ max_age_days: e.target.value })}>
+          <option value="">Any date</option>
+          <option value="1">Last 24 hours</option>
+          <option value="3">Last 3 days</option>
+          <option value="7">Last week</option>
+          <option value="30">Last month</option>
+        </select>
         <button aria-expanded={more} onClick={() => setMore(!more)}>
           More filters{extra ? ` (${extra})` : ""}
         </button>
@@ -185,7 +195,7 @@ export function App() {
             </fieldset>
             <fieldset>
               <legend>Sources</legend>
-              {meta.sources.filter((s) => s.enabled).map((s) => (
+              {enabled.map((s) => (
                 <label key={s.name}>
                   <input type="checkbox" checked={filters.source.includes(s.name)}
                     onChange={() => update({ source: toggle(filters.source, s.name) })} />
@@ -195,10 +205,32 @@ export function App() {
             </fieldset>
             <fieldset>
               <legend>Must have</legend>
+              {FEATURES.map(([value, label]) => (
+                <label key={value}>
+                  <input type="checkbox" checked={filters.feature.includes(value)}
+                    onChange={() => update({ feature: toggle(filters.feature, value) })} />
+                  {label}
+                </label>
+              ))}
               <label>
                 <input type="checkbox" checked={filters.pets}
                   onChange={(e) => update({ pets: e.target.checked })} />
                 Pets allowed
+              </label>
+              <label>
+                <input type="checkbox" checked={filters.hide_low}
+                  onChange={(e) => update({ hide_low: e.target.checked })} />
+                Hide suspiciously cheap
+              </label>
+              <label>
+                Size{" "}
+                <select value={filters.sqft_min} onChange={(e) => update({ sqft_min: e.target.value })}>
+                  <option value="">Any</option>
+                  <option value="500">500+ sq ft</option>
+                  <option value="750">750+ sq ft</option>
+                  <option value="1000">1,000+ sq ft</option>
+                  <option value="1500">1,500+ sq ft</option>
+                </select>
               </label>
               <label>
                 Baths{" "}

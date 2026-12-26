@@ -9,7 +9,17 @@ import pytest
 
 from vibe.config import Settings
 from vibe.http import Blocked, Client
-from vibe.sources import appfolio, craigslist, dahlia, rentcast, rentdotcom, roomies
+from vibe.sources import (
+    apartmentlist,
+    appfolio,
+    avalonbay,
+    craigslist,
+    dahlia,
+    rentcast,
+    rentdotcom,
+    roomies,
+    spareroom,
+)
 
 DECODE = {
     "minPostingId": 8_000_000_000,
@@ -184,3 +194,55 @@ def test_rentcast_sends_key_in_header_only():
     [item] = run(rentcast.fetch, handler, Settings(rentcast_api_key="test-key")).listings
     assert item.price_min == 3000
     assert "test-key" not in repr(Settings(rentcast_api_key="test-key"))
+
+
+CARD = """<title>9 Apartments for Rent in San Francisco</title>
+<section data-card-gallery="true"><img title="Fog House" src="https://img.example/f.jpg">
+</section><section><div><section><h3><a href="/ca/san-francisco/fog-house">Fog House<span> (opens
+in new tab)</span></a></h3></section><template id="P:1f"></template>
+<div><span>$2,900+<!-- -->/mo</span><span>12<!-- -->-mo lease</span></div></div>
+<div><div>3 units available</div><div>Studio • 2 bed</div></div>
+<div><div>Amenities</div>
+<div>In unit laundry, Dishwasher, Pet friendly + more</div></div></section>
+<div hidden id="S:1f"><address>5 Example Street, San Francisco, CA 94109</address></div>"""
+
+
+def test_apartmentlist_reads_cards_and_treats_404_as_the_end():
+    def handler(request):
+        if request.url.path.endswith("/page-2"):
+            return httpx.Response(404)
+        return httpx.Response(200, text=CARD + CARD.replace("1f", "2f"))  # shown twice
+
+    result = run(apartmentlist.fetch, handler)
+    studio, two = result.listings
+    assert result.complete and not result.warnings
+    assert (studio.title, studio.beds_min, studio.price_min) == ("Fog House", 0, 2900)
+    assert (two.beds_min, two.price_min) == (2, None) and "$2,900" in two.note
+    assert studio.amenities == ["In unit laundry", "Dishwasher", "Pet friendly"] and studio.pets
+    assert studio.image == "https://img.example/f.jpg"
+
+
+def test_avalonbay_skips_other_cities_and_sold_out_sizes():
+    def item(city, **kw):
+        return {
+            "communityId": "X", "name": "Tower", "url": "https://x.example/a?utm_source=y",
+            "address": {"addressLine1": "6 Example St", "city": city, "zip": "94105"},
+            "coordinates": {"latitude": 37.7, "longitude": -122.4}, "apartmentsAvailable": 2,
+            "prices": {"perBedroom": {"0": 0, "1": 4000}},
+        }  # fmt: skip
+
+    data = {"communityResults": {"communities": {"items": [item("San Francisco"), item("Daly")]}}}
+    page = f"<script>Fusion.globalContent={json.dumps(data)};</script>"
+    [one] = run(avalonbay.fetch, lambda r: httpx.Response(200, text=page)).listings
+    assert (one.beds_min, one.price_min, one.url) == (1, 4000, "https://x.example/a")
+
+
+def test_spareroom():
+    page = """<ul><li class="listing-result" data-listing-id="9" data-listing-type="offered"
+      data-listing-url="/rooms-for-rent/san_francisco/mission/9" data-listing-title="Sunny room"
+      data-listing-days-old="3" data-listing-neighbourhood="Mission" data-listing-postcode="94110"
+      data-listing-ad-rate-normalised="&#36;1,500" data-listing-ad-rate-normalised-period="pcm">
+      <div class="listing-card__image-wrapper"><img src="//img.example/r.jpg"></div></li></ul>"""
+    [room] = run(spareroom.fetch, lambda r: httpx.Response(200, text=page)).listings
+    assert (room.kind, room.price_min, room.neighborhood) == ("room", 1500, "Mission")
+    assert room.image == "https://img.example/r.jpg" and room.posted_at

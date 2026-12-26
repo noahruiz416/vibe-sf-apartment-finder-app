@@ -3,14 +3,28 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 
 from .geo import MILE, meters
 
 # Which copy of a duplicated home to show: closest to the landlord first.
-PREFERENCE = ["dahlia", "appfolio", "rentdotcom", "rentcast", "roomies", "craigslist"]
+PREFERENCE = [
+    "dahlia", "appfolio", "avalonbay", "rentdotcom", "apartmentlist", "rentcast", "roomies",
+    "spareroom", "craigslist",
+]  # fmt: skip
 FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at"]
+FEATURES = {
+    "laundry": r"in[- ]?unit (laundry|washer|w/?d)"
+    r"|(laundry|washer.{0,12}dryer|w/d) in[- ]?(the )?unit"
+    r"|in[- ]home (laundry|washer)",
+    "parking": r"\b(parking|garage|carport)\b",
+    "dishwasher": r"\bdish ?washer\b",
+    "outdoor": r"\b(balcony|patio|private deck|backyard|terrace)\b",
+    "furnished": r"(?<!un)(?<!not )\bfurnished\b",
+}
 LOW_PRICE = -0.5  # asking under half the typical rent deserves a warning
 
 
@@ -26,13 +40,24 @@ class Query:
     baths_min: float | None = None
     pets: bool = False
     bart_max_m: int | None = None
+    sqft_min: int | None = None
+    max_age_days: int | None = None
+    features: list[str] = field(default_factory=list)
+    hide_low: bool = False
     view: str = "all"  # all | saved | hidden
     sort: str = "newest"
     near: tuple[float, float] | None = None
 
 
 def _merge(members: list[dict], baseline: dict[str, str]) -> dict:
-    members.sort(key=lambda r: (not r["active"], PREFERENCE.index(r["source"]), r["id"]))
+    members.sort(
+        key=lambda r: (
+            not r["active"],
+            r["price_min"] is None,
+            PREFERENCE.index(r["source"]),
+            r["id"],
+        )
+    )
     home = dict(members[0])
     for other in members[1:]:
         for key in FILL:
@@ -69,6 +94,20 @@ def load_homes(db) -> list[dict]:
     return [_merge(members, baseline) for members in groups.values()]
 
 
+def _date(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def new_since(db, moment: str) -> int:
+    """Homes first seen since `moment`, not counting sources imported for the first time."""
+    return db.execute(
+        """SELECT count(DISTINCT group_id) FROM listings l WHERE active AND first_seen >= ?
+        AND (SELECT min(first_seen) FROM listings WHERE source = l.source) < ?""",
+        (moment, moment),
+    ).fetchone()[0]
+
+
 def _matches(home: dict, query: Query) -> bool:
     if query.view == "all":
         if home["status"] == "hidden" or not home["active"]:
@@ -98,16 +137,19 @@ def _matches(home: dict, query: Query) -> bool:
         return False
     if query.bart_max_m and (home["bart_m"] is None or home["bart_m"] > query.bart_max_m):
         return False
-    if query.q:
-        text = " ".join(
-            [
-                home["title"],
-                home["address"] or "",
-                home["neighborhood"] or "",
-                home["description"] or "",
-                *home["amenities"],
-            ]
-        ).lower()
+    if query.sqft_min and (home["sqft"] or 0) < query.sqft_min:
+        return False
+    if query.hide_low and home["low_price"]:
+        return False
+    if query.max_age_days:
+        oldest = datetime.now(UTC) - timedelta(days=query.max_age_days)
+        if not home["posted_at"] or _date(home["posted_at"]) < oldest:
+            return False
+    if query.q or query.features:
+        parts = [home["title"], home["address"], home["neighborhood"], home["description"]]
+        text = ", ".join([p for p in parts if p] + home["amenities"]).lower()
+        if not all(re.search(FEATURES[f], text) for f in query.features):
+            return False
         if not all(word in text for word in query.q.lower().split()):
             return False
     return True

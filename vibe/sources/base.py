@@ -46,8 +46,14 @@ def collect(result: Result, items, parse: Callable) -> None:
         result.warnings.append(f"{failed} listings could not be parsed")
 
 
-async def paginate(client: Client, url: str, max_pages: int, parse_page: Callable) -> Result:
-    """Walk ?page=N until a page brings nothing new.
+async def paginate(
+    client: Client,
+    url: str,
+    max_pages: int,
+    parse_page: Callable,
+    page_url: Callable[[int], str] | None = None,
+) -> Result:
+    """Walk pages until one brings nothing new. Pages are ?page=N unless `page_url` is given.
 
     `parse_page` turns a page's HTML into a Result. If a later page fails we keep what
     we already have and mark the result incomplete; a failure on page 1 is an error.
@@ -56,15 +62,21 @@ async def paginate(client: Client, url: str, max_pages: int, parse_page: Callabl
     seen: set[str] = set()
     for page in range(1, max_pages + 1):
         try:
-            response = await client.get(url, params={"page": page} if page > 1 else None)
+            if page > 1 and page_url:
+                response = await client.get(page_url(page))
+            else:
+                response = await client.get(url, params={"page": page} if page > 1 else None)
             batch = parse_page(response.text)
         except (httpx.HTTPError, Blocked, ValueError, KeyError, TypeError) as error:
             if page == 1:
                 raise
+            if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404:
+                return result  # walked past the last page
             result.complete = False
             result.warnings.append(f"stopped at page {page}: {error or type(error).__name__}")
             return result
-        fresh = [item for item in batch.listings if item.id not in seen]
+        # A page can repeat a listing, for example as a featured card.
+        fresh = list({i.id: i for i in batch.listings if i.id not in seen}.values())
         seen.update(item.id for item in fresh)
         result.listings += fresh
         result.warnings += batch.warnings

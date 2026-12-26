@@ -44,6 +44,8 @@ export interface Listing {
 
 export interface Meta {
   refreshing: boolean;
+  checked: number;
+  new_homes: number | null;
   last_refresh: string | null;
   neighborhoods: string[];
   sources: {
@@ -66,6 +68,10 @@ export interface Filters {
   price_max: string;
   baths_min: string;
   bart_max_m: string;
+  sqft_min: string;
+  max_age_days: string;
+  feature: string[];
+  hide_low: boolean;
   pets: boolean;
   view: "all" | "saved" | "hidden";
   sort: string;
@@ -81,6 +87,10 @@ export const EMPTY: Filters = {
   price_max: "",
   baths_min: "",
   bart_max_m: "",
+  sqft_min: "",
+  max_age_days: "",
+  feature: [],
+  hide_low: false,
   pets: false,
   view: "all",
   sort: "newest",

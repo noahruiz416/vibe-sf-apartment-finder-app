@@ -8,6 +8,8 @@ several sites, merges the duplicates, and puts them on one map with context the 
   neighborhood. Prices under half the median get a warning.
 - **What's around it.** Distance to the nearest Muni stop and BART station, distance to a place you
   choose, and recent police incident reports nearby.
+- **Filters that matter.** Rent, bedrooms, size, date posted, type, neighborhood, in-unit laundry,
+  parking, pets, BART distance and more. Filters live in the URL, so you can bookmark a search.
 - **Your shortlist.** Save, hide and write notes. They stay in a local database.
 
 ## Run it
@@ -21,8 +23,11 @@ python3 -m venv .venv
 .venv/bin/vibe serve
 ```
 
-Open http://localhost:8000. The first run collects listings in under a minute, and the app checks
-again every 6 hours while it is running. `vibe refresh` runs one check from the command line.
+Open http://localhost:8000. The first run collects listings in under a minute.
+
+**Refreshing:** press **Refresh listings** at any time. It shows progress, then how many homes are
+new. The app also refreshes itself every 6 hours while it is running, and `vibe refresh` does the
+same from the command line.
 
 No keys are needed. To change settings or add a RentCast key, copy `.env.example` to `.env`.
 
@@ -33,15 +38,19 @@ No keys are needed. To change settings or add a RentCast key, copy `.env.example
 | Craigslist | Apartments, sublets, rooms | JSON behind its search page |
 | Local property managers | Smaller landlords | Public AppFolio vacancy pages |
 | Rent.com | Larger buildings | Data embedded in search pages |
+| Apartment List | Larger buildings, amenities | Cards on search pages |
+| AvalonBay and Equity | Prices from two big landlords | Data embedded in AvalonBay's city page |
 | Roomies | Rooms | schema.org data in search pages |
+| SpareRoom | Rooms (no exact locations) | Search pages |
 | DAHLIA | Income-restricted city rentals | City of San Francisco API |
 | RentCast (optional) | MLS and other listings | Official API, needs a free key |
 
 Neighborhoods, Muni stops and incident reports come from [DataSF](https://datasf.org). Addresses
 without coordinates are looked up with the US Census geocoder.
 
-**Not included:** Zillow, Apartments.com, HotPads, Trulia, Redfin and Zumper block automated
-access, and Vibe does not try to get around that.
+**Not included:** Zillow, Apartments.com, HotPads, Trulia, Redfin, Realtor.com, Homes.com,
+RentCafe and Zumper block automated access, and Vibe does not try to get around that. Many of their
+buildings also appear on the sites above.
 
 **Before you share or host this:** only DAHLIA and RentCast are offered as APIs. The others are read
 from public pages, and some sites, Craigslist included, restrict automated collection in their terms.

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from collections import defaultdict
+from collections.abc import Callable
 from contextlib import closing
 
 from . import db as store
@@ -15,7 +18,6 @@ from .models import Listing
 from .sources import SOURCES, Result, Source
 
 log = logging.getLogger("vibe")
-MAX_GEOCODES = 60
 ENRICHED = [
     "group_id", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct",
     "median_price", "median_scope", "vs_median",
@@ -26,36 +28,42 @@ def active_sources(settings: Settings) -> list[Source]:
     return [s for s in SOURCES if s.name not in settings.disabled_sources and s.enabled(settings)]
 
 
-async def _fetch(source: Source, client, settings) -> Result | Exception:
+async def _fetch(source: Source, client, settings, on_done) -> Result | Exception:
     try:
         return await source.fetch(client, settings)
     except Exception as error:  # one broken source must not stop the others
         log.warning("%s failed: %r", source.name, error)
         return error
+    finally:
+        on_done(source.name)
 
 
 async def _locate(db, client, listings: list[Listing]) -> None:
     """Fill in coordinates for listings that only have a street address."""
-    looked_up = 0
+    waiting = defaultdict(list)
     for item in listings:
-        if item.lat is not None or not item.address:
-            continue
-        # "165 Turk St. and 249 Eddy St., San Francisco" -> use the first address
-        street, _, rest = item.address.partition(",")
-        address = f"{street.split(' and ')[0]},{rest}"
-        row = db.execute("SELECT lat, lng FROM geocodes WHERE address = ?", (address,)).fetchone()
-        if row is None and looked_up < MAX_GEOCODES:
-            looked_up += 1
-            try:
-                point = await geocode(client, address)
-            except Exception as error:
-                log.warning("geocoding failed: %r", error)
-                continue
-            row = point or (None, None)
-            db.execute("INSERT OR REPLACE INTO geocodes VALUES (?, ?, ?)", (address, *row))
-            db.commit()
-        if row:
-            item.lat, item.lng = row
+        if item.lat is None and (item.address or "")[:1].isdigit():
+            # "165 Turk St. and 249 Eddy St., San Francisco": use the first address
+            street, _, rest = item.address.partition(",")
+            waiting[f"{re.split(r' and |#', street)[0].strip()},{rest}"].append(item)
+    known = {r["address"]: (r["lat"], r["lng"]) for r in db.execute("SELECT * FROM geocodes")}
+    missing = [address for address in waiting if address not in known]
+    if missing:
+        try:
+            found = await geocode(client, missing)
+        except Exception as error:
+            log.warning("geocoding failed, will retry next time: %r", error)
+            found = {}
+        found = {address: point or (None, None) for address, point in found.items()}
+        with db:
+            db.executemany(
+                "INSERT OR REPLACE INTO geocodes VALUES (?, ?, ?)",
+                [(address, *point) for address, point in found.items()],
+            )
+        known |= found
+    for address, items in waiting.items():
+        for item in items:
+            item.lat, item.lng = known.get(address, (None, None))
 
 
 def in_city(listings: list[Listing], hoods: Neighborhoods) -> list[Listing]:
@@ -64,6 +72,7 @@ def in_city(listings: list[Listing], hoods: Neighborhoods) -> list[Listing]:
     for item in listings:
         if item.lat is None or item.lng is None:
             item.lat = item.lng = None
+            item.neighborhood = hoods.names.get((item.neighborhood or "").lower())
             if "san francisco" in (item.address or "").lower():
                 kept.append(item)
             continue
@@ -100,8 +109,13 @@ async def _points(loader, name: str) -> PointGrid:
         return PointGrid([])
 
 
-async def refresh(settings: Settings) -> dict[str, str]:
-    """Run a full refresh and return a one-line outcome per source."""
+async def refresh(
+    settings: Settings, on_done: Callable[[str], None] = lambda name: None
+) -> dict[str, str]:
+    """Run a full refresh and return a one-line outcome per source.
+
+    `on_done` is called with each source's name as soon as it has been fetched.
+    """
     store.init(settings.db_path)
     sources = active_sources(settings)
     outcome = {}
@@ -111,10 +125,12 @@ async def refresh(settings: Settings) -> dict[str, str]:
             data.neighborhoods(),
             _points(data.muni_stops, "Muni stops"),
             _points(data.incidents, "police incidents"),
-            *(_fetch(s, client, settings) for s in sources),
+            *(_fetch(s, client, settings, on_done) for s in sources),
         )
         hoods = Neighborhoods(hoods)
         with closing(store.connect(settings.db_path)) as db:
+            fetched = [r for r in results if isinstance(r, Result)]
+            await _locate(db, client, [item for r in fetched for item in r.listings])
             for source, result in zip(sources, results, strict=True):
                 if isinstance(result, Exception):
                     message = str(result) or type(result).__name__
@@ -122,7 +138,6 @@ async def refresh(settings: Settings) -> dict[str, str]:
                         store.record_run(db, source.name, False, 0, message)
                     outcome[source.name] = f"failed: {message}"
                     continue
-                await _locate(db, client, result.listings)
                 kept = in_city(result.listings, hoods)
                 seen = store.now()
                 message = "; ".join(result.warnings)

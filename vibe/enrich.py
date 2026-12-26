@@ -10,6 +10,8 @@ from statistics import median
 from .geo import BART, PointGrid, meters
 
 INCIDENT_RADIUS = 400
+# Sites that list a building with one starting price per bedroom count.
+BUILDING_SOURCES = {"apartmentlist", "avalonbay", "rentdotcom"}
 MIN_SAMPLE = 8  # fewest comparable listings for a median worth showing
 SUFFIXES = {
     "street": "st", "avenue": "ave", "boulevard": "blvd", "drive": "dr", "place": "pl",
@@ -102,15 +104,18 @@ def _words(title: str) -> list[str]:
 
 
 def _same_home(a: dict, b: dict) -> bool:
-    if not a["price_min"] or not b["price_min"] or a["kind"] != b["kind"]:
+    if a["kind"] != b["kind"] or (a["beds_min"], a["beds_max"]) != (b["beds_min"], b["beds_max"]):
         return False
-    if (a["beds_min"], a["beds_max"]) != (b["beds_min"], b["beds_max"]):
+    key_a, key_b = street_key(a["address"]), street_key(b["address"])
+    if a["source"] != b["source"] and {a["source"], b["source"]} <= BUILDING_SOURCES:
+        # Starting prices differ between portals because some add fees, so ignore them.
+        return key_a is not None and key_a == key_b
+    if not a["price_min"] or not b["price_min"]:
         return False
     close_price = abs(a["price_min"] - b["price_min"]) <= 0.02 * a["price_min"]
     if a["source"] == b["source"]:
         # Reposts: same words, same price. Otherwise they are separate units.
         return a["price_min"] == b["price_min"] and _words(a["title"]) == _words(b["title"])
-    key_a, key_b = street_key(a["address"]), street_key(b["address"])
     if key_a and key_b:
         return close_price and key_a == key_b
     if a["lat"] is None or b["lat"] is None or a["price_min"] != b["price_min"]:

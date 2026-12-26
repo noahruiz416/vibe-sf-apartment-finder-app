@@ -44,7 +44,7 @@ header input { flex: 1; min-width: 0; max-width: 520px; }
 .money { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .money input { width: 88px; }
 button.plain { border-color: transparent; text-decoration: underline; }
-.more { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 12px 32px; max-height: 45dvh; overflow: auto; }
+.more { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 12px 32px; max-height: 50dvh; overflow: auto; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-weight: 600; padding: 0 0 4px; }
 fieldset label { display: flex; align-items: center; gap: 6px; min-height: 28px; }

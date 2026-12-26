@@ -35,6 +35,9 @@ class Client:
         await self._http.aclose()
 
     async def get(self, url: str, **kwargs) -> httpx.Response:
+        return await self.request("GET", url, **kwargs)
+
+    async def request(self, method: str, url: str, **kwargs) -> httpx.Response:
         host = urlsplit(url).netloc
         async with self._locks.setdefault(host, asyncio.Lock()):
             for attempt in range(3):
@@ -42,7 +45,7 @@ class Client:
                 if host in self._last and wait > 0:
                     await asyncio.sleep(wait)
                 try:
-                    response = await self._http.get(url, **kwargs)
+                    response = await self._http.request(method, url, **kwargs)
                 except httpx.TransportError:
                     if attempt == 2:
                         raise

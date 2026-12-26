@@ -2,11 +2,13 @@ import asyncio
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 
 from vibe import api, enrich, geo, pipeline, search
 from vibe import db as store
 from vibe.config import Settings
+from vibe.http import Client
 from vibe.models import Listing, to_int
 from vibe.sources import Result, Source
 
@@ -229,3 +231,72 @@ def test_api_guards(client):
     meta = client.get("/api/meta").json()
     assert meta["last_refresh"] <= datetime.now(UTC).isoformat()
     assert {s["name"]: s["enabled"] for s in meta["sources"]}["rentcast"] is False
+
+
+def test_building_portals_merge_even_when_starting_prices_differ(path):
+    where = {"address": "5 Example Street, San Francisco"}
+    save(
+        path,
+        [
+            make("rentdotcom", "a", price_min=4000, **where),
+            make("apartmentlist", "b", price_min=None, lat=None, lng=None, **where),
+            make("avalonbay", "c", price_min=4300, **where),
+            make("apartmentlist", "d", price_min=None, beds_min=2, **where),
+        ],
+    )
+    found = homes(path, sort="price")
+    assert [len(h["offers"]) for h in found] == [3, 1]
+    assert found[0]["price_min"] == 4300  # AvalonBay is the landlord, so its price leads
+
+
+def test_feature_age_and_size_filters(path):
+    recent = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
+    save(
+        path,
+        [
+            make(external_id="a", title="In-unit laundry!", sqft=900, posted_at=recent),
+            make(external_id="b", title="Unfurnished, garage", posted_at="2020-01-01T00:00:00Z"),
+            make(external_id="c", title="Furnished", amenities=["Washer/Dryer in unit", "Patio"]),
+        ],
+    )
+    ids = lambda **kw: {h["external_id"] for h in homes(path, **kw)}  # noqa: E731
+    assert ids(features=["laundry"]) == {"a", "c"}
+    assert ids(features=["furnished"]) == {"c"} and ids(features=["parking"]) == {"b"}
+    assert ids(features=["laundry", "outdoor"]) == {"c"}
+    assert ids(max_age_days=1) == {"a"} and ids(sqft_min=800) == {"a"}
+
+
+def test_new_since_ignores_a_sources_first_import(path):
+    save(path, [make(external_id="old")], "2030-01-01T00:00:00+00:00")
+    new = [make(external_id="new", price_min=5000), make("roomies", "first", kind="room")]
+    save(path, new, "2030-01-02T00:00:00+00:00")
+    with closing(store.connect(path)) as db:
+        assert search.new_since(db, "2030-01-02T00:00:00+00:00") == 1
+
+
+def test_batch_geocoding_is_one_request_and_remembers_misses(path):
+    calls = []
+
+    def handler(request):
+        calls.append(request.content.decode())
+        return httpx.Response(
+            200, text='"0","x","Match","Exact","X","-122.45,37.75","1","L"\n"1","y","No_Match"\n'
+        )
+
+    def items():
+        return [
+            make(external_id="1", address="1 A St # 4, San Francisco, CA 94110", lat=None),
+            make(external_id="2", address="2 Nowhere, San Francisco, CA 94110", lat=None),
+            make(external_id="3", address="Mission, San Francisco", lat=None),
+        ]
+
+    async def go():
+        async with Client(delay=0, transport=httpx.MockTransport(handler)) as client:
+            with closing(store.connect(path)) as db:
+                for _ in range(2):
+                    batch = items()
+                    await pipeline._locate(db, client, batch)
+        return [i.lat for i in batch]
+
+    assert asyncio.run(go()) == [37.75, None, None]
+    assert len(calls) == 1 and "0,1 A St,San Francisco,CA,94110" in calls[0]

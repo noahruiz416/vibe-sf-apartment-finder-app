@@ -22,12 +22,14 @@ from .sources import SOURCES
 
 log = logging.getLogger("vibe")
 settings = Settings.load()
-MIN_REFRESH_GAP = timedelta(minutes=15)  # keeps the button from hammering the sources
+MIN_REFRESH_GAP = timedelta(minutes=5)  # keeps the button from hammering the sources
 
 
 class Refresher:
     def __init__(self) -> None:
         self.task: asyncio.Task | None = None
+        self.checked: list[str] = []
+        self.new_homes: int | None = None
 
     @property
     def running(self) -> bool:
@@ -35,11 +37,16 @@ class Refresher:
 
     def start(self) -> None:
         if not self.running:
+            self.checked = []
+            self.new_homes = None
             self.task = asyncio.create_task(self._run())
 
     async def _run(self) -> None:
         try:
-            await pipeline.refresh(settings)
+            started = store.now()
+            await pipeline.refresh(settings, self.checked.append)
+            with closing(store.connect(settings.db_path)) as db:
+                self.new_homes = search.new_since(db, started)
         except Exception:
             log.exception("refresh failed")
 
@@ -94,6 +101,12 @@ def listings(
     baths_min: float | None = None,
     pets: bool = False,
     bart_max_m: int | None = None,
+    sqft_min: int | None = None,
+    max_age_days: Annotated[int | None, Query(ge=1, le=365)] = None,
+    feature: Annotated[
+        list[Literal["laundry", "parking", "dishwasher", "outdoor", "furnished"]], Query()
+    ] = [],  # noqa: B006
+    hide_low: bool = False,
     view: Literal["all", "saved", "hidden"] = "all",
     sort: Literal["newest", "price", "price_desc", "value", "distance"] = "newest",
     lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
@@ -110,6 +123,10 @@ def listings(
         baths_min=baths_min,
         pets=pets,
         bart_max_m=bart_max_m,
+        sqft_min=sqft_min,
+        max_age_days=max_age_days,
+        features=feature,
+        hide_low=hide_low,
         view=view,
         sort=sort,
         near=(lat, lng) if lat is not None and lng is not None else None,
@@ -137,6 +154,8 @@ def meta() -> dict:
     last = last_refresh()
     return {
         "refreshing": refresher.running,
+        "checked": len(refresher.checked),
+        "new_homes": refresher.new_homes,
         "last_refresh": last.isoformat() if last else None,
         "kinds": KINDS,
         "neighborhoods": hoods,
@@ -178,7 +197,9 @@ def mark(listing_id: str, body: Mark) -> dict:
 async def refresh() -> dict:
     last = last_refresh()
     if last and datetime.now(UTC) - last < MIN_REFRESH_GAP:
-        raise HTTPException(429, "Listings were refreshed less than 15 minutes ago")
+        raise HTTPException(
+            429, "Listings were refreshed less than 5 minutes ago, so they are up to date"
+        )
     refresher.start()
     return {"refreshing": True}
 
