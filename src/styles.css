@@ -59,7 +59,8 @@ input:not([type="checkbox"]), textarea {
 textarea { resize: vertical; display: block; }
 ::placeholder { color: var(--muted); opacity: 1; }
 select {
-  appearance: none; border: 0; min-height: 40px; padding: 0 20px 0 0; font-size: 15px; text-align: right; cursor: pointer;
+  appearance: none; border: 0; min-height: 40px; padding: 0 20px 0 0; font-size: 15px; cursor: pointer;
+  field-sizing: content; text-align: right; text-align-last: right; /* iOS needs the last one to keep the text by the arrow */
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 6l4-4 4 4M2 12l4 4 4-4'/></svg>") right center / 9px no-repeat;
 }
 option { color: light-dark(#000, #fff); background: var(--row); }
@@ -219,7 +220,7 @@ form { display: grid; gap: 14px; }
 form > label, .pair > label:not(.money) { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
 form label.row { display: flex; }
 form small { font-weight: 400; }
-form select { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; background-color: var(--row); background-position: right 14px center; text-align: left; }
+form select { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; background-color: var(--row); background-position: right 14px center; text-align: left; text-align-last: left; }
 code { font-size: 0.9em; background: var(--fill); padding: 2px 6px; border-radius: 6px; }
 
 /* Trends */
