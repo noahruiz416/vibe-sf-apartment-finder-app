@@ -3,13 +3,17 @@
 import { expect, test, vi } from "vitest";
 import { type Agent, conversation } from "../agents";
 import { Agents } from "./agents";
+import { asText } from "../share";
+import { Buildings } from "./buildings";
 import { geocode } from "./geo";
 import { Client, type Transport } from "./http";
 import { Engine, store } from "./index";
 import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
+import { parsePost } from "./sources/craigslist";
 import * as rentable from "./sources/rentable";
+import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
 
 const HOODS = {
@@ -269,4 +273,62 @@ test("the fake detector starts sensible and learns from reviews", async () => {
   expect((await get("scam"))!.fake).toBeLessThan(0.5);
   expect((await get("scam"))!.fake).toBeLessThan(before);
   expect(await engine.getReport()).toEqual({ reviews: 12, fakes: 0, before: 0, after: 12 });
+});
+
+test("finds a building by its address, and keeps unknown apart from none", () => {
+  const known = new Buildings([["ofarrell", 540, 550, 1924, 12], ["3rd", 1200, 1200, 2015, 90]], [["ofarrell", 545, 9], ["ofarrell", 546, 2]]);
+  expect(known.find("545 O'Farrell St, San Francisco, CA")).toBeNull(); // the other side of the street
+  expect(known.find("546 O'Farrell Street #4, San Francisco, CA")).toEqual({ built: 1924, units: 12, violations: 2 });
+  expect(known.find("1200 3rd St unit 7")).toEqual({ built: 2015, units: 90, violations: 0 });
+  expect(known.find("Ofarrell St near Jones")).toBeNull();
+  expect(new Buildings([["3rd", 1200, 1200, 2015, 90]], null).find("1200 3rd St")!.violations).toBeNull();
+});
+
+const PAGE = `<h2 class="street-address">12 Main St, San Francisco, CA 94110</h2>
+  <div class="attrgroup"><span class="attr important">1BR / 1.5Ba</span><span class="attr">950ft<sup>2</sup></span><span class="attr">available feb 1, 2030</span></div>
+  <div class="attrgroup"><div class="attr">cats are OK - purrr</div><div class="attr">w/d in unit</div><div class="attr">no parking</div></div>
+  <section id="postingbody"><div class="print-information">QR Code</div>Sunny flat. . . . . . Steel garage, septic</section>`;
+
+test("opens a post for what the search leaves out, and remembers it", async () => {
+  expect(parsePost(PAGE)).toEqual({
+    address: "12 Main St, San Francisco, CA 94110", baths: 1.5, sqft: 950, pets: true, available: "Feb 1, 2030",
+    amenities: ["w/d in unit"], description: "Sunny flat. Steel garage, septic",
+  });
+  const opened: string[] = [];
+  const bare = () => [make("craigslist", "1", { address: null }), make("craigslist", "2", { address: null, lat: 40, url: "https://example.com/2" })];
+  const site: Source = { ...source("craigslist", bare), details: async (_, url) => { opened.push(url); return parsePost(PAGE); } };
+  const engine = engineWith([site]);
+  await engine.refresh();
+  await engine.refresh();
+  expect(opened).toEqual(["https://example.com/1"]); // once, and never outside the city
+  const [home] = await engine.getListings({ ...EMPTY, feature: ["laundry"], pets: true }, null);
+  expect(home).toMatchObject({ address: "12 Main St, San Francisco, CA 94110", baths: 1.5 });
+  expect(home.reasons[0].text).toContain("mobile home");
+});
+
+test("looks closer at a home when you open it", async () => {
+  let up = false;
+  const site: Source = { ...source("craigslist", () => [make("craigslist", "1", { address: null })]), details: async () => { if (!up) throw new Error("down"); return parsePost(PAGE); } };
+  const engine = engineWith([site]);
+  await engine.refresh(); // the page didn't load, which isn't worth failing over
+  expect((await engine.getListings(EMPTY, null))[0].baths).toBeNull();
+  await expect(engine.lookCloser("craigslist:1")).rejects.toThrow("down");
+  up = true;
+  expect(await engine.lookCloser("craigslist:1")).toMatchObject({ baths: 1.5, pets: true });
+  expect(await engine.lookCloser("nothing")).toBeNull();
+});
+
+test("reads RentSFNow's search results", () => {
+  const { listings } = rentsfnow.parsePage(`<div class="searchListingContainer"><a href="/apartments/rental/12-main-3"></a><h3>Testville</h3><h2>12 Main #3</h2>
+    <div class="show-for-print"><img src="https://example.com/a(1).jpg"></div><p class="apartment-info">2 Beds \\\\ 1 Bath \\\\ &#36;3,995</p><ul class="apartment-features"><li class="cat"></li></ul></div>`);
+  expect(listings).toMatchObject([{ id: "rentsfnow:12-main-3", price_min: 3995, beds_min: 2, baths: 1, pets: true, address: "12 Main #3, San Francisco, CA", image: "https://example.com/a(1).jpg" }]);
+});
+
+test("shares the facts, and your notes only if you say so", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1")])]);
+  await engine.refresh();
+  await engine.setMark("craigslist:1", "saved", "ask about noise");
+  const homes = await engine.getListings({ ...EMPTY, view: "saved" }, null);
+  expect(asText(homes, false)).toBe("$3,000/month · 1 bed\n1 Main Street, Testville\nhttps://example.com/1");
+  expect(asText(homes, true)).toContain("Note: ask about noise");
 });

@@ -13,6 +13,7 @@ const SIGNALS = {
   teaser: { start: 1.6, says: "Far below the typical rent, though it may be a starting price" },
   explained: { start: -3.3, says: "Reads like a room or short stay, which explains the low rent" },
   pressure: { start: 2.6, says: "Mentions wiring money, gift cards, WhatsApp or an owner who's away" },
+  misplaced: { start: 4, says: "Describes land or a mobile home, not a home in San Francisco" },
   photoless: { start: 0.7, says: "No photo" },
   copied: { start: 1, says: "Its photo is also on a post in another part of the city" },
   confirmed: { start: -1.5, says: "Listed on more than one site" },
@@ -39,9 +40,12 @@ const ROOM = /\brooms?\b/i;
 const SHORT_STAY = /\b(week(ly|s)?|wk|night(ly|s)?|short[- ]?(term|notice)|airbnb|holidays?|winter|summer|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? ?\d{1,2})\b/i;
 const PRESSURE = /\b(western union|moneygram|wire (me|the|transfer)|gift ?cards?|whats ?app|telegram|(before|without) (seeing|viewing)|out of (the )?(country|state)|overseas|missionary|mail (you )?the keys?)\b/i;
 
+/** Left behind when a scammer pastes over an old ad. */
+const MISPLACED = /\b(\d+(\.\d+)? acres?|septic|mobile home|off route \d+|(steel|metal) garage|rv hook ?ups?)\b/i;
+
 /** `elsewhere` is whether the same photo is on a post in another part of the city. */
 export function signals(home: Row, members: Row[], elsewhere: boolean): Signals {
-  const text = `${home.title} ${home.description ?? ""}`;
+  const text = `${home.title} ${home.description ?? ""} ${home.amenities.join(" ")}`;
   // Nothing at 20% below typical, everything at 70% below.
   const cheap = Math.min(1, Math.max(0, (-0.2 - (home.vs_median ?? 0)) / 0.5));
   const open = members.every((m) => OPEN_SITES.has(m.source));
@@ -56,6 +60,7 @@ export function signals(home: Row, members: Row[], elsewhere: boolean): Signals 
     teaser: open ? 0 : cheap,
     explained: open && explained ? cheap : 0,
     pressure: Number(PRESSURE.test(text)),
+    misplaced: Number(MISPLACED.test(text)),
     photoless: Number(!home.image),
     copied: Number(elsewhere),
     confirmed: Number(new Set(members.map((m) => m.source)).size > 1),

@@ -340,3 +340,8 @@ small.good { color: var(--good); } small.warn { color: var(--warn); }
   .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.6) brightness(0.9) contrast(0.85); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition: none !important; } }
+
+/* Sharing */
+.message { padding: 14px 16px; border-radius: 14px; background: var(--row); font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; max-height: 260px; overflow-y: auto; }
+.share { display: flex; align-items: center; gap: 6px; margin-left: auto; margin-right: 14px; }
+.share svg { width: 18px; height: 18px; }

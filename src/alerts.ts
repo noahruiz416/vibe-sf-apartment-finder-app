@@ -3,6 +3,8 @@ import type { Filters } from "./engine/model";
 
 export interface Alert {
   email: string;
+  /** Other people who get the same emails, such as a roommate. */
+  also: string[];
   filters: Filters;
   last_sent: string | null;
   /** Why the last email failed, if it did. */
@@ -11,7 +13,7 @@ export interface Alert {
 export interface AlertApi {
   getAlert(): Promise<Alert | null>;
   /** Sends a test email before saving. `password: null` keeps the saved one. */
-  putAlert(alert: { email: string; password: string | null; filters: Filters }): Promise<void>;
+  putAlert(alert: { email: string; also: string[]; password: string | null; filters: Filters }): Promise<void>;
   deleteAlert(): Promise<void>;
 }
 export const ALERT_METHODS = ["getAlert", "putAlert", "deleteAlert"] as const satisfies (keyof AlertApi)[];

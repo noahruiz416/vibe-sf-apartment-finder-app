@@ -3,8 +3,8 @@ import type { AgentInput, Message } from "../agents";
 import { Agents } from "./agents";
 import { enrich } from "./enrich";
 import { geocode, type LatLng, Neighborhoods, OpenData, PointGrid } from "./geo";
-import { Client } from "./http";
-import { type Filters, historyOf, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status, type Trend } from "./model";
+import { Client, HttpError } from "./http";
+import { type Details, fill, type Filters, historyOf, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status, type Trend } from "./model";
 import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
 import { emptyResult, message, type Result, type Source } from "./sources/base";
@@ -16,6 +16,8 @@ const STALE_DAYS = 5;
 const FORGET_DAYS = 60;
 const REFRESH_AFTER = 6 * 3_600_000;
 const MIN_GAP = 5 * 60_000;
+/** How long a refresh spends opening listings on each site. The rest are opened when you look at them. */
+const READ_FOR = 30_000;
 
 interface Run {
   finished_at: string;
@@ -32,10 +34,11 @@ interface State {
 const NO_STATE: State = { rows: [], runs: {}, geocodes: {} };
 const NO_MARKS: Marks = {};
 const NO_REVIEWS: Reviews = {};
+const NO_DETAILS: Details = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "review", "getReport", "addPost", "getTrends",
+  "getListings", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "setMark", "review", "getReport", "addPost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -44,7 +47,7 @@ const ADDED = { name: "added", label: "Added by you" };
 
 const BLANK = {
   muni_m: null, bart_m: null, bart_name: null, incidents: null,
-  incidents_pct: null, median_price: null, median_scope: null, vs_median: null,
+  incidents_pct: null, built: null, units: null, violations: null, median_price: null, median_scope: null, vs_median: null,
 };
 
 /** Keep San Francisco listings and give them all the city's neighborhood names. */
@@ -90,7 +93,7 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
 
 export class Engine {
   private agents: Agents;
-  private view: { state: State; marks: Marks; reviews: Reviews; homes: Listing[] } | null = null;
+  private view: { state: State; marks: Marks; reviews: Reviews; details: Details; homes: Listing[] } | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
 
@@ -108,10 +111,14 @@ export class Engine {
     const state = (await this.storage.read<State>("state")) ?? NO_STATE;
     const marks = (await this.storage.read<Marks>("marks")) ?? NO_MARKS;
     const reviews = (await this.storage.read<Reviews>("reviews")) ?? NO_REVIEWS;
-    if (this.view?.state !== state || this.view.marks !== marks || this.view.reviews !== reviews)
-      this.view = { state, marks, reviews, homes: toHomes(state.rows, marks, reviews) };
+    const details = (await this.storage.read<Details>("details")) ?? NO_DETAILS;
+    const { view } = this;
+    if (view?.state !== state || view.marks !== marks || view.reviews !== reviews || view.details !== details) {
+      const rows = state.rows.map((r) => fill(r, details[r.id]));
+      this.view = { state: { ...state, rows }, marks, reviews, details, homes: toHomes(rows, marks, reviews) };
+    }
     const last_refresh = this.sources.map((s) => state.runs[s.name]?.finished_at ?? "").sort().at(-1) || null;
-    return { ...this.view, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
+    return { ...this.view!, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
   }
 
   async getListings(filters: Filters, near: Point | null) {
@@ -136,6 +143,29 @@ export class Engine {
         message: state.runs[name]?.message ?? "",
       })),
     };
+  }
+
+  /** Opens the listing's own page and looks up its building, unless that's been done. */
+  async lookCloser(id: string): Promise<Listing | null> {
+    const { homes, details } = await this.load();
+    const home = homes.find((h) => h.offers.some((o) => o.id === id));
+    if (!home) return null;
+    const client = this.makeClient();
+    const learned: Details = {};
+    for (const offer of home.offers) {
+      const source = this.sources.find((s) => s.name === offer.source);
+      if (source?.details && !offer.gone && !(offer.id in details))
+        learned[offer.id] = await source.details(client, offer.url).catch(taken);
+    }
+    if (!Object.keys(learned).length) return home;
+    const address = home.address ?? Object.values(learned).find((d) => d.address)?.address ?? null;
+    Object.assign(Object.values(learned)[0], (await new OpenData(client, this.storage).buildings())?.find(address));
+    await this.learn(learned);
+    return (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id)) ?? null;
+  }
+
+  private async learn(more: Details) {
+    await this.storage.write("details", { ...(await this.load()).details, ...more });
   }
 
   async setMark(id: string, status: Status, note: string) {
@@ -224,20 +254,29 @@ export class Engine {
     const client = this.makeClient();
     const data = new OpenData(client, this.storage);
     const grid = (points: Promise<LatLng[]>) => points.catch(() => []).then((p) => new PointGrid(p));
-    const [geojson, stops, incidents, results] = await Promise.all([
-      data.neighborhoods(),
+    const { state: before, marks: kept, details } = await this.load();
+    const wanted = new Set(before.rows.filter((r) => kept[r.id]?.status === "saved").map((r) => r.id));
+    const learned: Details = {};
+    const geojson = data.neighborhoods();
+    const [shapes, stops, incidents, buildings, results] = await Promise.all([
+      geojson,
       grid(data.muniStops()),
       grid(data.incidents()),
+      data.buildings(),
       Promise.all(
         sources.map((source) =>
           source
             .fetch(client)
+            .then(async (result) => {
+              if (source.details) Object.assign(learned, await read(client, source.details, inCity(result.listings, new Neighborhoods(await geojson)), details, wanted));
+              return result;
+            })
             .catch((error): Error => (error instanceof Error ? error : new Error(message(error))))
             .finally(() => this.checked++),
         ),
       ),
     ]);
-    const hoods = new Neighborhoods(geojson);
+    const hoods = new Neighborhoods(shapes);
     const { state, marks } = await this.load();
     const geocodes = { ...state.geocodes };
     await locate(client, results.filter((r): r is Result => !(r instanceof Error)).flatMap((r) => r.listings), geocodes);
@@ -260,9 +299,11 @@ export class Engine {
     if (results.every((r) => r instanceof Error)) throw new Error("no source could be reached");
 
     const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
-    const all = [...rows.values()].filter((r) => r.active || r.last_seen > forget || marks[r.id]);
+    const known = { ...(await this.load()).details, ...learned };
+    const all = [...rows.values()].filter((r) => r.active || r.last_seen > forget || marks[r.id]).map((r) => fill(r, known[r.id]));
     const active = all.filter((r) => r.active);
-    const medians = enrich(active, stops, incidents);
+    const medians = enrich(active, stops, incidents, buildings);
+    await this.storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
     await this.storage.write("state", { rows: all, runs, geocodes });
 
     const today: Trend = {
@@ -272,6 +313,31 @@ export class Engine {
     };
     await this.storage.write("trends", [...(await this.getTrends()).filter((t) => t.day !== today.day), today]);
   }
+}
+
+/** A page that's gone has nothing more to tell us. Anything else may work next time. */
+function taken(error: unknown): Partial<Row> {
+  if (error instanceof HttpError && [404, 410].includes(error.status)) return {};
+  throw error;
+}
+
+/** Opens the listings nobody has opened yet: saved ones first, then the newest. */
+async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], known: Details, saved: Set<string>) {
+  const learned: Details = {};
+  const waiting = listings
+    .filter((l) => !(l.id in known))
+    .sort((a, b) => Number(saved.has(b.id)) - Number(saved.has(a.id)) || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
+  const end = Date.now() + READ_FOR;
+  for (const { id, url } of waiting) {
+    if (Date.now() > end) break;
+    try {
+      learned[id] = await open(client, url).catch(taken);
+    } catch (error) {
+      console.warn("stopped opening listings:", message(error));
+      break;
+    }
+  }
+  return learned;
 }
 
 /** Marks and reviews belong to the home, so clear them from every copy before setting one. */

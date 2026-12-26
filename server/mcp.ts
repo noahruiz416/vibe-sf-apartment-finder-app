@@ -25,7 +25,7 @@ export async function serveMcp(engine: Engine) {
         max_rent: z.number().optional(),
         kinds: z.array(z.enum(["apartment", "room", "sublet", "affordable"])).default([]),
         neighborhoods: list,
-        features: z.array(z.enum(["laundry", "parking", "dishwasher", "outdoor", "furnished"])).default([]),
+        features: z.array(z.enum(["laundry", "parking", "dishwasher", "outdoor", "furnished", "rent control"])).default([]),
         pets: z.boolean().default(false),
         view: z.enum(["all", "new", "saved"]).default("all").describe("new is the last 24 hours, saved is the shortlist"),
         sort: z.enum(["newest", "price", "value"]).default("newest"),

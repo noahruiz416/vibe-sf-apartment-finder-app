@@ -1,5 +1,5 @@
 import { App as Native } from "@capacitor/app";
-import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, SlidersHorizontal, X } from "lucide-react";
+import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AddDialog } from "./AddDialog";
 import { AgentPanel } from "./AgentPanel";
@@ -11,6 +11,7 @@ import { FilterSheet } from "./Filters";
 import { ago } from "./format";
 import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
+import { ShareDialog } from "./ShareDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { Trends } from "./Trends";
 
@@ -46,6 +47,7 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null); // on the map
   const [open, setOpen] = useState<Listing | null>(null);
   const [hid, setHid] = useState<Listing | null>(null); // for undo
+  const [sharing, setSharing] = useState<Listing[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -125,6 +127,9 @@ export function App() {
   const show = (l: Listing) => {
     setOpen(l);
     setSelected(l.id);
+    // The site's own page often says more. Keep anything you changed while it loaded.
+    api.lookCloser(l.id).then((now) => now && setOpen((o) =>
+      o?.id === l.id ? { ...now, id: l.id, miles: o.miles, status: o.status, mark_note: o.mark_note, review: o.review } : o)).catch(() => {});
   };
   const ask = (l: Listing) => {
     setOpen(null);
@@ -201,6 +206,9 @@ export function App() {
                 <button key={value} aria-pressed={filters.view === value} onClick={() => update({ view: value })}>{label}</button>
               ))}
             </div>
+            {filters.view === "saved" && found > 0 && (
+              <button className="link share" onClick={() => setSharing(listings)}><ShareIcon /> Share</button>
+            )}
             <select aria-label="Sort" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>
               {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -249,8 +257,9 @@ export function App() {
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
-          onReview={(fake) => review(open, fake)} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
+          onReview={(fake) => review(open, fake)} onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
       )}
+      {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}
       {showFilters && (
         <FilterSheet filters={filters} meta={meta} onChange={update} done={`Show ${count(found, "home")}`}
           onClear={active ? () => setFilters({ ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q }) : null}

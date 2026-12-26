@@ -49,7 +49,7 @@ test("emails only good homes that are new or cheaper, once", async () => {
   );
   const alerts = new Alerts(storage, engine, box.url);
   await engine.refresh();
-  await alerts.putAlert({ email: "me@example.com", password: "a b", filters: { ...EMPTY, price_max: "3200" } });
+  await alerts.putAlert({ email: "me@example.com", also: ["roommate@example.com"], password: "a b", filters: { ...EMPTY, price_max: "3200" } });
   expect(box.mails).toHaveLength(1);
   expect(box.mails[0]).toContain("up to $3,200");
   expect(await alerts.getAlert()).not.toHaveProperty("password");
@@ -70,5 +70,21 @@ test("emails only good homes that are new or cheaper, once", async () => {
   const again = await mailbox();
   expect(await new Alerts(storage, engine, again.url).check()).toBe(1); // so it goes out later
   expect(again.mails[0]).toContain("was $3,190");
+
+  // Saved homes are news whenever they change, whatever the search.
+  await engine.setMark("craigslist:over", "saved", "");
+  const watcher = new Alerts(storage, engine, again.url);
+  expect(await watcher.check()).toBe(0);
+  found = [...found.filter((f) => f.id !== "craigslist:over"), make("over", 4500)];
+  await engine.refresh();
+  expect(await watcher.check()).toBe(1);
+  expect(again.mails[1]).toContain("Dropped from $5,000 to $4,500");
+  expect(again.mails[1]).toContain("To: me@example.com, roommate@example.com");
+  found = found.filter((f) => f.id !== "craigslist:over");
+  await engine.refresh();
+  expect(await watcher.check()).toBe(1);
+  expect(again.mails[2]).toContain("No longer listed");
+  expect(await watcher.check()).toBe(0);
+  await expect(watcher.putAlert({ email: "me@example.com", also: ["not an address"], password: null, filters: EMPTY })).rejects.toThrow("isn't an email");
   again.close();
 });

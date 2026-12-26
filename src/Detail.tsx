@@ -1,6 +1,7 @@
-import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle, Share } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
+import { rentControlled, VIOLATION_YEARS } from "./engine/buildings";
 import type { Listing, Status } from "./engine/model";
 import { LIKELY_FAKE } from "./engine/trust";
 import { ago, comparison, day, distance, dollars, goodPrice, percent, size, timeline } from "./format";
@@ -13,6 +14,7 @@ interface Props {
   onMark: (status: Status, note: string) => void;
   /** Null takes the answer back. */
   onReview: (fake: boolean | null) => void;
+  onShare: () => void;
   onAsk: () => void;
   onMap: () => void;
   onClose: () => void;
@@ -20,7 +22,7 @@ interface Props {
 
 const KIND = { apartment: null, room: "Private room", sublet: "Sublet", affordable: "Income-restricted" };
 
-export function Detail({ listing: l, labels, onMark, onReview, onAsk, onMap, onClose }: Props) {
+export function Detail({ listing: l, labels, onMark, onReview, onShare, onAsk, onMap, onClose }: Props) {
   const [note, setNote] = useState(l.mark_note);
   const saved = l.status === "saved";
   const site = (o: Listing["offers"][number]) =>
@@ -33,6 +35,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onAsk, onMap, onC
     ["To your place", l.miles !== null && `${l.miles} mi`],
     ["Muni", l.muni_m !== null && distance(l.muni_m)],
     ["BART", l.bart_m !== null && `${distance(l.bart_m)}, ${l.bart_name}`],
+    ["Move in", l.available],
     ["Pets", l.pets !== null && (l.pets ? "Allowed" : "Not allowed")],
     ["Posted", l.posted_at && ago(l.posted_at)],
   ];
@@ -42,10 +45,13 @@ export function Detail({ listing: l, labels, onMark, onReview, onAsk, onMap, onC
       title={l.neighborhood ?? "Listing"}
       onClose={onClose}
       action={
+        <>
         <button className="icon heart" aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save"}
           onClick={() => onMark(saved ? null : "saved", saved ? "" : note)}>
           <Heart />
         </button>
+        <button className="icon" aria-label="Share" onClick={onShare}><Share /></button>
+        </>
       }
       footer={
         <a className="button primary" href={l.url} target="_blank" rel="noopener noreferrer">
@@ -97,6 +103,38 @@ export function Detail({ listing: l, labels, onMark, onReview, onAsk, onMap, onC
         </dl>
         {l.note && <p className="hint">{l.note}</p>}
       </section>
+
+      {(l.description || l.amenities.length > 0) && (
+        <section>
+          <h3>From the listing</h3>
+          {l.amenities.length > 0 && <p className="muted">{l.amenities.slice(0, 12).join(" · ")}</p>}
+          {l.description && <p>{l.description}</p>}
+        </section>
+      )}
+
+      {l.built !== null && (
+        <section>
+          <h3>Building</h3>
+          <dl className="rows">
+            <div><dt>Built</dt><dd>{l.built}, {l.units} homes</dd></div>
+            {l.kind !== "affordable" && (
+              <div>
+                <dt>Rent control</dt>
+                <dd>
+                  {rentControlled(l) ? "Likely" : "Unlikely"}
+                  <small>{rentControlled(l) ? "It covers most buildings finished before June 1979." : "The building is probably too new."} Ask the landlord.</small>
+                </dd>
+              </div>
+            )}
+            {l.violations !== null && (
+              <div>
+                <dt>Open violations</dt>
+                <dd className={l.violations ? "warn" : ""}>{l.violations || "None"}<small>Housing inspector cases from the last {VIOLATION_YEARS} years</small></dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       <section>
         <h3>History</h3>

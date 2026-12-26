@@ -11,6 +11,8 @@ export interface Source {
   name: string;
   label: string;
   fetch: (client: Client) => Promise<Result>;
+  /** Opens one listing's own page for what the search results leave out. */
+  details?: (client: Client, url: string) => Promise<Partial<Raw>>;
 }
 /** Third-party JSON. Parsers run inside `collect`, which catches anything unexpected. */
 export type Json = any;
@@ -59,13 +61,16 @@ export async function paginate(
   pageUrl: (page: number) => string,
   maxPages: number,
   parsePage: (html: string) => Result,
+  /** Sent as a form, for a site that needs one. */
+  form?: (page: number) => string,
 ): Promise<Result> {
   const result = emptyResult();
   const seen = new Set<string>();
   for (let page = 1; page <= maxPages; page++) {
     let batch: Result;
     try {
-      batch = parsePage(await client.text(pageUrl(page)));
+      const options = form && { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form(page) };
+      batch = parsePage((await client.request(pageUrl(page), options)).text);
     } catch (error) {
       if (page === 1) throw error;
       if (error instanceof HttpError && error.status === 404) return result; // past the last page

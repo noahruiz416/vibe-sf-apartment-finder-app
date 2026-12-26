@@ -1,4 +1,5 @@
 /** Transit, incidents, price comparison and duplicates. */
+import type { Buildings } from "./buildings";
 import { BART, meters, type PointGrid } from "./geo";
 import type { Row } from "./model";
 
@@ -122,7 +123,8 @@ function comparePrices(rows: Row[]) {
   return medians;
 }
 
-export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid) {
+export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null) {
+  if (buildings) for (const row of rows) Object.assign(row, buildings.find(row.address) ?? { built: null, units: null, violations: null });
   locate(rows, stops, incidents);
   groupDuplicates(rows);
   return comparePrices(rows);

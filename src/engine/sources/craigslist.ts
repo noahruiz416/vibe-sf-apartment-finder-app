@@ -1,7 +1,7 @@
 /** Craigslist, via the JSON its own search page loads. */
 import { type Client, withParams } from "../http";
-import { type Kind, listing } from "../model";
-import { collect, emptyResult, type Json, type Result } from "./base";
+import { clean, type Kind, listing, type Raw, toInt } from "../model";
+import { collect, emptyResult, type Json, parseHtml, type Result, textOf } from "./base";
 
 const API = "https://sapi.craigslist.org/web/v8/postings/search/full";
 // One response holds at most 360 posts, so apartments are fetched in price bands.
@@ -50,3 +50,29 @@ export async function fetch(client: Client): Promise<Result> {
   }
   return result;
 }
+
+const DETAILS_LENGTH = 1200;
+
+/** The post itself has the address, baths, pets, move-in date and description. */
+export function parsePost(html: string): Partial<Raw> {
+  const page = parseHtml(html);
+  const facts = [...page.querySelectorAll(".attrgroup .attr")].map((n) => (textOf(n) ?? "").toLowerCase());
+  const has = (pattern: RegExp) => facts.some((f) => pattern.test(f));
+  const body = page.querySelector("#postingbody");
+  body?.querySelector(".print-information")?.remove();
+  const address = textOf(page.querySelector(".street-address"));
+  const available = facts.find((f) => f.startsWith("available "))?.slice("available ".length);
+  return {
+    address: /^\d+\w? /.test(address ?? "") ? address : null,
+    baths: Number(/([\d.]+)ba\b/.exec(facts.join(" "))?.[1]) || null,
+    sqft: toInt(facts.map((f) => /^(\d+)ft/.exec(f)?.[1]).find(Boolean)),
+    pets: has(/^(cats|dogs) are ok/) ? true : null,
+    available: available ? available[0].toUpperCase() + available.slice(1) : null,
+    // The rest say something the listing doesn't have, or are shown elsewhere.
+    amenities: facts.filter((f) => /laundry|w\/d|parking|garage|carport|furnished|private|wheelchair|air cond|charging/.test(f) && !/^no |street parking|hookup/.test(f)),
+    // Some posts pad the end with lone dots.
+    description: clean(textOf(body)?.replace(/( \.){3,}/g, " "), DETAILS_LENGTH),
+  };
+}
+
+export const details = async (client: Client, url: string) => parsePost(await client.text(url));

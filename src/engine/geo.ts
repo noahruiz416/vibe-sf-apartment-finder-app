@@ -1,9 +1,10 @@
 /** San Francisco geography and the open data used to describe a location. */
+import { type Building, Buildings, downloadBuildings, downloadViolations, type Violation } from "./buildings";
 import { type Client, withParams } from "./http";
 import type { Json } from "./sources/base";
 import type { Storage } from "./storage";
 
-const OPEN_DATA = "https://data.sfgov.org/resource";
+const OPEN_DATA = "https://data.sf.gov/resource";
 const CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/addressbatch";
 const DAY = 86_400_000;
 
@@ -133,6 +134,14 @@ export class OpenData {
   muniStops(): Promise<LatLng[]> {
     const query = { $select: "latitude,longitude", $limit: 10000 };
     return this.cached("muni", 30, () => this.points(withParams(`${OPEN_DATA}/i28k-bkz6.json`, query)));
+  }
+
+  /** Null when the city can't be reached, because unknown is not the same as none. */
+  async buildings(): Promise<Buildings | null> {
+    const buildings = this.cached<Building[]>("buildings", 90, () => downloadBuildings(this.client)).catch(() => null);
+    const violations = this.cached<Violation[]>("violations", 3, () => downloadViolations(this.client)).catch(() => null);
+    const [all, open] = await Promise.all([buildings, violations]);
+    return all && new Buildings(all, open);
   }
 
   incidents(): Promise<LatLng[]> {

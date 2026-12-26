@@ -1,5 +1,6 @@
 /** Merges duplicates into one home, then filters and sorts. */
 import { meters } from "./geo";
+import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
 import { copiedPhotos, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
 
@@ -7,10 +8,10 @@ export type Marks = Record<string, { status: Status; note: string }>;
 
 // Which copy of a duplicated home to show: closest to the landlord first.
 const PREFERENCE = [
-  "dahlia", "appfolio", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
+  "dahlia", "appfolio", "rentsfnow", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
   "craigslist", "added", "rentcast",
 ];
-const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at"] as const;
+const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations"] as const;
 const FEATURES: Record<string, RegExp> = {
   laundry:
     /in[- ]?unit (laundry|washer|w\/?d)|(laundry|washer.{0,12}dryer|w\/d) in[- ]?(the )?unit|in[- ]home (laundry|washer)/,
@@ -28,7 +29,9 @@ function merged(members: Row[]): Row {
   members.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
   const home: Row = { ...members[0], history: historyOf(members[0]) };
   for (const other of members.slice(1))
-    for (const key of FILL) if (home[key] === null) Object.assign(home, { [key]: other[key] });
+    for (const key of FILL) if ((home[key] ?? null) === null) Object.assign(home, { [key]: other[key] });
+  for (const key of FILL) home[key] ??= null; // it may be older than the newest fields
+  home.amenities = [...new Set(members.flatMap((m) => m.amenities))];
   return home;
 }
 
@@ -122,7 +125,7 @@ function matches(home: Listing, f: Filters): boolean {
       .filter(Boolean)
       .join(", ")
       .toLowerCase();
-    if (!f.feature.every((name) => FEATURES[name]?.test(text))) return false;
+    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(text)))) return false;
     if (!f.q.toLowerCase().split(/\s+/).every((word) => text.includes(word))) return false;
   }
   return true;
@@ -140,7 +143,8 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     newest: (h) => (h.posted_at ? -new Date(h.posted_at).getTime() : null),
     price: (h) => h.price_min,
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
-    value: (h) => (h.fake >= LIKELY_FAKE ? null : h.vs_median),
+    // Under half the typical rent is a room, a teaser price or a scam, not a bargain.
+    value: (h) => (h.fake >= LIKELY_FAKE || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
     suspicious: (h) => -h.fake,
     distance: (h) => h.miles,
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),

@@ -21,7 +21,8 @@ export function AlertForm({ filters }: { filters: Filters }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
-    run(alerts.putAlert({ email, password: String(form.get("password")) || null, filters }), `Sent a test email to ${email}.`);
+    const also = String(form.get("also")).split(/[\s,;]+/).filter(Boolean);
+    run(alerts.putAlert({ email, also, password: String(form.get("password")) || null, filters }), `Sent a test email to ${email}.`);
   };
 
   return (
@@ -33,11 +34,11 @@ export function AlertForm({ filters }: { filters: Filters }) {
         <>
           <p>
             After each refresh, Vibe emails you homes that match your search, are new or just got cheaper,
-            and cost no more than typical.
+            and cost no more than typical. It also tells you when a home you saved changes price or disappears.
           </p>
           {alert && (
             <p>
-              On for {alert.email}: <strong>{summary(alert.filters)}</strong>.
+              On for {[alert.email, ...alert.also].join(", ")}: <strong>{summary(alert.filters)}</strong>.
             </p>
           )}
           {alert?.error && <p className="banner">{alert.error}.</p>}
@@ -49,6 +50,11 @@ export function AlertForm({ filters }: { filters: Filters }) {
           )}
           {editing && <form key={alert?.email} onSubmit={save}>
             <label>Gmail address<input name="email" type="email" required defaultValue={alert?.email} /></label>
+            <label>
+              Also send to
+              <input name="also" autoCapitalize="none" autoComplete="off" defaultValue={alert?.also.join(", ")} placeholder="Optional, such as a roommate" />
+              <small>They get the same emails, from your address. Separate addresses with commas.</small>
+            </label>
             <label>
               App password
               <input name="password" type="password" autoComplete="off" required={!alert}

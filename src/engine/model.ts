@@ -42,9 +42,21 @@ export interface Row extends Raw {
   bart_name: string | null;
   incidents: number | null;
   incidents_pct: number | null;
+  /** The building's year, number of homes and open housing violations, when the city has it. */
+  built: number | null;
+  units: number | null;
+  violations: number | null;
   median_price: number | null;
   median_scope: string | null;
   vs_median: number | null;
+}
+
+/** What we learned later, by listing. It only fills gaps, so the site's own search results always win. */
+export type Details = Record<string, Partial<Row>>;
+export function fill(row: Row, more: Partial<Row> | undefined): Row {
+  if (!more) return row;
+  const empty = (value: unknown) => value === null || value === undefined || (Array.isArray(value) && !value.length);
+  return { ...row, ...Object.fromEntries(Object.entries(more).filter(([key]) => empty(row[key as keyof Row]))) };
 }
 
 /** Listings stored before prices were tracked have no history, so start one from what we know. */

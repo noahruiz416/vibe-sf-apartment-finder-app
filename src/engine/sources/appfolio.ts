@@ -4,8 +4,8 @@ import { listing, toInt } from "../model";
 import { collect, emptyResult, message, parseHtml, type Result, textOf } from "./base";
 
 export const MANAGERS = [
-  "amore", "anchorrlty", "apg", "azaripm", "chandlerproperties", "gaetanirealestate", "gbarproperties", "ggproperties",
-  "gordon", "hrhre", "jacksongroup", "luminor", "rmc", "skylinepmg", "structureproperties",
+  "adventproperties", "amore", "anchorrlty", "apg", "azaripm", "chandlerproperties", "gaetanirealestate", "gbarproperties", "ggproperties",
+  "gordon", "hrhre", "jacksongroup", "luminor", "progressivesf", "rmc", "sfcityrents", "skylinepmg", "structureproperties",
   "thehousingguild", "vestaassetmgmt", "wcpm",
 ];
 

@@ -1,4 +1,5 @@
 /** What we tell an agent about the listings. */
+import { rentControlled } from "./engine/buildings";
 import type { Listing } from "./engine/model";
 import { comparison, distance, price, size } from "./format";
 
@@ -32,6 +33,9 @@ export function describe(l: Listing, full: boolean): string {
     l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`,
     l.miles !== null && `${l.miles} mi from the user's chosen place`,
     l.pets !== null && (l.pets ? "pets allowed" : "no pets"),
+    l.available && `available ${l.available}`,
+    l.built !== null && `built ${l.built}, ${l.units} homes in the building${rentControlled(l) ? ", likely rent-controlled" : ""}`,
+    l.violations !== null && `${l.violations} open housing violations`,
     l.posted_at && `posted ${l.posted_at.slice(0, 10)}`,
     l.amenities.length > 0 && `amenities: ${l.amenities.slice(0, full ? 30 : 6).join(", ")}`,
     l.note,

@@ -1,6 +1,6 @@
 # Vibe
 
-Vibe searches San Francisco rentals. It pulls listings from about 25 websites, merges the ones that
+Vibe searches San Francisco rentals. It pulls listings from about 30 websites, merges the ones that
 appear more than once, and shows them on a map. It runs as an iPhone app or as a web app on your
 own computer.
 
@@ -44,7 +44,7 @@ npm ci
 npm start
 ```
 
-Open http://localhost:8000. The first search takes about 40 seconds.
+Open http://localhost:8000. The first search takes about a minute.
 
 The server only accepts connections from the computer it runs on, because it has no login. The
 iPhone app and the web app keep separate data and don't sync.
@@ -90,6 +90,22 @@ it takes about six to change its mind about a type of listing, so one wrong answ
 many of your reviews the model gets right, before and after learning. Answers aren't shared between your
 iPhone and your computer.
 
+## Rent control and building records
+
+When a listing has a street address, Vibe looks up the building in the city's records and shows when it was
+built, how many homes it has, and how many housing violations are open. To see only older buildings, choose
+**Likely rent-controlled** in the filters.
+
+"Likely" means the building has two or more homes and was built before 1979. There are exceptions, so ask the
+landlord. Houses and condos aren't in these records. Neither are listings without an address, so the filter
+misses some homes that qualify.
+
+## Sharing
+
+Open a home and press the share button, or press **Share** in **Saved** to pick several. On the iPhone this
+opens the usual share sheet. On a computer you can write an email or copy the text. People get the rent, size,
+address and a link to the original post, so they don't need Vibe. Your notes stay out unless you include them.
+
 ## Email alerts
 
 The web app can email you when something good turns up. "Good" means the home:
@@ -107,7 +123,10 @@ To turn it on:
 3. In **Settings**, enter your Gmail address and the app password. Vibe sends a test email.
 
 Vibe checks after every refresh, so your computer has to be on for the daily job or have Vibe running.
-The emails go from your own account to itself. For a mail service other than Gmail, set `VIBE_SMTP_URL`
+You also hear when a home you saved changes price, disappears or comes back, whatever your search is.
+
+To include a roommate or partner, add their address under **Also send to**. They get the same emails.
+The emails go from your own account. The test only goes to you. For a mail service other than Gmail, set `VIBE_SMTP_URL`
 in `.env`. The iPhone app doesn't send email.
 
 ## Agents
@@ -160,7 +179,8 @@ this to your harness with the full path to this folder:
 | Source | Listings |
 | --- | --- |
 | Craigslist | Apartments, sublets and rooms |
-| 18 local property managers | Their AppFolio vacancy pages |
+| 21 local property managers | Their AppFolio vacancy pages |
+| RentSFNow | One of the city's biggest landlords |
 | Rent.com | Mostly larger buildings |
 | Apartment List | Mostly larger buildings |
 | Rentable | Apartments and rooms |
@@ -170,7 +190,11 @@ this to your harness with the full path to this folder:
 | DAHLIA | The city's income-restricted rentals |
 | RentCast | Optional, web app only. Needs a free API key |
 
-Neighborhoods, Muni stops and police reports come from [DataSF](https://datasf.org). The US Census
+A refresh spends up to 30 seconds per site opening Craigslist and RentSFNow listings, saved and newest first,
+for details the search results leave out, such as the address, pets and move-in date. Any others are opened
+when you look at them.
+
+Neighborhoods, Muni stops, police reports, building ages and housing violations come from [DataSF](https://datasf.org). The US Census
 geocoder supplies coordinates for listings that only have an address.
 
 ### Facebook, Reddit and Zillow
