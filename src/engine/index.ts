@@ -1,38 +1,19 @@
-/** Collects listings, stores them and answers questions about them. Runs on the iPhone or in Node. */
+/** What the interface talks to. Runs on the iPhone or in Node. Collecting listings happens in refresh.ts. */
 import type { AgentInput, Message } from "../agents";
 import { Agents } from "./agents";
-import { enrich } from "./enrich";
-import { geocode, type LatLng, Neighborhoods, OpenData, PointGrid } from "./geo";
-import { Client, HttpError } from "./http";
-import { type Details, fill, type Filters, historyOf, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status, type Trend } from "./model";
+import { taken } from "./collect";
+import { Client } from "./http";
+import { type Details, fill, type Filters, type Listing, listing, type Meta, type Point, type Post, type Row, type Status, type Trend } from "./model";
+import { OpenData } from "./opendata";
+import { refresh, type Saved, type State } from "./refresh";
 import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
-import { emptyResult, message, type Result, type Source } from "./sources/base";
+import { emptyResult, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
 import { investigate, report, type Reviews } from "./trust";
 
-const DAY = 86_400_000;
-const STALE_DAYS = 5;
-const FORGET_DAYS = 60;
 const REFRESH_AFTER = 6 * 3_600_000;
 const MIN_GAP = 5 * 60_000;
-/** How long a refresh spends opening listings on each site. The rest are opened when you look at them. */
-const READ_FOR = 30_000;
-/** The same for finding out why listings disappeared, and how many answers to learn from. */
-const CHECK_FOR = 15_000;
-const OUTCOMES = 500;
-
-interface Run {
-  finished_at: string;
-  ok: boolean;
-  found: number;
-  message: string;
-}
-interface State {
-  rows: Row[];
-  runs: Record<string, Run>;
-  geocodes: Record<string, LatLng | null>;
-}
 
 const NO_STATE: State = { rows: [], runs: {}, geocodes: {} };
 const NO_MARKS: Marks = {};
@@ -48,55 +29,9 @@ export type Api = Pick<Engine, (typeof METHODS)[number]>;
 
 const ADDED = { name: "added", label: "Added by you" };
 
-const BLANK = {
-  muni_m: null, bart_m: null, bart_name: null, incidents: null,
-  incidents_pct: null, built: null, units: null, violations: null, median_price: null, median_scope: null, vs_median: null,
-};
-
-/** Keep San Francisco listings and give them all the city's neighborhood names. */
-export function inCity(listings: Raw[], hoods: Neighborhoods): Raw[] {
-  return listings.flatMap((item): Raw[] => {
-    if (item.lat === null || item.lng === null) {
-      if (!/san francisco/i.test(item.address ?? "")) return [];
-      return [{ ...item, lat: null, lng: null, neighborhood: hoods.named(item.neighborhood) }];
-    }
-    const neighborhood = hoods.find(item.lat, item.lng);
-    return neighborhood ? [{ ...item, neighborhood }] : [];
-  });
-}
-
-/** Merge a source's latest listings into what we already have. */
-export function store(rows: Map<string, Row>, source: string, found: Raw[], complete: boolean, now: Date) {
-  const seen = now.toISOString();
-  const mine = [...rows.values()].filter((r) => r.source === source && r.active);
-  for (const item of found) {
-    const old = rows.get(item.id);
-    const past = old ? historyOf(old) : [];
-    const changed = item.price_min !== null && item.price_min !== past.at(-1)?.price;
-    rows.set(item.id, {
-      ...BLANK,
-      group_id: item.id,
-      first_seen: seen,
-      ...old,
-      ...item,
-      active: true,
-      last_seen: seen,
-      history: changed ? [...past, { at: seen, price: item.price_min! }] : past,
-    });
-  }
-  // A complete fetch that skipped a listing means it was taken down. If the result shrank by
-  // more than half, distrust it: a broken parser looks just like a wave of removals.
-  const ids = new Set(found.map((f) => f.id));
-  const kept = mine.filter((r) => ids.has(r.id)).length;
-  const trusted = complete && kept >= mine.length / 2;
-  const cutoff = new Date(now.getTime() - STALE_DAYS * DAY).toISOString();
-  for (const row of mine)
-    if (!ids.has(row.id) && (trusted || row.last_seen < cutoff)) rows.set(row.id, { ...row, active: false });
-}
-
 export class Engine {
   private agents: Agents;
-  private view: { state: State; marks: Marks; reviews: Reviews; outcomes: Reviews; details: Details; homes: Listing[] } | null = null;
+  private view: (Saved & { homes: Listing[] }) | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
 
@@ -258,128 +193,8 @@ export class Engine {
   }
 
   async refresh(sources = this.sources) {
-    const client = this.makeClient();
-    const data = new OpenData(client, this.storage);
-    const grid = (points: Promise<LatLng[]>) => points.catch(() => []).then((p) => new PointGrid(p));
-    const { state: before, marks: kept, details, reviews, outcomes } = await this.load();
-    const wanted = new Set(before.rows.filter((r) => kept[r.id]?.status === "saved").map((r) => r.id));
-    const learned: Details = {};
-    const fates: Record<string, boolean> = {};
-    const geojson = data.neighborhoods();
-    const [shapes, stops, incidents, buildings, results] = await Promise.all([
-      geojson,
-      grid(data.muniStops()),
-      grid(data.incidents()),
-      data.buildings(),
-      Promise.all(
-        sources.map((source) =>
-          source
-            .fetch(client)
-            .then(async (result) => {
-              if (source.flagged) {
-                const found = new Set(result.listings.map((l) => l.id));
-                const missing = before.rows.filter((r) => r.source === source.name && r.active && !found.has(r.id));
-                Object.assign(fates, await ask(client, source.flagged, missing));
-              }
-              if (source.details) Object.assign(learned, await read(client, source.details, inCity(result.listings, new Neighborhoods(await geojson)), details, wanted));
-              return result;
-            })
-            .catch((error): Error => (error instanceof Error ? error : new Error(message(error))))
-            .finally(() => this.checked++),
-        ),
-      ),
-    ]);
-    const hoods = new Neighborhoods(shapes);
-    const { state, marks } = await this.load();
-    const geocodes = { ...state.geocodes };
-    await locate(client, results.filter((r): r is Result => !(r instanceof Error)).flatMap((r) => r.listings), geocodes);
-
-    const now = new Date();
-    const rows = new Map(state.rows.map((r) => [r.id, r]));
-    const runs = { ...state.runs };
-    results.forEach((result, i) => {
-      const { name } = sources[i];
-      const finished_at = now.toISOString();
-      if (result instanceof Error) {
-        runs[name] = { finished_at, ok: false, found: 0, message: result.message };
-        return;
-      }
-      const kept = inCity(result.listings, hoods);
-      store(rows, name, kept, result.complete, now);
-      runs[name] = { finished_at, ok: kept.length > 0, found: kept.length, message: result.warnings.join("; ") };
-    });
-    for (const id of Object.keys(fates)) rows.set(id, { ...rows.get(id)!, active: false });
-    // If nothing answered we are offline: keep the old times so opening the app tries again.
-    if (results.every((r) => r instanceof Error)) throw new Error("no source could be reached");
-
-    const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
-    const known = { ...(await this.load()).details, ...learned };
-    const all = [...rows.values()].filter((r) => r.active || r.last_seen > forget || marks[r.id]).map((r) => fill(r, known[r.id]));
-    const active = all.filter((r) => r.active);
-    const medians = enrich(active, stops, incidents, buildings);
-    await this.storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
-    await this.storage.write("state", { rows: all, runs, geocodes });
-
-    const clues = investigate(before.rows, reviews);
-    const fresh = Object.entries(fates).map(([id, fake]) => {
-      const { signals } = evidence(before.rows, before.rows.find((r) => r.id === id)!.group_id, clues);
-      return [id, { fake, signals }];
-    });
-    if (fresh.length) await this.storage.write("outcomes", Object.fromEntries([...Object.entries(outcomes), ...fresh].slice(-OUTCOMES)));
-
-    const today: Trend = {
-      day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
-      homes: new Set(active.map((r) => r.group_id)).size,
-      medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
-    };
-    await this.storage.write("trends", [...(await this.getTrends()).filter((t) => t.day !== today.day), today]);
+    await refresh(this.makeClient(), this.storage, sources, () => this.load(), () => this.checked++);
   }
-}
-
-/** A page that's gone has nothing more to tell us. Anything else may work next time. */
-function taken(error: unknown): Partial<Row> {
-  if (error instanceof HttpError && [404, 410].includes(error.status)) return {};
-  throw error;
-}
-
-/** Asks a site why listings disappeared. Ones that are still up, just missing from the search, are left out. */
-async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, missing: Row[]) {
-  const fates: Record<string, boolean> = {};
-  const end = Date.now() + CHECK_FOR;
-  for (const { id, url } of missing) {
-    if (Date.now() > end) break;
-    try {
-      const fate = await flagged(client, url);
-      if (fate !== null) fates[id] = fate;
-    } catch (error) {
-      console.warn("stopped checking old listings:", message(error));
-      break;
-    }
-  }
-  return fates;
-}
-
-/** Opens the listings nobody has opened yet: saved ones first, then suspiciously cheap ones, then the newest. */
-async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], known: Details, saved: Set<string>) {
-  const learned: Details = {};
-  const rents = new Map<number | null, number[]>();
-  for (const l of listings) if (l.price_min) rents.set(l.beds_min, [...(rents.get(l.beds_min) ?? []), l.price_min]);
-  const middle = new Map([...rents].map(([beds, all]) => [beds, all.sort((a, b) => a - b)[all.length >> 1]]));
-  const urgency = (l: Raw) => (saved.has(l.id) ? 2 : l.price_min && l.price_min < 0.6 * middle.get(l.beds_min)! ? 1 : 0);
-  const waiting = listings
-    .filter((l) => !(l.id in known))
-    .sort((a, b) => urgency(b) - urgency(a) || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
-  const end = Date.now() + READ_FOR;
-  for (const { id, url } of waiting) {
-    if (Date.now() > end) break;
-    try {
-      learned[id] = await open(client, url).catch(taken);
-    } catch (error) {
-      console.warn("stopped opening listings:", message(error));
-      break;
-    }
-  }
-  return learned;
 }
 
 /** Marks and reviews belong to the home, so clear them from every copy before setting one. */
@@ -389,26 +204,4 @@ function without<T>(all: Record<string, T>, rows: Row[], id: string) {
   const rest = { ...all };
   for (const row of rows) if (row.group_id === group) delete rest[row.id];
   return { rest, group };
-}
-
-/** Fill in coordinates for listings that only have a street address. */
-async function locate(client: Client, listings: Raw[], known: Record<string, LatLng | null>) {
-  const waiting = new Map<string, Raw[]>();
-  for (const item of listings) {
-    if (item.lat !== null || !/^\d/.test(item.address ?? "")) continue;
-    // "165 Turk St. and 249 Eddy St., San Francisco": use the first address
-    const [street, ...rest] = item.address!.split(",");
-    const address = [street.split(/ and |#/)[0].trim(), ...rest].join(",");
-    waiting.set(address, [...(waiting.get(address) ?? []), item]);
-  }
-  const missing = [...waiting.keys()].filter((address) => !(address in known));
-  if (missing.length) {
-    try {
-      Object.assign(known, Object.fromEntries(await geocode(client, missing)));
-    } catch (error) {
-      console.warn("geocoding failed, will retry next time", error);
-    }
-  }
-  for (const [address, items] of waiting)
-    for (const item of items) [item.lat, item.lng] = known[address] ?? [null, null];
 }

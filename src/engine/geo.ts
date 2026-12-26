@@ -1,12 +1,6 @@
-/** San Francisco geography and the open data used to describe a location. */
-import { type Building, Buildings, downloadBuildings, downloadViolations, type Violation } from "./buildings";
-import { type Client, withParams } from "./http";
+/** Distances, neighborhoods and nearby points. */
 import type { Json } from "./sources/base";
-import type { Storage } from "./storage";
 
-const OPEN_DATA = "https://data.sf.gov/resource";
-const CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/addressbatch";
-const DAY = 86_400_000;
 
 export type LatLng = [number, number];
 export const BART: [string, number, number][] = [
@@ -98,102 +92,4 @@ export class PointGrid {
         for (const [y, x] of this.cells.get(`${r},${c}`) ?? []) found.push(meters(lat, lng, y, x));
     return found;
   }
-}
-
-/** Downloads city datasets and keeps them on the device between refreshes. */
-export class OpenData {
-  constructor(
-    private client: Client,
-    private storage: Storage,
-  ) {}
-
-  private async cached<T>(name: string, days: number, load: () => Promise<T>): Promise<T> {
-    const saved = await this.storage.read<{ at: number; value: T }>(name);
-    if (saved && Date.now() - saved.at < days * DAY) return saved.value;
-    try {
-      const value = await load();
-      await this.storage.write(name, { at: Date.now(), value });
-      return value;
-    } catch (error) {
-      if (saved) return saved.value; // stale beats missing
-      throw error;
-    }
-  }
-
-  neighborhoods(): Promise<Json> {
-    return this.cached("neighborhoods", 90, () =>
-      this.client.json(withParams(`${OPEN_DATA}/j2bu-swwd.geojson`, { $limit: 200 })),
-    );
-  }
-
-  private async points(url: string): Promise<LatLng[]> {
-    const rows: Json[] = await this.client.json(url);
-    return rows.filter((r) => r.latitude).map((r) => [Number(r.latitude), Number(r.longitude)]);
-  }
-
-  muniStops(): Promise<LatLng[]> {
-    const query = { $select: "latitude,longitude", $limit: 10000 };
-    return this.cached("muni", 30, () => this.points(withParams(`${OPEN_DATA}/i28k-bkz6.json`, query)));
-  }
-
-  /** Null when the city can't be reached, because unknown is not the same as none. */
-  async buildings(): Promise<Buildings | null> {
-    const buildings = this.cached<Building[]>("parcels", 90, () => downloadBuildings(this.client)).catch(() => null);
-    const violations = this.cached<Violation[]>("cases", 3, () => downloadViolations(this.client)).catch(() => null);
-    const [all, open] = await Promise.all([buildings, violations]);
-    return all && new Buildings(all, open);
-  }
-
-  incidents(): Promise<LatLng[]> {
-    const since = new Date(Date.now() - 90 * DAY).toISOString().slice(0, 10);
-    const query = {
-      $select: "latitude,longitude",
-      $where: `incident_date >= '${since}' AND latitude IS NOT NULL AND report_type_code = 'II'`,
-      $limit: 50000,
-    };
-    return this.cached("incidents", 3, () => this.points(withParams(`${OPEN_DATA}/wg3w-h783.json`, query)));
-  }
-}
-
-function csvRow(line: string): string[] {
-  return [...line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map((m) => m[1].replaceAll('""', '"'));
-}
-
-/** Look up many addresses in one request to the free US Census batch geocoder. */
-export async function geocode(client: Client, addresses: string[]): Promise<Map<string, LatLng | null>> {
-  const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
-  const csv = addresses
-    .map((address, i) => {
-      const zip = /\b\d{5}$/.exec(address)?.[0] ?? "";
-      return [String(i), address.split(",")[0], "San Francisco", "CA", zip].map(quote).join(",");
-    })
-    .join("\r\n");
-  const boundary = "----vibe-addresses";
-  const body = [
-    `--${boundary}`,
-    'Content-Disposition: form-data; name="benchmark"',
-    "",
-    "Public_AR_Current",
-    `--${boundary}`,
-    'Content-Disposition: form-data; name="addressFile"; filename="addresses.csv"',
-    "Content-Type: text/csv",
-    "",
-    csv,
-    `--${boundary}--`,
-    "",
-  ].join("\r\n");
-  const reply = await client.request(CENSUS, {
-    method: "POST",
-    headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
-    body,
-    timeout: 60_000,
-  });
-  const found = new Map<string, LatLng | null>(addresses.map((a) => [a, null]));
-  // Columns: id, input, Match/No_Match/Tie, exactness, matched address, "lng,lat", ...
-  for (const row of reply.text.split(/\r?\n/).map(csvRow)) {
-    if (row[2] !== "Match") continue;
-    const [lng, lat] = row[5].split(",").map(Number);
-    found.set(addresses[Number(row[0])], [lat, lng]);
-  }
-  return found;
 }

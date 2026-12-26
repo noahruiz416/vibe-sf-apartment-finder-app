@@ -2,7 +2,7 @@
  * Guesses whether a listing is fake. A logistic regression that starts from the weights below and is
  * refitted to your reviews and to what became of old posts, which pull it away as they add up.
  */
-import { streetKey } from "./enrich";
+import { streetKey } from "./address";
 import { meters } from "./geo";
 import type { Row } from "./model";
 

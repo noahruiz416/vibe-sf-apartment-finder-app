@@ -5,9 +5,9 @@ import { type Agent, conversation } from "../agents";
 import { Agents } from "./agents";
 import { asText } from "../share";
 import { Buildings } from "./buildings";
-import { geocode } from "./geo";
+import { geocode } from "./geocode";
 import { Client, type Transport } from "./http";
-import { Engine, store } from "./index";
+import { Engine } from "./index";
 import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
@@ -15,6 +15,7 @@ import { flagged, parsePost } from "./sources/craigslist";
 import * as rentable from "./sources/rentable";
 import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
+import { store } from "./track";
 
 const HOODS = {
   features: [{

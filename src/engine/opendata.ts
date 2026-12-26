@@ -1,0 +1,64 @@
+/** Neighborhoods, transit stops, police reports and building records from the city. */
+import { type Building, Buildings, downloadBuildings, downloadViolations, type Violation } from "./buildings";
+import type { LatLng } from "./geo";
+import { type Client, withParams } from "./http";
+import type { Json } from "./sources/base";
+import type { Storage } from "./storage";
+
+export const OPEN_DATA = "https://data.sf.gov/resource";
+const DAY = 86_400_000;
+
+/** Downloads city datasets and keeps them on the device between refreshes. */
+export class OpenData {
+  constructor(
+    private client: Client,
+    private storage: Storage,
+  ) {}
+
+  private async cached<T>(name: string, days: number, load: () => Promise<T>): Promise<T> {
+    const saved = await this.storage.read<{ at: number; value: T }>(name);
+    if (saved && Date.now() - saved.at < days * DAY) return saved.value;
+    try {
+      const value = await load();
+      await this.storage.write(name, { at: Date.now(), value });
+      return value;
+    } catch (error) {
+      if (saved) return saved.value; // stale beats missing
+      throw error;
+    }
+  }
+
+  neighborhoods(): Promise<Json> {
+    return this.cached("neighborhoods", 90, () =>
+      this.client.json(withParams(`${OPEN_DATA}/j2bu-swwd.geojson`, { $limit: 200 })),
+    );
+  }
+
+  private async points(url: string): Promise<LatLng[]> {
+    const rows: Json[] = await this.client.json(url);
+    return rows.filter((r) => r.latitude).map((r) => [Number(r.latitude), Number(r.longitude)]);
+  }
+
+  muniStops(): Promise<LatLng[]> {
+    const query = { $select: "latitude,longitude", $limit: 10000 };
+    return this.cached("muni", 30, () => this.points(withParams(`${OPEN_DATA}/i28k-bkz6.json`, query)));
+  }
+
+  /** Null when the city can't be reached, because unknown is not the same as none. */
+  async buildings(): Promise<Buildings | null> {
+    const buildings = this.cached<Building[]>("parcels", 90, () => downloadBuildings(this.client)).catch(() => null);
+    const violations = this.cached<Violation[]>("cases", 3, () => downloadViolations(this.client)).catch(() => null);
+    const [all, open] = await Promise.all([buildings, violations]);
+    return all && new Buildings(all, open);
+  }
+
+  incidents(): Promise<LatLng[]> {
+    const since = new Date(Date.now() - 90 * DAY).toISOString().slice(0, 10);
+    const query = {
+      $select: "latitude,longitude",
+      $where: `incident_date >= '${since}' AND latitude IS NOT NULL AND report_type_code = 'II'`,
+      $limit: 50000,
+    };
+    return this.cached("incidents", 3, () => this.points(withParams(`${OPEN_DATA}/wg3w-h783.json`, query)));
+  }
+}
