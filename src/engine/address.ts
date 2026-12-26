@@ -1,4 +1,4 @@
-/** Street addresses, which every site writes its own way. */
+/** Normalizes street addresses, which each site formats differently. */
 const SUFFIXES: Record<string, string> = {
   street: "st", avenue: "ave", boulevard: "blvd", drive: "dr", place: "pl", court: "ct",
   terrace: "ter", road: "rd", lane: "ln", alley: "aly", av: "ave",

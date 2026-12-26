@@ -19,7 +19,7 @@ export interface Collected {
   fates: Record<string, boolean>;
 }
 
-/** What's already known, so that nothing is opened twice. */
+/** What is already known, so that nothing is opened twice. */
 interface Known {
   rows: Row[];
   details: Details;
@@ -54,7 +54,7 @@ export async function collect(
   return { results, learned, fates };
 }
 
-/** A page that's gone has nothing more to tell us. Anything else may work next time. */
+/** A removed page is not requested again. Other failures may be temporary. */
 export function taken(error: unknown): Partial<Row> {
   if (error instanceof HttpError && [404, 410].includes(error.status)) return {};
   throw error;

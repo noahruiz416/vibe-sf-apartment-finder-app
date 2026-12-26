@@ -7,8 +7,8 @@ import type { Row } from "./model";
 const BUILDING_SOURCES = new Set(["apartmentlist", "avalonbay", "rentable", "rentdotcom"]);
 
 /**
- * Landlords post the same Craigslist home again and again under new headlines. The rent already matches here.
- * The same photo settles it, and so does the same spot on the map with the same size or an unusual rent like $3,599.
+ * Landlords repeatedly post the same Craigslist home under new headlines. The rent already matches here.
+ * The same photo is sufficient, as is the same location on the map with the same size or an unusual rent like $3,599.
  */
 const reposted = (a: Row, b: Row) =>
   a.source === "craigslist" && a.sqft === b.sqft &&

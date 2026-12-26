@@ -74,7 +74,7 @@ export function parsePost(html: string): Partial<Raw> {
     sqft: toInt(facts.map((f) => /^(\d+)ft/.exec(f)?.[1]).find(Boolean)),
     pets: has(/^(cats|dogs) are ok/) ? true : null,
     available: available ? available[0].toUpperCase() + available.slice(1) : null,
-    // The rest say something the listing doesn't have, or are shown elsewhere.
+    // The rest say something the listing does not have, or are shown elsewhere.
     amenities: facts.filter((f) => /laundry|w\/d|parking|garage|carport|furnished|private|wheelchair|air cond|charging/.test(f) && !/^no |street parking|hookup/.test(f)),
     // Some posts pad the end with lone dots.
     description: clean(textOf(body)?.replace(/( \.){3,}/g, " "), DETAILS_LENGTH),

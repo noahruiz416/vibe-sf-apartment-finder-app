@@ -1,4 +1,4 @@
-/** What the interface talks to. Runs on the iPhone or in Node. Collecting listings happens in refresh.ts. */
+/** The interface to all data. Runs on the iPhone or in Node. Listings are collected in refresh.ts. */
 import type { AgentInput, Message } from "../agents";
 import { Agents } from "./agents";
 import { taken } from "./collect";
@@ -62,7 +62,7 @@ export class Engine {
       this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
     }
     const last_refresh = this.sources.map((s) => (state.runs[s.name]?.ok ? state.runs[s.name].finished_at : "")).sort().at(-1) || null;
-    // When most sites failed, the connection was probably bad, so don't make anyone wait to try again.
+    // When most sites failed, the connection was probably bad, so another attempt is allowed immediately.
     const failed = this.sources.filter((s) => state.runs[s.name]?.ok === false).length;
     const age = last_refresh && failed <= this.sources.length / 2 ? Date.now() - Date.parse(last_refresh) : Infinity;
     return { ...this.view!, last_refresh, age };
@@ -93,7 +93,7 @@ export class Engine {
     };
   }
 
-  /** Opens the listing's own page and looks up its building, unless that's been done. */
+  /** Opens the listing's own page and looks up its building, unless that has been done. */
   async lookCloser(id: string): Promise<Listing | null> {
     const { homes, details } = await this.load();
     const home = homes.find((h) => h.offers.some((o) => o.id === id));
@@ -190,7 +190,7 @@ export class Engine {
     this.begin();
   }
 
-  /** Refreshes when it's a new day or 6 hours have passed. */
+  /** Refreshes when it is a new day or 6 hours have passed. */
   async refreshIfOld() {
     const { last_refresh, age } = await this.load();
     const today = last_refresh && new Date(last_refresh).toDateString() === new Date().toDateString();

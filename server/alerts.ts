@@ -13,9 +13,9 @@ interface Saved extends Alert {
   password: string;
   /** Every matching post so far and its price then, so old news is never sent. */
   seen: Record<string, number | null>;
-  /** Every post of your saved homes at the last check: the home's price (0 if unknown), or null once it's gone. */
+  /** Every post of your saved homes at the last check: the home's price (0 if unknown), or null once it is gone. */
   watched?: Record<string, number | null>;
-  /** Sites that had listings at the last check. Everything on a new site is unseen, but that isn't news. */
+  /** Sites that had listings at the last check. Everything on a new site is unseen, but that is not news. */
   sites?: string[];
   checked_at?: string;
 }

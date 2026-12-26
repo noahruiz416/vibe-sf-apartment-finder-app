@@ -65,7 +65,7 @@ export async function refresh(
   // 1. Collect
   const geojson = data.neighborhoods();
   const [shapes, stops, incidents, buildings, { results, learned, fates }] = await Promise.all([
-    geojson.catch((error) => error as Error), // wait for the sites, so a second refresh can't overlap them
+    geojson.catch((error) => error as Error), // wait for the sites, so a second refresh cannot overlap them
     grid(data.muniStops()),
     grid(data.incidents()),
     data.buildings(),

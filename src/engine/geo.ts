@@ -31,7 +31,7 @@ function inRing(lat: number, lng: number, ring: number[][]): boolean {
   return inside;
 }
 
-/** What people call places, and which of the city's 41 neighborhoods they are in. */
+/** Common place names, mapped to the city's 41 neighborhoods. */
 export const NICKNAMES: Record<string, string> = {
   soma: "South of Market", fidi: "Financial District/South Beach", embarcadero: "Financial District/South Beach",
   "rincon hill": "Financial District/South Beach", nopa: "Hayes Valley", "alamo square": "Hayes Valley", dogpatch: "Potrero Hill",

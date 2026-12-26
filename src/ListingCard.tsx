@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Listing } from "./engine/model";
 import { dollars, price, size, verdict } from "./format";
 
-/** The photo, or the neighborhood's name when there isn't one that loads. */
+/** The photo, or the neighborhood's name when no photo loads. */
 export function Photo({ listing: l }: { listing: Listing }) {
   const [broken, setBroken] = useState(false);
   const found = l.image && !broken;
@@ -33,7 +33,7 @@ interface Props {
   onSave: () => void;
 }
 
-/** Just enough to decide whether to look closer. The rest is in Detail. */
+/** A summary of the home. Detail shows the rest. */
 export function ListingCard({ listing: l, onOpen, onSave }: Props) {
   const said = verdict(l);
   const saved = l.status === "saved";

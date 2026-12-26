@@ -31,7 +31,7 @@ const native: Transport = async (url, { method = "GET", headers, body, timeout =
     readTimeout: timeout,
   });
   if (r.data === undefined) throw new Error(`${new URL(url).host} sent a page that can't be read`);
-  // The plugin parses JSON replies itself; hand every parser the same thing.
+  // The plugin parses JSON replies itself, so convert them back to text for the parsers.
   const text = typeof r.data === "string" ? r.data : JSON.stringify(r.data ?? "");
   return { status: r.status, url: r.url || url, text };
 };

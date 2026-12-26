@@ -1,23 +1,22 @@
 # Vibe
 
-Vibe searches San Francisco rentals. It pulls listings from about 30 websites, merges the ones that
-appear more than once, and shows them on a map. It runs as an iPhone app or as a web app on your
-own computer.
+Vibe is a search tool for San Francisco rentals. It collects listings from about 30 websites, combines
+listings that describe the same home, and displays the results on a map. It is available as an iPhone app
+and as a web app that runs on your own computer.
 
-For each home you can see how the rent compares with similar places in the neighborhood, how far it
-is from Muni and BART, and how many police reports were filed nearby in the last 90 days. You can
-save listings, hide them, add notes, and ask your own AI agents about them.
+Each listing shows how its rent compares with similar homes in the neighborhood, the distance to Muni and
+BART, and the number of police reports filed nearby in the last 90 days. You can save or hide listings, add
+notes, and request an opinion from your own AI agents.
 
-A search usually turns up around 2,700 homes, after merging duplicates across sites and Craigslist posts that
-landlords repeat under new headlines.
+A typical search returns approximately 2,700 homes after duplicates have been combined.
 
 ## iPhone app
 
-The app collects listings by itself, so your computer doesn't need to be on. To install it you need:
+The app collects listings directly, so a computer is required only for installation. You will need:
 
-- a Mac with [Xcode 27](https://apps.apple.com/app/xcode/id497799835) or newer,
-- Node 24 or newer,
-- an iPhone with iOS 16 or newer, and a cable.
+- a Mac with [Xcode 27](https://apps.apple.com/app/xcode/id497799835) or later
+- Node 24 or later
+- an iPhone with iOS 16 or later, and a cable
 
 ```sh
 npm ci
@@ -25,214 +24,218 @@ npm run ios
 npx cap open ios
 ```
 
-The last command opens Xcode. Then:
+The last command opens Xcode. Complete the installation there:
 
-1. Click **App** in the left sidebar and open **Signing & Capabilities**.
-2. Choose your name under **Team**. A free Apple account works.
-3. If Xcode says the bundle identifier is taken, change `app.vibe.apartments` to something of your own.
-4. Plug in the iPhone, select it at the top of the window, and press Run. The first build takes a few minutes.
-5. The iPhone will ask you to turn on Developer Mode, under Settings > Privacy & Security. It may
-   also ask you to trust yourself as the developer, under Settings > General > VPN & Device Management.
+1. Select **App** in the left sidebar and open **Signing & Capabilities**.
+2. Select your name under **Team**. A free Apple account is sufficient.
+3. If Xcode reports that the bundle identifier is unavailable, replace `app.vibe.apartments` with an identifier
+   of your own.
+4. Connect the iPhone, select it at the top of the window, and press Run. The first build takes several minutes.
+5. When prompted, enable Developer Mode on the iPhone under Settings > Privacy & Security. You may also need to
+   trust your developer certificate under Settings > General > VPN & Device Management.
 
-With a free Apple account the app stops opening after 7 days. Press Run in Xcode again to renew it;
-your saved listings stay. A paid developer account extends that to a year.
+Apps installed with a free Apple account stop opening after 7 days. Pressing Run in Xcode again renews the app
+and preserves your saved listings. A paid developer account extends this period to one year.
 
-Keep Vibe open during the first search, which takes about a minute.
+The first search takes about a minute. Keep Vibe open until it finishes.
 
-After pulling new code, run `npm ci` and `npm run ios`, and press Run again.
+After pulling new code, run `npm ci` and `npm run ios`, then press Run in Xcode again.
 
 ## Web app
 
-You need Node 24 or newer.
+The web app requires Node 24 or later.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open http://localhost:8000. The first search takes about a minute. If another program uses port 8000, start with
-`VIBE_PORT=8001 npm start`.
+Open http://localhost:8000. The first search takes about a minute. If port 8000 is already in use, start Vibe
+with `VIBE_PORT=8001 npm start`.
 
-The server only accepts connections from the computer it runs on, because it has no login. The
-iPhone app and the web app keep separate data and don't sync.
+Because the server has no login, it accepts connections only from the computer on which it runs. The iPhone
+app and the web app store their data separately and do not synchronize.
 
 ## Daily updates
 
-On a Mac or Linux computer, this collects listings every day at 7:00, whether or not Vibe is open:
+On macOS or Linux, the following command schedules a refresh every day at 7:00, whether or not Vibe is open:
 
 ```sh
 npm run schedule 07:00
 ```
 
-It uses launchd on a Mac and cron on Linux. On a Mac, keep the Vibe folder out of Desktop, Documents and Downloads,
-because macOS can block background jobs from reading those. A Mac that is asleep at 7:00 runs the job when it
-wakes. Output goes to `data/refresh.log`, and `npm run schedule off` removes the job.
+The schedule uses launchd on macOS and cron on Linux. On macOS, store the Vibe folder outside Desktop, Documents
+and Downloads, because the system can prevent background jobs from reading those locations. If a Mac is asleep
+at the scheduled time, the refresh runs when it wakes. Output is written to `data/refresh.log`. To remove the
+schedule, run `npm run schedule off`.
 
-The iPhone app updates the first time you open it each day. iOS decides when an app may work in the
-background and often doesn't allow it, so Vibe doesn't rely on that. You can turn on a daily
-reminder in Settings.
+The iPhone app refreshes when it is first opened each day. It does not depend on background refresh, because iOS
+often does not permit it. A daily reminder can be enabled in Settings.
 
-Both versions also have a refresh button next to the time of the last update, and refresh every 6 hours
-while open. **New** shows homes that turned up in the last 24 hours.
+While open, both versions also refresh every 6 hours. A refresh can be started manually with the button beside
+the time of the last update. The **New** view lists homes that appeared in the last 24 hours.
 
-## Prices over time
+## Price history
 
-Vibe keeps every price a listing has had. Open a listing to see its history: when it was found, when
-its price changed and when it disappeared, on each site it was on. Sort by **Biggest drop** to find
-places that got cheaper.
+Vibe records every price that a listing has had. The listing's history shows when it was found, when its price
+changed and when it was removed, for each site on which it appeared. Sorting by **Biggest drop** places the
+largest reductions first.
 
-**Trends** shows the typical rent for each size day by day, and how the listings you saved have changed.
-It can only show days when Vibe collected listings, so set up daily updates to avoid gaps.
+The **Trends** page shows the typical rent for each home size by day, together with price changes among your saved
+listings. It includes only the days on which Vibe collected listings, so scheduling daily updates is recommended.
 
 ## Fake listings
 
-Open a listing to see how likely it is to be real, and why. Sort by **Most suspicious** to see the
-doubtful ones first, or turn on **Hide likely fakes** in the filters.
+Each listing includes an estimate of how likely it is to be genuine, with the reasons for that estimate. To review
+doubtful listings first, sort by **Most suspicious**. To exclude them, enable **Hide likely fakes** in the filters.
 
-The score is a guess. It starts from what scams tend to look like:
+The initial estimate is based on common characteristics of rental scams:
 
-- a rent far below typical that the post doesn't explain,
-- a rent far below what other sites show for the same building,
-- text shared with another suspiciously cheap post, or left over from an ad for something else,
-- a site where anyone can post, no photo, or talk of wiring money.
+- a rent far below the typical level, with no explanation in the post
+- a rent far below the price that other sites show for the same building
+- text shared with another unusually cheap post, or left over from an unrelated advertisement
+- a site where anyone can post, the absence of photos, or a request to wire money
 
-It can't see inside the apartment or check who owns it, so always see a place before you pay.
+Vibe cannot inspect an apartment or verify its ownership. Always view a home in person before paying.
 
-The model retrains on your device from two things:
+The model is retrained on your device from two sources. The first is your own reviews, which you submit by pressing
+**It's real** or **It's fake** once you know the answer. About six reviews are needed to change its assessment of a
+type of listing, so a single mistake has little effect. Listings that you mark as fake move to **Hidden**, and
+unusually cheap posts that reuse their text receive a higher estimate.
 
-- **Your answers.** Press **It's real** or **It's fake** once you find out. It takes about six to change its mind
-  about a type of listing, so one wrong answer does little harm. Fakes move to **Hidden**, and cheap posts that
-  reuse a fake's text are marked down too.
-- **Craigslist's removals.** When a post disappears, Vibe checks whether it was flagged or its author took it down.
-  This counts for less than your answers, because people flag spam as well as scams.
+The second source is Craigslist. When a post disappears, Vibe checks whether it was flagged or was deleted by its
+author. This information carries less weight than your reviews, because users flag spam as well as scams.
 
-**Settings** shows how many of these the model gets right, before and after learning. What it learns isn't
-shared between your iPhone and your computer.
+The Settings page reports how accurate the model is before and after training. Training is not shared between
+the iPhone app and the web app.
 
 ## Rent control and building records
 
-When a listing has a street address, Vibe looks up the building in the city's records and shows when it was
-built, how many homes it has, and how many housing violations are open. To see only older buildings, choose
-**Likely rent-controlled** in the filters.
+For listings with a street address, Vibe consults the city's building records and shows the year of construction,
+the number of homes in the building, and the number of open housing violations. To limit the results to older
+buildings, enable **Likely rent-controlled** in the filters.
 
-"Likely" means the building has two or more homes and was built before 1979. There are exceptions, so ask the
-landlord. Houses and condos aren't in these records. Neither are listings without an address, so the filter
-misses some homes that qualify.
+A building is described as likely rent-controlled if it contains two or more homes and was built before 1979.
+Exceptions exist, so confirm this with the landlord. The records do not cover houses or condominiums, and listings
+without an address cannot be matched. The filter therefore omits some homes that qualify.
 
 ## Sharing
 
-Open a home and press the share button, or press **Share** in **Saved** to pick several. On the iPhone this
-opens the usual share sheet. On a computer you can write an email or copy the text. People get the rent, size,
-address and a link to the original post, so they don't need Vibe. Your notes stay out unless you include them.
+To share a single home, open it and press the share button. To share several, press **Share** on the **Saved** page.
+The iPhone app opens the standard share sheet, while the web app offers email and copying. Recipients receive the
+rent, size, address and a link to the original post, and they do not need Vibe. Your notes are included only if you
+choose to add them.
 
 ## Email alerts
 
-The web app can email you when something good turns up. "Good" means the home:
+The web app can send an email when it finds a suitable home. An alert is sent when a home meets all of the following
+conditions:
 
-- matches your search,
-- is new, or cheaper than last time,
-- costs no more than what's typical for its size and area, and
-- is probably real, according to the [fake detector](#fake-listings).
+- It matches your search.
+- It is new, or its rent has decreased.
+- Its rent is no higher than is typical for its size and area.
+- It is probably genuine, according to the [estimate described above](#fake-listings).
 
-To turn it on:
+To enable alerts:
 
 1. Set your filters.
-2. Create a [Google app password](https://myaccount.google.com/apppasswords). Google requires 2-Step
-   Verification for this.
-3. In **Settings**, enter your Gmail address and the app password. Vibe sends a test email.
+2. Create a [Google app password](https://myaccount.google.com/apppasswords). Google requires 2-Step Verification
+   for this.
+3. In **Settings**, enter your Gmail address and the app password. Vibe then sends a test message to your address.
 
-Vibe checks after every refresh, so your computer has to be on for the daily job or have Vibe running.
-You also hear when a home you saved changes price, disappears or comes back, whatever your search is.
+Vibe checks for alerts after every refresh, so the computer must be on and either running Vibe or scheduled for daily
+updates. You are also notified when a saved home changes price, is removed or becomes available again, regardless of
+your search.
 
-To include a roommate or partner, add their address under **Also send to**. They get the same emails.
-The emails go from your own account. The test only goes to you. For a mail service other than Gmail, set `VIBE_SMTP_URL`
-in `.env`. The iPhone app doesn't send email.
+To send the same alerts to another person, enter their address under **Also send to**. All messages are sent from your
+own account. To use a mail service other than Gmail, set `VIBE_SMTP_URL` in `.env`. The iPhone app does not send email.
 
 ## Agents
 
-Your own AI agents can comment on the listings you see, and search Vibe themselves. [Set them up](docs/agents.md).
+Your own AI agents can comment on the listings that you view and can search Vibe independently. Refer to the
+[agent guide](docs/agents.md) for setup instructions.
 
-## Where listings come from
+## Sources
 
 | Source | Listings |
 | --- | --- |
 | Craigslist | Apartments, sublets and rooms |
-| 21 local property managers | Their AppFolio vacancy pages |
-| RentSFNow | One of the city's biggest landlords |
-| Rent.com | Mostly larger buildings |
-| Apartment List | Mostly larger buildings |
+| 21 local property managers | Vacancy pages hosted by AppFolio |
+| RentSFNow | Apartments from one of the city's largest landlords |
+| Rent.com | Primarily larger buildings |
+| Apartment List | Primarily larger buildings |
 | Rentable | Apartments and rooms |
 | AvalonBay | AvalonBay and Equity Residential buildings |
-| Roomies | Rooms. iPhone app only, because the site refuses the web app |
+| Roomies | Rooms (iPhone app only, because the site refuses requests from the web app) |
 | SpareRoom | Rooms, without exact locations |
 | DAHLIA | The city's income-restricted rentals |
-| RentCast | Optional, web app only. Needs a free API key |
+| RentCast | Additional listings (optional, web app only, requires a free API key) |
 
-[How the data pipeline works](docs/pipeline.md) explains what happens between these sites and your screen.
+The [data pipeline guide](docs/pipeline.md) describes how these listings are processed.
 
 ### Facebook, Reddit and Zillow
 
-These don't let apps collect their listings, and neither do Apartments.com, HotPads, Trulia, Redfin,
-Realtor.com, Homes.com, RentCafe or Zumper. Vibe doesn't try to get around that. You can still add
-anything you find there yourself:
+These sites do not permit automated collection of their listings. The same applies to Apartments.com, HotPads, Trulia,
+Redfin, Realtor.com, Homes.com, RentCafe and Zumper. Vibe does not attempt to circumvent these restrictions. Listings
+from these sites can be added manually:
 
-1. Press **+** next to the settings gear. It has links that open Facebook, Reddit and Zillow with your rent and bedrooms
-   filled in.
-2. Copy the link of a post you like, and its text if you can, and paste both.
-3. Vibe fills in the rent, size and location. Correct anything it got wrong, then save.
+1. Press **+** beside the settings icon. The dialog contains links that open Facebook, Reddit and Zillow with your rent
+   and bedroom preferences applied.
+2. Copy the link to a post, and its text if possible, and paste both into the dialog.
+3. Review the rent, size and location that Vibe has read from the text, correct any errors, and save.
 
-The listing goes to **Saved** with everything else: price comparison, transit, map and agents.
+The listing appears under **Saved** and is treated in the same way as any other listing.
 
-To skip the copying on a computer, make a bookmark with this as its address. On any listing, select
-the text and click the bookmark:
+On a computer, a bookmark can replace the copying. Create a bookmark with the following address, then select the text of
+a listing and open the bookmark:
 
 ```
 javascript:void open('http://localhost:8000/?add='+encodeURIComponent([location.href,document.title,getSelection()].join('\n')))
 ```
 
-On an iPhone, make a shortcut in the Shortcuts app:
+On an iPhone, create a shortcut in the Shortcuts app:
 
-1. Turn on **Show in Share Sheet** and let it receive URLs and text.
-2. Add **URL Encode**, with Shortcut Input as its input.
-3. Add **Open URLs** with `vibe://add?text=` followed by the URL Encoded Text.
+1. Enable **Show in Share Sheet** and allow the shortcut to receive URLs and text.
+2. Add the **URL Encode** action, with Shortcut Input as its input.
+3. Add the **Open URLs** action with `vibe://add?text=` followed by the URL Encoded Text.
 
-It then shows up when you tap Share in Facebook, Reddit or Zillow. Those apps usually share only the
-link, so add the rent and location yourself.
+The shortcut is then available from the Share menu in Facebook, Reddit and Zillow. These apps usually share only the
+link, so the rent and location must be entered manually.
 
-Zillow and Facebook can also send you free alerts for a saved search, so you hear about new places
-without checking.
+Zillow and Facebook also offer free alerts for saved searches.
 
-### Terms
+### Terms of use
 
-DAHLIA and RentCast offer public APIs. The other sources are read from their web pages, and some of
-them, including Craigslist, restrict that in their terms. Vibe waits a second between requests to
-a site and stops if the site refuses. It's built for one person's apartment search. Read the terms
-before you host it or share it.
+DAHLIA and RentCast provide public APIs. The remaining sources are read from their web pages, and some of them, including
+Craigslist, restrict this in their terms of use. Vibe waits one second between requests to a site and stops if the site
+refuses. It is intended for one person's apartment search. Review the terms of each source before hosting or
+distributing Vibe.
 
-## Reading the numbers
+## Interpreting the figures
 
-- Rents are asking prices. For a large building, it's usually the cheapest unit of that size.
-- "Typical" is the median of similar listings Vibe found, not of what people actually pay.
-- Craigslist locations are approximate, so distances are too.
-- Police reports are highest where the most people are, so downtown always looks bad.
+- Rents are asking prices. For a large building, the figure is usually the price of the least expensive unit of that size.
+- The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants
+  currently pay.
+- Craigslist locations are approximate, and distances based on them are approximate as well.
+- Police reports are most numerous where the most people are present, so downtown areas always have high counts.
 
-## Settings
+## Configuration
 
-None are required. To add a RentCast key, use another mail service or keep the data somewhere else, copy `.env.example` to
-`.env` and edit it.
+No configuration is required. To add a RentCast key, use a different mail service or change where data is stored, copy
+`.env.example` to `.env` and edit the copy.
 
-## Working on the code
+## Development
 
 ```sh
 npm test
-npm run test:live   # fetches the real sites
-npm run dev         # reloads as you edit; needs `npm start` running too
+npm run test:live   # sends requests to the real sites
+npm run dev         # reloads after each edit; requires `npm start` in another terminal
 ```
 
-- `src/engine/` collects, stores and searches listings. The iPhone app and the server both run it.
-  Start with [the data pipeline](docs/pipeline.md), which also covers adding a source.
-- `src/` is the interface.
-- `server/` holds what only a computer needs: the web server, the daily job, email and MCP.
-- `ios/` is the Xcode project.
+- `src/engine/` collects, stores and searches listings. The iPhone app and the server share this code. The
+  [data pipeline guide](docs/pipeline.md) describes it and explains how to add a source.
+- `src/` contains the interface.
+- `server/` contains the features specific to a computer: the web server, the daily schedule, email and MCP.
+- `ios/` contains the Xcode project.
 
-Tests use made-up listings. Please don't commit real ones.
+The tests use fictional listings. Please do not commit real ones.

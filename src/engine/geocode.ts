@@ -51,7 +51,7 @@ export async function geocode(client: Client, addresses: string[]): Promise<Map<
   return found;
 }
 
-/** The city's own address book. It knows new buildings the Census doesn't, but only takes exact street names. */
+/** The city's own address book. It knows new buildings the Census does not, but only takes exact street names. */
 export async function askCity(client: Client, addresses: string[]): Promise<Map<string, LatLng>> {
   const wanted = addresses.flatMap((address) => {
     const key = streetKey(address);
@@ -60,7 +60,7 @@ export async function askCity(client: Client, addresses: string[]): Promise<Map<
   });
   const found = new Map<string, LatLng>();
   if (!wanted.length) return found;
-  // The key has letters, digits and spaces only, so it can't break out of the quotes.
+  // The key has letters, digits and spaces only, so it cannot break out of the quotes.
   const where = wanted.map((w) => `(address_number=${w.number} and starts_with('${w.street.toUpperCase()}', street_name))`);
   const query = { $select: "address_number,street_name,street_type,latitude,longitude", $where: where.join(" or "), $limit: 5000 };
   const rows: Json[] = await client.json(withParams(`${OPEN_DATA}/3mea-di5p.json`, query));

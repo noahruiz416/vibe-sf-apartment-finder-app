@@ -27,7 +27,7 @@ const FILTERS_KEY = "vibe.filters";
 const NEAR_KEY = "vibe.near";
 /** Text sent by the bookmarklet (?add=) or the iPhone shortcut (vibe://add?text=). */
 const sharedPost = new URLSearchParams(location.search).get("add");
-/** A link's filters win. Otherwise pick up where you left off. */
+/** Filters in a link take precedence. Otherwise the previous filters are restored. */
 const savedFilters = () => fromQuery(new URLSearchParams((sharedPost === null && location.search) || localStorage.getItem(FILTERS_KEY) || ""));
 const savedNear = (): Point | null => JSON.parse(localStorage.getItem(NEAR_KEY) ?? "null");
 
@@ -58,7 +58,7 @@ export function App() {
   const list = useRef<HTMLElement>(null);
   const keeping = filters.view === "saved" || filters.view === "hidden";
   const update = (patch: Partial<Filters>) => {
-    if (patch.view && patch.view !== filters.view) setListings(null); // don't show one view's homes in another
+    if (patch.view && patch.view !== filters.view) setListings(null); // one view must not show the homes of another
     setFilters((f) => ({ ...f, ...patch }));
   };
   const reload = () => setVersion((v) => v + 1);
@@ -92,7 +92,7 @@ export function App() {
     let stale = false;
     const timer = setTimeout(() => {
       api
-        // Everything you kept shows up, whatever you are searching for now.
+        // Saved and hidden homes are shown regardless of the current filters.
         .getListings(keeping ? { ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q } : filters, near)
         .then((found) => {
           if (stale) return;
@@ -130,7 +130,7 @@ export function App() {
   const mark = (l: Listing, status: Status, note = "") => {
     if (open?.id === l.id) setOpen(status === "hidden" ? null : { ...l, status, mark_note: note });
     setHid(status === "hidden" ? l : null);
-    // Show it right away. Reloading puts it back if saving fails.
+    // Update the display immediately. Reloading restores it if saving fails.
     setListings((all) => all && all.map((x) => (x.id === l.id ? { ...x, status, mark_note: note } : x)));
     api.setMark(l.id, status, note).then(loadMeta).catch(fail).finally(reload);
   };
@@ -144,7 +144,7 @@ export function App() {
   const show = (l: Listing) => {
     setOpen(l);
     setSelected(l.id);
-    // The site's own page often says more. Keep anything you changed while it loaded.
+    // The listing's own page often has more detail. Keep any changes made while it loaded.
     api.lookCloser(l.id).then((now) => now && setOpen((o) =>
       o?.id === l.id ? { ...now, id: l.id, miles: o.miles, status: o.status, mark_note: o.mark_note, review: o.review } : o)).catch(() => {});
   };

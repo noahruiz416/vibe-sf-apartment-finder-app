@@ -7,7 +7,7 @@ import { type Clues, distinct, investigate, judge, LIKELY_FAKE, type Review, typ
 type Mark = { status: Status; note: string };
 export type Marks = Record<string, Mark>;
 
-/** Copies of one home can disagree when they were merged after you marked them. Losing a saved home is worst. */
+/** Copies of one home can disagree when they were merged after you marked them. Losing a saved home is the worst outcome. */
 const strongest = (marks: Mark[]): Mark | undefined =>
   marks.find((m) => m.status === "saved") ?? marks.find((m) => m.status) ?? marks[0];
 
@@ -72,7 +72,7 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
   return {
     ...home,
     active: members.some((m) => m.active),
-    // An old post can turn up late, when we get better at finding them. That doesn't make it new.
+    // An old post can be found late, when the search improves. It is not new.
     is_new: arrived && Date.now() - Date.parse(first) < DAY && Date.now() - Date.parse(home.posted_at ?? first) < 3 * DAY,
     fake: review ? Number(review.fake) : fake,
     reasons,
@@ -165,7 +165,7 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     newest: (h) => (h.posted_at ? -new Date(h.posted_at).getTime() : null),
     price: (h) => h.price_min,
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
-    // Under half the typical rent is a room, a teaser price or a scam, not a bargain.
+    // A rent under half the typical level usually indicates a room, a teaser price or a scam.
     value: (h) => (h.fake >= LIKELY_FAKE || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
     suspicious: (h) => -h.fake,
     distance: (h) => h.miles,

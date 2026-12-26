@@ -11,7 +11,7 @@ export interface Source {
   name: string;
   label: string;
   fetch: (client: Client) => Promise<Result>;
-  /** Why a listing disappeared: true if it was flagged, false if its author took it down, null if it's still up. */
+  /** Why a listing disappeared: true if it was flagged, false if its author took it down, null if it is still up. */
   flagged?: (client: Client, url: string) => Promise<boolean | null>;
   /** Opens one listing's own page for what the search results leave out. */
   details?: (client: Client, url: string) => Promise<Partial<Raw>>;
@@ -25,7 +25,7 @@ export const parseHtml = (html: string) => new DOMParser().parseFromString(html,
 export const textOf = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() || null;
 
-/** Parse items one by one so a single odd listing cannot sink the whole source. */
+/** Parse items one by one so that one invalid listing does not fail the whole source. */
 export function collect<T>(result: Result, items: Iterable<T>, parse: (item: T) => Raw | Raw[] | null) {
   let failed = 0;
   for (const item of items) {

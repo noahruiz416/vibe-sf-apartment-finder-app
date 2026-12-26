@@ -18,7 +18,7 @@ interface Props {
 const query = (params: Record<string, string>) =>
   new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
 
-/** The same search on the sites Vibe can't read. */
+/** The same search on the sites Vibe cannot read. */
 function elsewhere({ price_min, price_max, beds }: Filters) {
   const least = beds.length ? String(Math.min(...beds.map(Number))) : "";
   const zillow = {

@@ -1,4 +1,4 @@
-/** The data everything else passes around. */
+/** The data types shared by all modules. */
 export type Kind = "apartment" | "room" | "sublet" | "affordable";
 export type Status = "saved" | "hidden" | null;
 export type Point = { lat: number; lng: number };
@@ -34,7 +34,7 @@ export interface Row extends Raw {
   first_seen: string;
   last_seen: string;
   active: boolean;
-  /** When it was first missing from any search, and from a full one. Null once it's back. */
+  /** When it was first missing from any search, and from a full one. Null once it is back. */
   missing_since?: string | null;
   missed_at?: string | null;
   /** Every price this post has had, oldest first. */
@@ -71,7 +71,7 @@ export interface Listing extends Row {
   previous_price: number | null;
   /** Appeared in the last 24 hours. */
   is_new: boolean;
-  /** The chance it's fake, from 0 to 1. Certain once you have reviewed it. */
+  /** The chance it is fake, from 0 to 1. Certain once you have reviewed it. */
   fake: number;
   reasons: { text: string; bad: boolean }[];
   review: "real" | "fake" | null;
@@ -88,7 +88,7 @@ export interface Trend {
   medians: (number | null)[];
 }
 
-/** A post you add yourself, from a site Vibe can't read. */
+/** A post you add yourself, from a site Vibe cannot read. */
 export interface Post {
   url: string;
   title: string;

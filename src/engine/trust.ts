@@ -26,7 +26,7 @@ export type Signals = Record<Name, number>;
 const NAMES = Object.keys(SIGNALS) as Name[];
 const START = NAMES.map((n) => SIGNALS[n].start as number);
 
-/** How firmly to hold on to the starting weights. At 5, it takes about six reviews to stop doubting a type of listing. */
+/** The strength of the starting weights. At 5, about six reviews are needed to change the assessment of a type of listing. */
 const CAUTION = 5;
 export const LIKELY_FAKE = 0.5;
 
@@ -34,7 +34,7 @@ export interface Review {
   fake: boolean;
   /** What the listing looked like then, since the listing itself is eventually deleted. */
   signals: Partial<Signals>;
-  /** What a fake said, to recognize it when it's posted again. */
+  /** The text of a fake listing, used to recognize it when it is posted again. */
   text?: string | null;
   /** The listing you reviewed. Its copies hold the same review. */
   home?: string;
@@ -47,10 +47,10 @@ const ROOM = /\brooms?\b/i;
 const SHORT_STAY = /\b(week(ly|s)?|wk|night(ly|s)?|short[- ]?(term|notice)|airbnb|holidays?|winter|summer|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? ?\d{1,2})\b/i;
 const PRESSURE = /\b(western union|moneygram|wire (me|the|transfer)|gift ?cards?|whats ?app|telegram|(before|without) (seeing|viewing)|out of (the )?(country|state)|overseas|missionary|mail (you )?the keys?)\b/i;
 
-/** Left behind when a scammer pastes over an old ad. */
+/** Text left over when a scammer reuses an old advertisement. */
 const MISPLACED = /\b(\d+(\.\d+)? acres?|septic|mobile home|off route \d+|(steel|metal) garage|rv hook ?ups?)\b/i;
 
-/** What only shows when listings are compared with each other. `copied` holds photos, the others listing ids. */
+/** Evidence that requires comparing listings with each other. `copied` holds photos, the others listing ids. */
 export interface Clues {
   copied: Set<string>;
   pasted: Set<string>;
@@ -165,14 +165,14 @@ function solve(a: number[][], b: number[]): number[] {
 export const distinct = (reviews: Reviews): Review[] =>
   [...new Map(Object.entries(reviews).map(([id, r]) => [r.home ?? id, r])).values()];
 
-/** What became of old posts says less than your own answer: people also flag spam, and scammers delete posts too. */
+/** The fate of old posts is weaker evidence than a review: users also flag spam, and scammers delete posts too. */
 const OUTCOME = 0.3;
 
-/** The weights that best fit the reviews without straying far from the start (Newton's method). */
+/** The weights that best fit the reviews while remaining close to the starting weights (Newton's method). */
 export function train(reviews: Review[], outcomes: Review[] = []): number[] {
   const example = (say: number) => (r: Review) => ({ x: vector(r.signals), y: Number(r.fake), say });
   const data = [...reviews.map(example(1)), ...outcomes.map(example(OUTCOME))];
-  /** How badly the weights fit. */
+  /** The error of the given weights. */
   const loss = (w: number[]) => data.reduce((sum, { x, y, say }) => {
     const z = dot(w, x);
     return sum + say * (Math.max(z, 0) + Math.log1p(Math.exp(-Math.abs(z))) - y * z);
@@ -198,7 +198,7 @@ export function train(reviews: Review[], outcomes: Review[] = []): number[] {
   return weights;
 }
 
-/** The chance it's fake, and the signals that mattered, strongest first. */
+/** The chance it is fake, and the signals that mattered, strongest first. */
 export function judge(weights: number[], s: Signals): { fake: number; reasons: { text: string; bad: boolean }[] } {
   const x = vector(s);
   const reasons = NAMES.map((n, i) => ({ text: SIGNALS[n].says as string, pull: weights[i] * x[i] }))

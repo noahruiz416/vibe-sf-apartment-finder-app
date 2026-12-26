@@ -107,7 +107,7 @@ const home = (source: string, id: string, price_min: number | null) =>
 const usual = Array.from({ length: 9 }, (_, i) => home("appfolio", `u${i}`, 3000 + i));
 const ALERT = { email: "me@example.com", also: [], password: "a\u00a0b c", filters: EMPTY };
 
-test("a site's first listings aren't news, and neither are homes you saved yourself", async () => {
+test("a site's first listings are not news, and neither are homes you saved yourself", async () => {
   let [late, more]: Raw[][] = [[], []];
   const { box, engine, alerts } = await setUp({ appfolio: () => [...usual, ...more], rentsfnow: () => late });
   await alerts.putAlert(ALERT); // before the first refresh
@@ -141,7 +141,7 @@ test("turning alerts off while an email is going out keeps them off", async () =
   box.close();
 });
 
-test("explains a mail server address it can't use", async () => {
+test("explains a mail server address it cannot use", async () => {
   for (const url of ["smtps://me:pa#ss@mail.example.com", "smtps://me:pa/ss@mail.example.com", "mail.example.com", "https://example.com"])
     await expect(setUp({}, url)).rejects.toThrow("VIBE_SMTP_URL should look like");
 });

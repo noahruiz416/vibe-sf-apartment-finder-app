@@ -274,11 +274,11 @@ test("the fake detector starts sensible and learns from reviews", async () => {
   await engine.review("craigslist:scam", null);
   expect((await get("scam"))!.review).toBeNull();
 
-  // Told often enough that cheap homes are fine here, it stops doubting the ones it hasn't been told about.
+  // After enough reviews that cheap homes are genuine, it stops doubting the ones it has not been told about.
   const before = (await get("scam"))!.fake;
   for (let i = 0; i < 12; i++) {
     await engine.review(`craigslist:c${i}`, false);
-    if (i === 2) expect((await get("scam"))!.fake).toBeGreaterThan(0.5); // a few answers aren't enough
+    if (i === 2) expect((await get("scam"))!.fake).toBeGreaterThan(0.5); // a few answers are not enough
   }
   expect((await get("scam"))!.fake).toBeLessThan(0.5);
   expect((await get("scam"))!.fake).toBeLessThan(before);
@@ -321,7 +321,7 @@ test("looks closer at a home when you open it", async () => {
   let up = false;
   const site: Source = { ...source("craigslist", () => [make("craigslist", "1", { address: null })]), details: async () => { if (!up) throw new Error("down"); return parsePost(PAGE); } };
   const engine = engineWith([site]);
-  await engine.refresh(); // the page didn't load, which isn't worth failing over
+  await engine.refresh(); // the page did not load, which is not worth failing over
   expect((await engine.getListings(EMPTY, null))[0].baths).toBeNull();
   await expect(engine.lookCloser("craigslist:1")).rejects.toThrow("down");
   up = true;
@@ -463,7 +463,7 @@ test("changes made at the same time are all kept", async () => {
   expect(await engine.getAgents()).toHaveLength(3);
 });
 
-test("a failed refresh says so and doesn't make you wait to try again", async () => {
+test("a failed refresh says so and does not make you wait to try again", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   let online = false;
   const fetch = async () => { if (!online) throw new Error("offline"); return { ...emptyResult(), listings: [make("a", "1")] }; };
@@ -515,7 +515,7 @@ test("a mark belongs to the home: it survives a copy disappearing and copies dri
   await engine.review("craigslist:1", null);
   await engine.setMark("craigslist:1", "saved", "yes");
 
-  appfolio = [flat("appfolio", 3300)]; // back at another rent, so it's a separate card now
+  appfolio = [flat("appfolio", 3300)]; // back at another rent, so it is a separate card now
   await later();
   await engine.setMark("appfolio:1", "hidden", "");
   appfolio = [flat("appfolio")]; // and the same home again
@@ -589,7 +589,7 @@ test("neighborhoods by nickname or half their name", () => {
   expect(["Castro", " alamo square", "Oakland", null].map((n) => hoods.named(n))).toEqual(["Castro/Upper Market", "Hayes Valley", null, null]);
 });
 
-test("a listing you added can be deleted, others can't", async () => {
+test("a listing you added can be deleted, others cannot", async () => {
   const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { address: null })])]);
   await engine.refresh();
   await engine.addPost(POST);
@@ -598,7 +598,7 @@ test("a listing you added can be deleted, others can't", async () => {
   expect((await engine.getListings(EMPTY, null)).map((h) => h.id)).toEqual(["craigslist:1"]);
 });
 
-test("one page of repeats in the middle doesn't end a search, two do", async () => {
+test("one page of repeats in the middle does not end a search, two do", async () => {
   const pages = [["1", "2"], ["2", "1"], ["3"], ["3"], ["3"], ["9"]];
   const asked: number[] = [];
   const client = { request: async (url: string) => (asked.push(Number(url)), { text: pages[Number(url) - 1].join() }) } as unknown as Client;

@@ -329,7 +329,7 @@ small.good { color: var(--good); } small.warn { color: var(--warn); }
   nav button { flex: 1; flex-direction: column; gap: 2px; min-height: 50px; padding: 0; border-radius: 0; font-size: 11px; }
   nav button svg.lucide { display: block; width: 24px; height: 24px; }
   nav [aria-current] { color: var(--tint); background: none; }
-  /* The tab bar would cover what you're typing */
+  /* The tab bar would cover what you are typing */
   .app:has(.composer textarea:focus) { --tabs: 0px; }
   .app:has(.composer textarea:focus) nav { display: none; }
 }

@@ -43,7 +43,7 @@ export class OpenData {
     return this.cached("muni", 30, () => this.points(withParams(`${OPEN_DATA}/i28k-bkz6.json`, query)));
   }
 
-  /** Null when the city can't be reached, because unknown is not the same as none. */
+  /** Null when the city cannot be reached, because unknown is not the same as none. */
   async buildings(): Promise<Buildings | null> {
     const buildings = this.cached<Building[]>("parcels", 90, () => downloadBuildings(this.client)).catch(() => null);
     const violations = this.cached<Violation[]>("cases", 3, () => downloadViolations(this.client)).catch(() => null);

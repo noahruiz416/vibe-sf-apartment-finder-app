@@ -32,7 +32,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
     const timer = setTimeout(keep, 600);
     return () => clearTimeout(timer);
   }, [note]);
-  // Leaving the app doesn't blur the note, and iOS may never bring it back.
+  // Leaving the app does not blur the note, and iOS may never bring it back.
   useEffect(() => {
     const leaving = () => document.hidden && keep();
     document.addEventListener("visibilitychange", leaving);
