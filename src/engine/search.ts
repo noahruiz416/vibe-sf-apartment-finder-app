@@ -2,7 +2,7 @@
 import { meters } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
-import { copiedPhotos, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
+import { type Clues, investigate, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
 
 export type Marks = Record<string, { status: Status; note: string }>;
 
@@ -40,11 +40,11 @@ interface Context {
   reviews: Reviews;
   /** When each source was first collected. */
   baseline: Map<string, string>;
-  copied: Set<string>;
+  clues: Clues;
   weights: number[];
 }
 
-function merge(members: Row[], { marks, reviews, baseline, copied, weights }: Context): Listing {
+function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Context): Listing {
   const home = merged(members);
   // A source's first import says nothing about age, so only later arrivals get a date.
   const first = members.map((m) => m.first_seen).sort()[0];
@@ -52,7 +52,7 @@ function merge(members: Row[], { marks, reviews, baseline, copied, weights }: Co
   if (!home.posted_at && arrived) home.posted_at = first;
   const mark = members.map((m) => marks[m.id]).find(Boolean);
   const review = members.map((m) => reviews[m.id]).find(Boolean);
-  const { fake, reasons } = judge(weights, signals(home, members, copied.has(home.image ?? "")));
+  const { fake, reasons } = judge(weights, signals(home, members, clues));
   return {
     ...home,
     active: members.some((m) => m.active),
@@ -76,7 +76,7 @@ function merge(members: Row[], { marks, reviews, baseline, copied, weights }: Co
   };
 }
 
-export function toHomes(rows: Row[], marks: Marks, reviews: Reviews): Listing[] {
+export function toHomes(rows: Row[], marks: Marks, reviews: Reviews, outcomes: Reviews = {}): Listing[] {
   const baseline = new Map<string, string>();
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
@@ -85,15 +85,15 @@ export function toHomes(rows: Row[], marks: Marks, reviews: Reviews): Listing[] 
     if (!row.active && marks[row.id]?.status !== "saved") continue;
     groups.set(row.group_id, [...(groups.get(row.group_id) ?? []), row]);
   }
-  const context = { marks, reviews, baseline, copied: copiedPhotos(rows), weights: train(Object.values(reviews)) };
+  const context = { marks, reviews, baseline, clues: investigate(rows, reviews), weights: train(Object.values(reviews), Object.values(outcomes)) };
   return [...groups.values()].map((members) => merge(members, context));
 }
 
 /** What a review should remember about a home. */
-export function evidence(rows: Row[], group: string): Review["signals"] {
+export function evidence(rows: Row[], group: string, clues: Clues): Omit<Review, "fake"> {
   const members = rows.filter((r) => r.group_id === group);
   const home = merged(members);
-  return signals(home, members, copiedPhotos(rows).has(home.image ?? ""));
+  return { signals: signals(home, members, clues), text: home.description };
 }
 
 function matches(home: Listing, f: Filters): boolean {

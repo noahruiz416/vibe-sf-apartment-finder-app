@@ -11,7 +11,7 @@ import { Engine, store } from "./index";
 import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
-import { parsePost } from "./sources/craigslist";
+import { flagged, parsePost } from "./sources/craigslist";
 import * as rentable from "./sources/rentable";
 import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
@@ -247,7 +247,7 @@ test("the fake detector starts sensible and learns from reviews", async () => {
   // Thirty normal homes set the typical rent. The rest ask far less.
   const usual = Array.from({ length: 30 }, (_, i) => make("craigslist", `u${i}`, { price_min: 4000 + i, image: "https://example.com/b.jpg" }));
   const cheap = (id: string, title: string) => make("craigslist", id, { price_min: 1200, title, image: "https://example.com/a.jpg" });
-  const found = [...usual, cheap("scam", "Gorgeous remodeled home"), cheap("room", "Private room in shared flat"), ...Array.from({ length: 12 }, (_, i) => cheap(`c${i}`, `Lovely home ${i}`))];
+  const found = [...usual, cheap("scam", "Gorgeous remodeled home"), cheap("room", "Private room in shared flat"), ...Array.from({ length: 12 }, (_, i) => cheap(`c${i}`, `Lovely home ${i}`))].map((l, i) => ({ ...l, image: `https://example.com/${i}.jpg`, lng: -122.42 + i / 1e4 }));
   const engine = engineWith([source("craigslist", () => found)], memory());
   await engine.refresh();
   const get = async (id: string, view: "all" | "hidden" = "all") =>
@@ -272,16 +272,17 @@ test("the fake detector starts sensible and learns from reviews", async () => {
   }
   expect((await get("scam"))!.fake).toBeLessThan(0.5);
   expect((await get("scam"))!.fake).toBeLessThan(before);
-  expect(await engine.getReport()).toEqual({ reviews: 12, fakes: 0, before: 0, after: 12 });
+  expect(await engine.getReport()).toEqual({ reviews: 12, outcomes: 0, flagged: 0, tested: 12, before: 0, after: 12 });
 });
 
 test("finds a building by its address, and keeps unknown apart from none", () => {
-  const known = new Buildings([["ofarrell", 540, 550, 1924, 12], ["3rd", 1200, 1200, 2015, 90]], [["ofarrell", 545, 9], ["ofarrell", 546, 2]]);
+  const known = new Buildings([["ofarrell", 540, 550, 1924, 12], ["3rd st", 1200, 1200, 2015, 90]], [["ofarrell", 545, 9], ["ofarrell", 546, 2]]);
   expect(known.find("545 O'Farrell St, San Francisco, CA")).toBeNull(); // the other side of the street
   expect(known.find("546 O'Farrell Street #4, San Francisco, CA")).toEqual({ built: 1924, units: 12, violations: 2 });
   expect(known.find("1200 3rd St unit 7")).toEqual({ built: 2015, units: 90, violations: 0 });
+  expect(known.find("1200 3rd Avenue")).toBeNull();
   expect(known.find("Ofarrell St near Jones")).toBeNull();
-  expect(new Buildings([["3rd", 1200, 1200, 2015, 90]], null).find("1200 3rd St")!.violations).toBeNull();
+  expect(new Buildings([["3rd st", 1200, 1200, 2015, 90]], null).find("1200 3rd St")!.violations).toBeNull();
 });
 
 const PAGE = `<h2 class="street-address">12 Main St, San Francisco, CA 94110</h2>
@@ -331,4 +332,62 @@ test("shares the facts, and your notes only if you say so", async () => {
   const homes = await engine.getListings({ ...EMPTY, view: "saved" }, null);
   expect(asText(homes, false)).toBe("$3,000/month · 1 bed\n1 Main Street, Testville\nhttps://example.com/1");
   expect(asText(homes, true)).toContain("Note: ask about noise");
+});
+
+test("merges Craigslist reposts under new headlines, but not different homes", async () => {
+  const post = (id: string, more: Partial<Raw>) => make("craigslist", id, { title: `Headline ${id}`, address: null, price_min: 3000, ...more });
+  const engine = engineWith([
+    source("craigslist", () => [
+      post("a", { sqft: 500 }), post("b", { sqft: 500 }), // same spot, size and rent
+      post("c", { sqft: 510 }), // another size
+      post("d", {}), post("e", {}), // a common rent and no size proves nothing
+      post("f", { price_min: 3599 }), post("g", { price_min: 3599 }), // an unusual rent does
+      post("h", { price_min: 2000, image: "https://example.com/1.jpg" }), post("i", { price_min: 2000, image: "https://example.com/1.jpg", lat: 37.751 }),
+    ]),
+    source("rentsfnow", () => [make("rentsfnow", "1", { address: "12 Mission #3, San Francisco", price_min: 5000 }), make("rentsfnow", "2", { address: "12 3rd #1, San Francisco", price_min: 5000 })]),
+    source("rentdotcom", () => [make("rentdotcom", "1", { address: "12 Mission St, San Francisco", price_min: 5000 }), make("rentdotcom", "2", { address: "12 3rd St, San Francisco", price_min: 5000 })]),
+  ]);
+  await engine.refresh();
+  const groups = (await engine.getListings(EMPTY, null)).map((h) => h.offers.map((o) => o.id.replace("craigslist:", "")).sort().join("+"));
+  expect(groups.sort()).toEqual(["a+b", "c", "d", "e", "f+g", "h+i", "rentdotcom:1+rentsfnow:1", "rentdotcom:2", "rentsfnow:2"]);
+});
+
+test("compares posts to spot scams, and leaves managers who reuse text alone", async () => {
+  const words = (name: string) => `${name} call today ${"one two three four five six seven eight nine ten eleven".replaceAll(" ", ` ${name} `)}`;
+  const at = (id: string, price_min: number, lat: number, description: string | null, more: Partial<Raw> = {}) =>
+    make("craigslist", id, { title: `Home ${id}`, price_min, lat, description, address: null, image: `https://example.com/${id}.jpg`, ...more });
+  const engine = engineWith([
+    source("craigslist", () => [
+      ...Array.from({ length: 30 }, (_, i) => at(`u${i}`, 4000 + i, 37.75, null)),
+      at("s1", 1500, 37.75, words("scam")), at("s2", 1600, 37.8, words("scam")),
+      at("m1", 4100, 37.75, words("manager")), at("m2", 4200, 37.8, words("manager")),
+      at("low", 2500, 37.75, null, { address: "12 Main St, San Francisco" }),
+      at("again", 1700, 37.75, words("lonely")),
+    ]),
+    source("rentdotcom", () => [make("rentdotcom", "1", { address: "12 Main Street, San Francisco", price_min: 4000 })]),
+  ]);
+  await engine.refresh();
+  const said = async (id: string) => (await engine.getListings(EMPTY, null)).find((h) => h.id === `craigslist:${id}`)!.reasons.map((r) => r.text).join();
+  expect(await said("s1")).toContain("Shares its text");
+  expect(await said("s2")).toContain("Shares its text");
+  expect(await said("m1")).not.toContain("Shares its text");
+  expect(await said("low")).toContain("same building");
+  expect(await said("again")).not.toContain("Shares its text");
+  await engine.review("craigslist:again", true);
+  expect((await engine.getListings({ ...EMPTY, view: "hidden" }, null)).map((h) => h.id)).toEqual(["craigslist:again"]);
+});
+
+test("learns from what became of old posts", async () => {
+  let found = [make("craigslist", "1"), make("craigslist", "2", { url: "https://example.com/2", lat: 37.76 }), make("craigslist", "3", { url: "https://example.com/3", lat: 37.77 }), ...["4", "5", "6"].map((id) => make("craigslist", id, { lat: 37.8, title: id }))];
+  const pages: Record<string, string> = { "https://example.com/1": "This posting has been flagged for removal.", "https://example.com/2": "This posting has been deleted by its author." };
+  const site: Source = { ...source("craigslist", () => found), fetch: async () => ({ ...emptyResult(), listings: found, complete: false }), flagged };
+  const engine = new Engine(memory(), [site], () => new Client(0, async (url, options) => (url in pages ? { status: 410, url, text: pages[url] } : openData(url, options))));
+  await engine.refresh();
+  expect((await engine.getReport()).outcomes).toBe(0);
+  found = found.slice(3);
+  await engine.refresh();
+  expect(await engine.getReport()).toMatchObject({ reviews: 0, outcomes: 2, flagged: 1, tested: 2 });
+  // The third is still up, only missing from the search, so it stays.
+  expect((await engine.getListings(EMPTY, null)).map((h) => h.id)).toContain("craigslist:3");
+  expect(await engine.getListings(EMPTY, null)).toHaveLength(4);
 });

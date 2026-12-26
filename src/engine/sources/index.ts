@@ -11,7 +11,7 @@ import * as roomies from "./roomies";
 import * as spareroom from "./spareroom";
 
 export const SOURCES: Source[] = [
-  { name: "craigslist", label: "Craigslist", fetch: craigslist.fetch, details: craigslist.details },
+  { name: "craigslist", label: "Craigslist", fetch: craigslist.fetch, details: craigslist.details, flagged: craigslist.flagged },
   { name: "dahlia", label: "DAHLIA (City of SF)", fetch: dahlia.fetch },
   { name: "appfolio", label: "Local property managers", fetch: appfolio.fetch },
   { name: "rentsfnow", label: "RentSFNow", fetch: rentsfnow.fetch, details: rentsfnow.details },

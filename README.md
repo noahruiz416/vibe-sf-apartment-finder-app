@@ -8,7 +8,8 @@ For each home you can see how the rent compares with similar places in the neigh
 is from Muni and BART, and how many police reports were filed nearby in the last 90 days. You can
 save listings, hide them, add notes, and ask your own AI agents about them.
 
-A search usually turns up around 2,600 homes.
+A search usually turns up around 2,500 homes, after merging duplicates across sites and Craigslist posts that
+landlords repeat under new headlines.
 
 ## iPhone app
 
@@ -81,14 +82,25 @@ It can only show days when Vibe collected listings, so set up daily updates to a
 Open a listing to see how likely it is to be real, and why. Sort by **Most suspicious** to see the
 doubtful ones first, or turn on **Hide likely fakes** in the filters.
 
-The score is a guess. It starts from what scams tend to look like: a rent far below typical that the post
-doesn't explain, a site where anyone can post, no photo, or talk of wiring money. It can't see inside the
-apartment or check who owns it, so always see a place before you pay.
+The score is a guess. It starts from what scams tend to look like:
 
-Press **It's real** or **It's fake** once you find out. Each answer retrains the model on your device, and
-it takes about six to change its mind about a type of listing, so one wrong answer does little harm. Fakes move to **Hidden**. **Settings** shows how
-many of your reviews the model gets right, before and after learning. Answers aren't shared between your
-iPhone and your computer.
+- a rent far below typical that the post doesn't explain,
+- a rent far below what other sites show for the same building,
+- text shared with another suspiciously cheap post, or left over from an ad for something else,
+- a site where anyone can post, no photo, or talk of wiring money.
+
+It can't see inside the apartment or check who owns it, so always see a place before you pay.
+
+The model retrains on your device from two things:
+
+- **Your answers.** Press **It's real** or **It's fake** once you find out. It takes about six to change its mind
+  about a type of listing, so one wrong answer does little harm. Fakes move to **Hidden**, and cheap posts that
+  reuse a fake's text are marked down too.
+- **Craigslist's removals.** When a post disappears, Vibe checks whether it was flagged or its author took it down.
+  This counts for less than your answers, because people flag spam as well as scams.
+
+**Settings** shows how many of these the model gets right, before and after learning. What it learns isn't
+shared between your iPhone and your computer.
 
 ## Rent control and building records
 

@@ -9,7 +9,7 @@ import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
 import { emptyResult, message, type Result, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
-import { report, type Reviews } from "./trust";
+import { investigate, report, type Reviews } from "./trust";
 
 const DAY = 86_400_000;
 const STALE_DAYS = 5;
@@ -18,6 +18,9 @@ const REFRESH_AFTER = 6 * 3_600_000;
 const MIN_GAP = 5 * 60_000;
 /** How long a refresh spends opening listings on each site. The rest are opened when you look at them. */
 const READ_FOR = 30_000;
+/** The same for finding out why listings disappeared, and how many answers to learn from. */
+const CHECK_FOR = 15_000;
+const OUTCOMES = 500;
 
 interface Run {
   finished_at: string;
@@ -93,7 +96,7 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
 
 export class Engine {
   private agents: Agents;
-  private view: { state: State; marks: Marks; reviews: Reviews; details: Details; homes: Listing[] } | null = null;
+  private view: { state: State; marks: Marks; reviews: Reviews; outcomes: Reviews; details: Details; homes: Listing[] } | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
 
@@ -112,10 +115,11 @@ export class Engine {
     const marks = (await this.storage.read<Marks>("marks")) ?? NO_MARKS;
     const reviews = (await this.storage.read<Reviews>("reviews")) ?? NO_REVIEWS;
     const details = (await this.storage.read<Details>("details")) ?? NO_DETAILS;
+    const outcomes = (await this.storage.read<Reviews>("outcomes")) ?? NO_REVIEWS;
     const { view } = this;
-    if (view?.state !== state || view.marks !== marks || view.reviews !== reviews || view.details !== details) {
+    if (view?.state !== state || view.marks !== marks || view.reviews !== reviews || view.outcomes !== outcomes || view.details !== details) {
       const rows = state.rows.map((r) => fill(r, details[r.id]));
-      this.view = { state: { ...state, rows }, marks, reviews, details, homes: toHomes(rows, marks, reviews) };
+      this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
     }
     const last_refresh = this.sources.map((s) => state.runs[s.name]?.finished_at ?? "").sort().at(-1) || null;
     return { ...this.view!, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
@@ -179,12 +183,15 @@ export class Engine {
   async review(id: string, fake: boolean | null): Promise<Listing> {
     const { state, reviews } = await this.load();
     const { rest: changed, group } = without(reviews, state.rows, id);
-    if (fake !== null) changed[id] = { fake, signals: evidence(state.rows, group) };
+    if (fake !== null) changed[id] = { fake, ...evidence(state.rows, group, investigate(state.rows, reviews)) };
     await this.storage.write("reviews", changed);
     return (await this.load()).homes.find((h) => h.group_id === group)!;
   }
 
-  getReport = async () => report((await this.load()).reviews);
+  async getReport() {
+    const { reviews, outcomes } = await this.load();
+    return report(reviews, outcomes);
+  }
 
   /** Saves a post, placing and comparing it like any other listing. Adding a link again updates it. */
   async addPost(post: Post) {
@@ -254,9 +261,10 @@ export class Engine {
     const client = this.makeClient();
     const data = new OpenData(client, this.storage);
     const grid = (points: Promise<LatLng[]>) => points.catch(() => []).then((p) => new PointGrid(p));
-    const { state: before, marks: kept, details } = await this.load();
+    const { state: before, marks: kept, details, reviews, outcomes } = await this.load();
     const wanted = new Set(before.rows.filter((r) => kept[r.id]?.status === "saved").map((r) => r.id));
     const learned: Details = {};
+    const fates: Record<string, boolean> = {};
     const geojson = data.neighborhoods();
     const [shapes, stops, incidents, buildings, results] = await Promise.all([
       geojson,
@@ -268,6 +276,11 @@ export class Engine {
           source
             .fetch(client)
             .then(async (result) => {
+              if (source.flagged) {
+                const found = new Set(result.listings.map((l) => l.id));
+                const missing = before.rows.filter((r) => r.source === source.name && r.active && !found.has(r.id));
+                Object.assign(fates, await ask(client, source.flagged, missing));
+              }
               if (source.details) Object.assign(learned, await read(client, source.details, inCity(result.listings, new Neighborhoods(await geojson)), details, wanted));
               return result;
             })
@@ -295,6 +308,7 @@ export class Engine {
       store(rows, name, kept, result.complete, now);
       runs[name] = { finished_at, ok: kept.length > 0, found: kept.length, message: result.warnings.join("; ") };
     });
+    for (const id of Object.keys(fates)) rows.set(id, { ...rows.get(id)!, active: false });
     // If nothing answered we are offline: keep the old times so opening the app tries again.
     if (results.every((r) => r instanceof Error)) throw new Error("no source could be reached");
 
@@ -305,6 +319,13 @@ export class Engine {
     const medians = enrich(active, stops, incidents, buildings);
     await this.storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
     await this.storage.write("state", { rows: all, runs, geocodes });
+
+    const clues = investigate(before.rows, reviews);
+    const fresh = Object.entries(fates).map(([id, fake]) => {
+      const { signals } = evidence(before.rows, before.rows.find((r) => r.id === id)!.group_id, clues);
+      return [id, { fake, signals }];
+    });
+    if (fresh.length) await this.storage.write("outcomes", Object.fromEntries([...Object.entries(outcomes), ...fresh].slice(-OUTCOMES)));
 
     const today: Trend = {
       day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
@@ -321,12 +342,33 @@ function taken(error: unknown): Partial<Row> {
   throw error;
 }
 
-/** Opens the listings nobody has opened yet: saved ones first, then the newest. */
+/** Asks a site why listings disappeared. Ones that are still up, just missing from the search, are left out. */
+async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, missing: Row[]) {
+  const fates: Record<string, boolean> = {};
+  const end = Date.now() + CHECK_FOR;
+  for (const { id, url } of missing) {
+    if (Date.now() > end) break;
+    try {
+      const fate = await flagged(client, url);
+      if (fate !== null) fates[id] = fate;
+    } catch (error) {
+      console.warn("stopped checking old listings:", message(error));
+      break;
+    }
+  }
+  return fates;
+}
+
+/** Opens the listings nobody has opened yet: saved ones first, then suspiciously cheap ones, then the newest. */
 async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], known: Details, saved: Set<string>) {
   const learned: Details = {};
+  const rents = new Map<number | null, number[]>();
+  for (const l of listings) if (l.price_min) rents.set(l.beds_min, [...(rents.get(l.beds_min) ?? []), l.price_min]);
+  const middle = new Map([...rents].map(([beds, all]) => [beds, all.sort((a, b) => a - b)[all.length >> 1]]));
+  const urgency = (l: Raw) => (saved.has(l.id) ? 2 : l.price_min && l.price_min < 0.6 * middle.get(l.beds_min)! ? 1 : 0);
   const waiting = listings
     .filter((l) => !(l.id in known))
-    .sort((a, b) => Number(saved.has(b.id)) - Number(saved.has(a.id)) || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
+    .sort((a, b) => urgency(b) - urgency(a) || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
   const end = Date.now() + READ_FOR;
   for (const { id, url } of waiting) {
     if (Date.now() > end) break;

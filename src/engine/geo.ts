@@ -138,8 +138,8 @@ export class OpenData {
 
   /** Null when the city can't be reached, because unknown is not the same as none. */
   async buildings(): Promise<Buildings | null> {
-    const buildings = this.cached<Building[]>("buildings", 90, () => downloadBuildings(this.client)).catch(() => null);
-    const violations = this.cached<Violation[]>("violations", 3, () => downloadViolations(this.client)).catch(() => null);
+    const buildings = this.cached<Building[]>("parcels", 90, () => downloadBuildings(this.client)).catch(() => null);
+    const violations = this.cached<Violation[]>("cases", 3, () => downloadViolations(this.client)).catch(() => null);
     const [all, open] = await Promise.all([buildings, violations]);
     return all && new Buildings(all, open);
   }

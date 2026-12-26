@@ -11,6 +11,8 @@ export interface Source {
   name: string;
   label: string;
   fetch: (client: Client) => Promise<Result>;
+  /** Why a listing disappeared: true if it was flagged, false if its author took it down, null if it's still up. */
+  flagged?: (client: Client, url: string) => Promise<boolean | null>;
   /** Opens one listing's own page for what the search results leave out. */
   details?: (client: Client, url: string) => Promise<Partial<Raw>>;
 }

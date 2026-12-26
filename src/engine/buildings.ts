@@ -19,7 +19,9 @@ const SUFFIX = /^(street|st|avenue|ave?|boulevard|blvd|bl|drive|dr|road|rd|place
 function streetName(text: string): string {
   const words = text.toLowerCase().replace(/['’.]/g, "").match(/[a-z0-9]+/g) ?? [];
   const end = words.findIndex((w, i) => i > 0 && SUFFIX.test(w));
-  return words.slice(0, end < 0 ? undefined : end).join(" ").replace(/^0+/, "").replace(/^saint /, "st ");
+  const name = words.slice(0, end < 0 ? undefined : end).join(" ").replace(/^0+/, "").replace(/^saint /, "st ");
+  // There is both a 3rd St and a 3rd Ave, so numbers keep their suffix. Other names are used once.
+  return /^\d/.test(name) ? `${name} ${(words[end] ?? "").slice(0, 2)}` : name;
 }
 
 export async function downloadBuildings(client: Client): Promise<Building[]> {
@@ -31,11 +33,11 @@ export async function downloadBuildings(client: Client): Promise<Building[]> {
   }));
   return rows.flatMap((r): Building[] => {
     // "0556 0550 UNION               ST0000" is 550 to 556 Union St. One number leaves the first at 0000.
-    const match = /^(\d{4}).(\d{4}).?\s*(.+?)(\s{2,}|$)/.exec(r.place ?? "");
+    const match = /^(\d{4}).(\d{4}).?\s*(.+?)(\s{2,}([A-Z]{2})|$)/.exec(r.place ?? "");
     const built = Number(r.built);
     if (!match || !(built > 1800)) return [];
     const [a, b] = [Number(match[1]), Number(match[2])];
-    return [[streetName(match[3]), a ? Math.min(a, b) : b, Math.max(a, b), built, Number(r.units)]];
+    return [[streetName(`${match[3]} ${match[5] ?? ""}`), a ? Math.min(a, b) : b, Math.max(a, b), built, Number(r.units)]];
   });
 }
 
@@ -43,12 +45,12 @@ export async function downloadViolations(client: Client): Promise<Violation[]> {
   const since = new Date();
   since.setFullYear(since.getFullYear() - VIOLATION_YEARS);
   const rows: Json[] = await client.json(withParams(VIOLATIONS, {
-    $select: "street_number,street_name,count(distinct complaint_number) as cases",
+    $select: "street_number,street_name,street_suffix,count(distinct complaint_number) as cases",
     $where: `status='active' AND receiving_division='Housing Inspection Services' AND date_filed>'${since.toISOString().slice(0, 10)}'`,
-    $group: "street_number,street_name",
+    $group: "street_number,street_name,street_suffix",
     $limit: 50_000,
   }));
-  return rows.filter((r) => r.street_name).map((r) => [streetName(r.street_name), Number(r.street_number), Number(r.cases)]);
+  return rows.filter((r) => r.street_name).map((r) => [streetName(`${r.street_name} ${r.street_suffix ?? ""}`), Number(r.street_number), Number(r.cases)]);
 }
 
 function byStreet<T extends [string, ...unknown[]]>(rows: T[]): Map<string, T[]> {

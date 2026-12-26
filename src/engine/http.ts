@@ -50,6 +50,7 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     host: string,
+    public text = "",
   ) {
     super(
       [401, 403, 429].includes(status)
@@ -95,7 +96,7 @@ export class Client {
         this.last.set(host, Date.now());
       }
       if (RETRY.has(reply.status) && attempt < 2 && options.retry !== false) continue;
-      if (reply.status >= 400) throw new HttpError(reply.status, host);
+      if (reply.status >= 400) throw new HttpError(reply.status, host, reply.text);
       return reply;
     }
   }

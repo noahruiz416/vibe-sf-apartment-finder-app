@@ -86,17 +86,20 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onC
 
       <section>
         <h3>Fake detector</h3>
-        {report && report.reviews > 0 ? (
+        {report && report.tested > 0 ? (
           <>
-            <p>Learned from {report.reviews} {report.reviews === 1 ? "review" : "reviews"}, {report.fakes} of them fake.</p>
+            <p>
+              Learned from {report.reviews} {report.reviews === 1 ? "answer" : "answers"} of yours
+              and {report.outcomes} old Craigslist {report.outcomes === 1 ? "post" : "posts"}, {report.flagged} of them flagged for removal.
+            </p>
             <div className="rows">
-              <div>Correct before learning <span>{report.before} of {report.reviews}</span></div>
-              <div>Correct now <span>{report.after} of {report.reviews}</span></div>
+              <div>Correct before learning <span>{report.before} of {report.tested}</span></div>
+              <div>Correct now <span>{report.after} of {report.tested}</span></div>
             </div>
-            <p className="hint">Each review is tested on a model that hasn't seen it. {report.reviews < 20 && "Under about 20 reviews, these numbers jump around."}</p>
+            <p className="hint">Each one is tested on a model that hasn't seen it. {report.tested < 20 && "Under about 20, these numbers jump around."}</p>
           </>
         ) : (
-          <p>Vibe guesses which listings are fake. Tell it when it's right or wrong, and it gets better at your kind of search.</p>
+          <p>Vibe guesses which listings are fake. It learns when you tell it, and when Craigslist removes a post.</p>
         )}
         <div><button onClick={onReview}>Review suspicious listings</button></div>
       </section>

@@ -1,5 +1,5 @@
 /** Craigslist, via the JSON its own search page loads. */
-import { type Client, withParams } from "../http";
+import { type Client, HttpError, withParams } from "../http";
 import { clean, type Kind, listing, type Raw, toInt } from "../model";
 import { collect, emptyResult, type Json, parseHtml, type Result, textOf } from "./base";
 
@@ -76,3 +76,15 @@ export function parsePost(html: string): Partial<Raw> {
 }
 
 export const details = async (client: Client, url: string) => parsePost(await client.text(url));
+
+/** A removed post's page says "flagged for removal", "deleted by its author" or "expired". */
+export async function flagged(client: Client, url: string): Promise<boolean | null> {
+  try {
+    await client.text(url);
+    return null;
+  } catch (error) {
+    if (!(error instanceof HttpError) || ![404, 410].includes(error.status)) throw error;
+    if (/flagged for removal/i.test(error.text)) return true;
+    return /deleted by its author|has expired/i.test(error.text) ? false : null;
+  }
+}
