@@ -91,7 +91,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
           </div>
           {l.reasons.map((r) => <div key={r.text}>{r.text} {r.bad ? <CircleAlert className="warn" /> : <Check className="good" />}</div>)}
         </div>
-        {doubtful && <p className="hint">Smells fishy. See it in person before you pay anything.</p>}
+        {doubtful && <p className="hint">See it in person before you pay anything.</p>}
         <div className="pair">
           <button aria-pressed={l.review === "real"} onClick={() => onReview(l.review === "real" ? null : false)}>It's real</button>
           <button aria-pressed={l.review === "fake"} onClick={() => onReview(l.review === "fake" ? null : true)}>It's fake</button>

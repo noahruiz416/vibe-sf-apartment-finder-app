@@ -11,7 +11,6 @@ import { FilterSheet } from "./Filters";
 import { ago } from "./format";
 import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
-import { Scene } from "./Scene";
 import { ShareDialog } from "./ShareDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { Trends } from "./Trends";
@@ -21,7 +20,7 @@ const NOTHING = {
   all: ["No matches", "Try a higher maximum or fewer filters."],
   new: ["Nothing new", "No homes appeared in the last 24 hours."],
   saved: ["No saved homes", "Tap the heart on a home to keep it here."],
-  hidden: ["Nothing hidden", "Homes you hide drift into the fog and end up here."],
+  hidden: ["Nothing hidden", "Homes you hide go here."],
 };
 
 const FILTERS_KEY = "vibe.filters";
@@ -168,7 +167,7 @@ export function App() {
   const picked = listings?.find((l) => l.id === selected);
   // Without filters there are always homes, so an empty list is still loading.
   const nothing = filters.q && meta?.last_refresh ? ["No matches", `Nothing here mentions “${filters.q}”.`] : keeping || (meta?.last_refresh && (active || filters.q || filters.view === "new")) ? NOTHING[filters.view]
-    : refreshing || meta?.last_refresh ? ["Finding homes", "The cable car reaches the top in about a minute. Keep Vibe open."] : ["No homes yet", "Press Refresh to look for some."];
+    : refreshing || meta?.last_refresh ? ["Finding homes", "The first search takes about a minute. Keep Vibe open."] : ["No homes yet", "Press Refresh to look for some."];
 
   const tabs = [
     ["Homes", House, page === "list" && !keeping, () => go("list", keeping ? "all" : filters.view)],
@@ -208,20 +207,18 @@ export function App() {
 
       <main>
         <section className="list" aria-label="Results" ref={list}>
-          <Scene progress={refreshing ? meta!.checked / meta!.sources.length : null}>
-            <div className="title">
-              <div>
-                <h1 aria-live="polite">{title}</h1>
-                <button className="status" onClick={refresh} disabled={refreshing}>
-                  {refreshing
-                    ? `Checking sites, ${meta!.checked} of ${meta!.sources.length} done`
-                    : meta?.last_refresh ? `Updated ${ago(meta.last_refresh)}` : "Refresh"}
-                  <RefreshCw aria-label="Refresh" className={refreshing ? "spin" : ""} />
-                </button>
-              </div>
-              {tools}
+          <div className="title">
+            <div>
+              <h1 aria-live="polite">{title}</h1>
+              <button className="status" onClick={refresh} disabled={refreshing}>
+                {refreshing
+                  ? `Checking sites, ${meta!.checked} of ${meta!.sources.length} done`
+                  : meta?.last_refresh ? `Updated ${ago(meta.last_refresh)}` : "Refresh"}
+                <RefreshCw aria-label="Refresh" className={refreshing ? "spin" : ""} />
+              </button>
             </div>
-          </Scene>
+            {tools}
+          </div>
           <div className="listbar">
             <div className="segments" role="group" aria-label="View">
               {segments.map(([value, label]) => (
@@ -282,7 +279,7 @@ export function App() {
       )}
       {hid && !error && (
         <div className="toast" role="status">
-          Gone into the fog <button onClick={() => mark(hid, hid.status, hid.mark_note)}>Undo</button>
+          Hidden <button onClick={() => mark(hid, hid.status, hid.mark_note)}>Undo</button>
         </div>
       )}
       {open && (
