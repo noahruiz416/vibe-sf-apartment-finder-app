@@ -34,7 +34,13 @@ function parse(tile: Element) {
   return byBedroom(home, id, beds, price);
 }
 
-export const fetch = (client: Client) =>
+/**
+ * The site shuffles its homes between pages, so every visit misses some that are still for rent.
+ * Never call it complete: a home then has to be missing for days before it counts as gone.
+ */
+export const fetch = async (client: Client) => ({ ...(await search(client)), complete: false });
+
+const search = (client: Client) =>
   paginate(client, (page) => (page > 1 ? `${URL}?page=${page}` : URL), 25, (html) => {
     const result = emptyResult();
     collect(result, parseHtml(html).querySelectorAll(".property-tile-info-container"), parse);

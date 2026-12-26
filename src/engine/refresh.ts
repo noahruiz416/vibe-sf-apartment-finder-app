@@ -4,12 +4,12 @@ import { enrich } from "./enrich";
 import { type LatLng, Neighborhoods, PointGrid } from "./geo";
 import { locate } from "./geocode";
 import type { Client } from "./http";
-import { type Details, fill, type Row, type Trend } from "./model";
+import { type Details, fill, historyOf, type Row, type Trend } from "./model";
 import { OpenData } from "./opendata";
 import { evidence, type Marks } from "./search";
-import type { Result, Source } from "./sources/base";
+import { message, type Result, type Source } from "./sources/base";
 import type { Storage } from "./storage";
-import { inCity, store } from "./track";
+import { check, expire, inCity, store } from "./track";
 import { investigate, type Reviews } from "./trust";
 
 const DAY = 86_400_000;
@@ -22,6 +22,8 @@ export interface Run {
   ok: boolean;
   found: number;
   message: string;
+  /** The first of the failures in a row, if the last run failed. */
+  failing_since?: string;
 }
 export interface State {
   rows: Row[];
@@ -38,10 +40,22 @@ export interface Saved {
   details: Details;
 }
 
+/** What one refresh did. */
+export interface Summary {
+  listings: number;
+  homes: number;
+  added: number;
+  repriced: number;
+  gone: number;
+  /** Listings with coordinates, so with a neighborhood, transit and police reports. */
+  placed: number;
+  opened: number;
+}
+
 /** `load` is called again after collecting, because you may have saved something in the meantime. */
 export async function refresh(
   client: Client, storage: Storage, sources: Source[], load: () => Promise<Saved>, done: () => void,
-) {
+): Promise<Summary> {
   const before = await load();
   const data = new OpenData(client, storage);
   const grid = (points: Promise<LatLng[]>) => points.catch(() => []).then((p) => new PointGrid(p));
@@ -72,13 +86,18 @@ export async function refresh(
   const runs = { ...state.runs };
   results.forEach((result: Result | Error, i) => {
     const { name } = sources[i];
-    if (result instanceof Error) {
-      runs[name] = { finished_at, ok: false, found: 0, message: result.message };
-      return;
+    try {
+      if (result instanceof Error) throw result;
+      const found = inCity(result.listings, hoods);
+      const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
+      store(rows, name, found, result.complete, now);
+      runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; ") };
+    } catch (error) {
+      const last = runs[name];
+      const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
+      expire(rows, name, failing_since, now);
+      runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since };
     }
-    const found = inCity(result.listings, hoods);
-    store(rows, name, found, result.complete, now);
-    runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: result.warnings.join("; ") };
   });
   for (const id of Object.keys(fates)) rows.set(id, { ...rows.get(id)!, active: false });
 
@@ -102,6 +121,17 @@ export async function refresh(
   };
   const trends = (await storage.read<Trend[]>("trends")) ?? [];
   await storage.write("trends", [...trends.filter((t) => t.day !== today.day), today]);
+
+  const old = new Map(state.rows.map((r) => [r.id, r]));
+  return {
+    listings: active.length,
+    homes: today.homes,
+    added: active.filter((r) => !old.has(r.id)).length,
+    repriced: active.filter((r) => old.has(r.id) && historyOf(old.get(r.id)!).length < r.history.length).length,
+    gone: all.filter((r) => !r.active && old.get(r.id)?.active).length,
+    placed: active.filter((r) => r.lat !== null).length,
+    opened: Object.keys(learned).length,
+  };
 }
 
 /** Keeps what removed posts looked like, for the fake detector to learn from. */

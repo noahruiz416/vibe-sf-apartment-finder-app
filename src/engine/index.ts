@@ -183,17 +183,17 @@ export class Engine {
     this.start(this.sources).then(this.afterRefresh).catch((error) => console.error("refresh failed", error));
   }
 
-  private start(sources: Source[]): Promise<void> {
+  private start(sources: Source[]) {
     this.checked = 0;
     const run = this.refresh(sources);
-    this.running = run.catch(() => {}).finally(() => {
+    this.running = run.then(() => {}, () => {}).finally(() => {
       this.running = null;
     });
     return run;
   }
 
   async refresh(sources = this.sources) {
-    await refresh(this.makeClient(), this.storage, sources, () => this.load(), () => this.checked++);
+    return refresh(this.makeClient(), this.storage, sources, () => this.load(), () => this.checked++);
   }
 }
 

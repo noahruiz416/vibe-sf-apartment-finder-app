@@ -3,7 +3,7 @@ import { type Client, withParams } from "./http";
 import type { Listing, Row } from "./model";
 import type { Json } from "./sources/base";
 
-const OPEN_DATA = "https://data.sf.gov/resource";
+export const OPEN_DATA = "https://data.sf.gov/resource";
 const TAX_ROLL = `${OPEN_DATA}/wv5m-vpq2.json`;
 const VIOLATIONS = `${OPEN_DATA}/nbtm-fbw5.json`;
 export const VIOLATION_YEARS = 3;

@@ -1,7 +1,10 @@
 /** Turns street addresses into coordinates. */
+import { sameStreet, streetKey } from "./address";
+import { OPEN_DATA } from "./buildings";
 import type { LatLng } from "./geo";
-import type { Client } from "./http";
+import { type Client, withParams } from "./http";
 import type { Raw } from "./model";
+import type { Json } from "./sources/base";
 
 const CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/addressbatch";
 
@@ -48,6 +51,26 @@ export async function geocode(client: Client, addresses: string[]): Promise<Map<
   return found;
 }
 
+/** The city's own address book. It knows new buildings the Census doesn't, but only takes exact street names. */
+export async function askCity(client: Client, addresses: string[]): Promise<Map<string, LatLng>> {
+  const wanted = addresses.flatMap((address) => {
+    const key = streetKey(address);
+    const [number, first, ...rest] = key?.split(" ") ?? [];
+    return key && first ? [{ address, key, number, street: [/^\d[a-z]/.test(first) ? `0${first}` : first, ...rest].join(" ") }] : [];
+  });
+  const found = new Map<string, LatLng>();
+  if (!wanted.length) return found;
+  // The key has letters, digits and spaces only, so it can't break out of the quotes.
+  const where = wanted.map((w) => `(address_number=${w.number} and starts_with('${w.street.toUpperCase()}', street_name))`);
+  const query = { $select: "address_number,street_name,street_type,latitude,longitude", $where: where.join(" or "), $limit: 5000 };
+  const rows: Json[] = await client.json(withParams(`${OPEN_DATA}/3mea-di5p.json`, query));
+  for (const row of rows) {
+    const key = streetKey([row.address_number, row.street_name.replace(/^0/, ""), row.street_type].filter(Boolean).join(" "));
+    for (const w of wanted) if (key && sameStreet(w.key, key)) found.set(w.address, [Number(row.latitude), Number(row.longitude)]);
+  }
+  return found;
+}
+
 /** Fill in coordinates for listings that only have a street address. */
 export async function locate(client: Client, listings: Raw[], known: Record<string, LatLng | null>) {
   const waiting = new Map<string, Raw[]>();
@@ -64,6 +87,14 @@ export async function locate(client: Client, listings: Raw[], known: Record<stri
       Object.assign(known, Object.fromEntries(await geocode(client, missing)));
     } catch (error) {
       console.warn("geocoding failed, will retry next time", error);
+    }
+  }
+  const unknown = [...waiting.keys()].filter((address) => !known[address]);
+  if (unknown.length) {
+    try {
+      Object.assign(known, Object.fromEntries(await askCity(client, unknown)));
+    } catch (error) {
+      console.warn("the city's address book failed, will retry next time", error);
     }
   }
   for (const [address, items] of waiting)

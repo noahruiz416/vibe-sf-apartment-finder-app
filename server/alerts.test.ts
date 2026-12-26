@@ -82,6 +82,8 @@ test("emails only good homes that are new or cheaper, once", async () => {
   expect(again.mails[1]).toContain("To: me@example.com, roommate@example.com");
   found = found.filter((f) => f.id !== "craigslist:over");
   await engine.refresh();
+  expect(await watcher.check()).toBe(0); // one miss can be a hiccup
+  await engine.refresh();
   expect(await watcher.check()).toBe(1);
   expect(again.mails[2]).toContain("No longer listed");
   expect(await watcher.check()).toBe(0);

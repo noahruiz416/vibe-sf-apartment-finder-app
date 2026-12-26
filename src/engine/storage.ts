@@ -13,17 +13,35 @@ const place = (name: string) => ({
   encoding: Encoding.UTF8 as const,
 });
 const loaded = new Map<string, unknown>();
+let writing: Promise<unknown> = Promise.resolve();
+
+const open = async (name: string) => {
+  const file = await Filesystem.readFile(place(name));
+  return JSON.parse(file.data as string);
+};
 
 export const deviceStorage: Storage = {
   async read<T>(name: string) {
     if (!loaded.has(name)) {
-      const file = await Filesystem.readFile(place(name)).catch(() => null); // null on the first run
-      if (!loaded.has(name)) loaded.set(name, file && JSON.parse(file.data as string));
+      // The new copy is only left over if iOS closed the app halfway through a save. Neither exists on the first run.
+      const value = await open(name).catch(() => open(`${name}.new`)).catch(() => null);
+      if (!loaded.has(name)) loaded.set(name, value);
     }
     return loaded.get(name) as T | null;
   },
   async write(name, value) {
     loaded.set(name, value);
-    await Filesystem.writeFile({ ...place(name), recursive: true, data: JSON.stringify(value) });
+    const data = JSON.stringify(value);
+    const save = async () => {
+      // Finish the new copy before touching the old one, so there is always a whole file.
+      const { path: from, directory, encoding } = place(`${name}.new`);
+      const { path: to } = place(name);
+      await Filesystem.writeFile({ path: from, directory, encoding, recursive: true, data });
+      await Filesystem.deleteFile({ path: to, directory }).catch(() => {}); // the first save has nothing to replace
+      await Filesystem.rename({ from, to, directory, toDirectory: directory });
+    };
+    const saved = writing.then(save);
+    writing = saved.catch(() => {});
+    await saved;
   },
 };

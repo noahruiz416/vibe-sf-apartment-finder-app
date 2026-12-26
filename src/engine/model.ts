@@ -34,6 +34,8 @@ export interface Row extends Raw {
   first_seen: string;
   last_seen: string;
   active: boolean;
+  /** How many full searches in a row have not shown it. */
+  missed?: number;
   /** Every price this post has had, oldest first. */
   history: { at: string; price: number }[];
   group_id: string;

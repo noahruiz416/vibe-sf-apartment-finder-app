@@ -90,9 +90,12 @@ function serve() {
 }
 
 async function refreshOnce() {
-  await engine.refresh();
+  const { listings, homes, added, repriced, gone, placed, opened } = await engine.refresh();
   for (const s of (await engine.getMeta()).sources)
     console.log(`${s.label}: ${s.ok ? s.count : "failed"}${s.message && ` (${s.message})`}`);
+  console.log(`\n${listings} listings: ${added} new, ${repriced} with a new rent. ${gone} are gone.
+${placed} have a place on the map. Opened ${opened} for details.
+Merged into ${homes} homes.`);
   await sendAlerts();
 }
 

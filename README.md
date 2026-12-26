@@ -143,48 +143,7 @@ in `.env`. The iPhone app doesn't send email.
 
 ## Agents
 
-### Ask agents from Vibe
-
-Add an agent in Settings, then open **Ask**, or press **Ask your agents** on a listing. If you
-add several, they all answer the same question.
-
-Vibe talks to anything with an OpenAI-style `POST /chat/completions` endpoint, which includes
-Ollama, LM Studio, vLLM and most hosted models. For your own harness, accept this:
-
-```json
-{"model": "skeptic", "messages": [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}], "stream": false}
-```
-
-and return this:
-
-```json
-{"choices": [{"message": {"role": "assistant", "content": "I would skip number 3."}}]}
-```
-
-Vibe puts the first 20 listings on your screen, with your notes, in the system message. That text goes to
-whatever address you entered. Listings are written by strangers, so the prompt tells the agent not to
-follow instructions inside them. That helps but isn't a guarantee, so be careful with an agent that
-can send messages or run commands.
-
-To reach an agent on your Mac from the iPhone:
-
-- Use the Mac's local name, such as `http://my-mac.local:11434/v1`. It's under System Settings >
-  General > Sharing.
-- Put both on the same Wi-Fi, and allow local network access when the iPhone asks.
-- Make the agent listen on the network and not just localhost. For Ollama, set `OLLAMA_HOST=0.0.0.0`.
-
-API keys, and the app password for email alerts, are stored unencrypted. On a computer they're in the
-`data` folder, readable only by your user. On the iPhone, API keys are in the app's private storage.
-
-### Let agents search Vibe
-
-Vibe is also an [MCP](https://modelcontextprotocol.io) server with one read-only tool,
-`search_listings`. It reads the web app's data, not the iPhone's. Run `npm run build` once, then add
-this to your harness with the full path to this folder:
-
-```json
-{"mcpServers": {"vibe": {"command": "node", "args": ["/path/to/vibe-sf-apartment-finder-app/build/main.js", "mcp"]}}}
-```
+Your own AI agents can comment on the listings you see, and search Vibe themselves. [Set them up](docs/agents.md).
 
 ## Where listings come from
 
@@ -202,12 +161,7 @@ this to your harness with the full path to this folder:
 | DAHLIA | The city's income-restricted rentals |
 | RentCast | Optional, web app only. Needs a free API key |
 
-A refresh spends up to 30 seconds per site opening Craigslist and RentSFNow listings, saved and newest first,
-for details the search results leave out, such as the address, pets and move-in date. Any others are opened
-when you look at them.
-
-Neighborhoods, Muni stops, police reports, building ages and housing violations come from [DataSF](https://datasf.org). The US Census
-geocoder supplies coordinates for listings that only have an address.
+[How the data pipeline works](docs/pipeline.md) explains what happens between these sites and your screen.
 
 ### Facebook, Reddit and Zillow
 
@@ -269,10 +223,9 @@ npm run dev         # reloads as you edit; needs `npm start` running too
 ```
 
 - `src/engine/` collects, stores and searches listings. The iPhone app and the server both run it.
+  Start with [the data pipeline](docs/pipeline.md), which also covers adding a source.
 - `src/` is the interface.
 - `server/` holds what only a computer needs: the web server, the daily job, email and MCP.
 - `ios/` is the Xcode project.
 
-To add a source, write a `fetch` function in `src/engine/sources/`, list it in `index.ts` there, and add
-its name to `PREFERENCE` in `src/engine/search.ts`. Tests use made-up listings. Please don't commit
-real ones.
+Tests use made-up listings. Please don't commit real ones.

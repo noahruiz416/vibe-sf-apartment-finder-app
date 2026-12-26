@@ -5,7 +5,7 @@ import { type Agent, conversation } from "../agents";
 import { Agents } from "./agents";
 import { asText } from "../share";
 import { Buildings } from "./buildings";
-import { geocode } from "./geocode";
+import { askCity, geocode } from "./geocode";
 import { Client, type Transport } from "./http";
 import { Engine } from "./index";
 import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
@@ -135,6 +135,11 @@ test("tracks price changes and removals, but distrusts a sudden collapse", () =>
     first_seen: "2030-01-01T00:00:00.000Z",
     history: [{ at: "2030-01-01T00:00:00.000Z", price: 3000 }, { at: "2030-01-02T00:00:00.000Z", price: 2800 }],
   });
+  expect(rows.get("a:4")!.active).toBe(true); // missing once can be a hiccup
+  store(rows, "a", all, true, new Date("2030-01-02T06:00"));
+  store(rows, "a", all.slice(0, 3), true, new Date("2030-01-02T12:00"));
+  expect(rows.get("a:4")!.active).toBe(true);
+  store(rows, "a", all.slice(0, 3), true, new Date("2030-01-02T18:00"));
   expect(rows.get("a:4")!.active).toBe(false);
   store(rows, "a", [], true, new Date("2030-01-03"));
   expect(rows.get("a:2")!.active).toBe(true);
@@ -195,7 +200,8 @@ test("Rentable tiles become one listing per size, and rooms stay rooms", async (
       tile("2 Oak Street", "San Francisco, CA", "$1,300 <div class='rent-types'>PER<br/>ROOM</div>", "4 BR"),
     "",
   ];
-  const { listings } = await rentable.fetch(new Client(0, async (url) => ({ status: 200, url, text: pages.shift()! })));
+  const { listings, complete } = await rentable.fetch(new Client(0, async (url) => ({ status: 200, url, text: pages.shift()! })));
+  expect(complete).toBe(false); // it shuffles its pages
   expect(listings.map((l) => [l.id, l.kind, l.price_min, l.beds_min, l.address])).toEqual([
     ["rentable:the-test-0", "apartment", 3960, 0, "1 Main St, San Francisco, CA"],
     ["rentable:the-test-1", "apartment", null, 1, "1 Main St, San Francisco, CA"],
@@ -391,4 +397,48 @@ test("learns from what became of old posts", async () => {
   // The third is still up, only missing from the search, so it stays.
   expect((await engine.getListings(EMPTY, null)).map((h) => h.id)).toContain("craigslist:3");
   expect(await engine.getListings(EMPTY, null)).toHaveLength(4);
+});
+
+test("the city's address book finds what the Census misses, without mixing up 3rd St and 3rd Ave", async () => {
+  let asked = "";
+  const client = new Client(0, async (url) => {
+    asked = new URL(url).searchParams.get("$where")!;
+    const row = (address_number: string, street_name: string, street_type?: string, latitude = "37.7") => ({ address_number, street_name, street_type, latitude, longitude: "-122.4" });
+    return { status: 200, url, text: JSON.stringify([row("5", "03RD", "ST"), row("5", "03RD", "AVE", "37.8"), row("8", "SAINT TEST", "ST"), row("9", "BROADWAY")]) };
+  });
+  const found = await askCity(client, ["5 3rd Avenue, San Francisco", "8 Saint Test, San Francisco", "9 Broadway Street", "7 O'Nowhere St", "Pier 1"]);
+  expect([...found]).toEqual([["5 3rd Avenue, San Francisco", [37.8, -122.4]], ["8 Saint Test, San Francisco", [37.7, -122.4]], ["9 Broadway Street", [37.7, -122.4]]]);
+  expect(asked).toContain("address_number=5 and starts_with('03RD AVE', street_name)");
+  expect(asked.match(/'/g)).toHaveLength(8);
+});
+
+test("a site that breaks keeps its good listings, until it has been broken for days", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1) });
+  let site = () => Array.from({ length: 30 }, (_, i) => make("craigslist", `${i}`, { title: `Home ${i}`, price_min: 3001 + i, lat: 37.75 + i / 1000, address: null }));
+  const good = site;
+  const engine = engineWith([source("craigslist", () => site()), source("other", () => [make("other", "1")])]);
+  const shown = async () => (await engine.getListings({ ...EMPTY, source: ["craigslist"] }, null)).filter((h) => h.price_min).length;
+  const status = async () => (await engine.getMeta()).sources[0];
+  expect(await engine.refresh()).toMatchObject({ listings: 31, homes: 31, added: 31, gone: 0, placed: 31 });
+
+  site = () => good().slice(0, 10);
+  expect(await engine.refresh()).toMatchObject({ listings: 31, gone: 0 });
+  expect(await status()).toMatchObject({ ok: true, message: "found 10 listings, down from 30" });
+
+  site = () => good().map((l) => ({ ...l, price_min: null }));
+  await engine.refresh();
+  expect(await status()).toMatchObject({ ok: false, message: "most rents are missing, so the site may have changed" });
+  expect(await shown()).toBe(30);
+
+  // Away for a week: one failure on the first day back is no reason to drop everything.
+  site = good;
+  await engine.refresh();
+  vi.setSystemTime(new Date(2030, 0, 8));
+  site = () => { throw new Error("blocked"); };
+  await engine.refresh();
+  expect(await shown()).toBe(30);
+  vi.setSystemTime(new Date(2030, 0, 14));
+  expect(await engine.refresh()).toMatchObject({ gone: 30 });
+  expect(await shown()).toBe(0);
+  vi.useRealTimers();
 });

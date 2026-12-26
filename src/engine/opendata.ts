@@ -1,11 +1,10 @@
 /** Neighborhoods, transit stops, police reports and building records from the city. */
-import { type Building, Buildings, downloadBuildings, downloadViolations, type Violation } from "./buildings";
+import { type Building, Buildings, downloadBuildings, downloadViolations, OPEN_DATA, type Violation } from "./buildings";
 import type { LatLng } from "./geo";
 import { type Client, withParams } from "./http";
 import type { Json } from "./sources/base";
 import type { Storage } from "./storage";
 
-export const OPEN_DATA = "https://data.sf.gov/resource";
 const DAY = 86_400_000;
 
 /** Downloads city datasets and keeps them on the device between refreshes. */

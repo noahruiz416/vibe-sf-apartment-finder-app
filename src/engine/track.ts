@@ -4,6 +4,7 @@ import { historyOf, type Raw, type Row } from "./model";
 
 const DAY = 86_400_000;
 const STALE_DAYS = 5;
+const ENOUGH = 20; // listings needed to tell a broken page from a quiet week
 
 const BLANK = {
   muni_m: null, bart_m: null, bart_name: null, incidents: null,
@@ -22,6 +23,27 @@ export function inCity(listings: Raw[], hoods: Neighborhoods): Raw[] {
   });
 }
 
+/**
+ * When a site changes its pages, we may still find listings but misread them. If rents or sizes that used to be there
+ * are mostly missing, refuse the lot, so good listings aren't overwritten with bad ones.
+ */
+export function check(before: Row[], found: Raw[]): string[] {
+  if (before.length < ENOUGH) return [];
+  for (const [field, name] of [["price_min", "rents"], ["beds_min", "bedrooms"]] as const) {
+    const share = (all: Raw[]) => all.filter((l) => l[field] !== null).length / all.length;
+    if (found.length && share(found) < share(before) / 2) throw new Error(`most ${name} are missing, so the site may have changed`);
+  }
+  return found.length < before.length / 2 ? [`found ${found.length} listings, down from ${before.length}`] : [];
+}
+
+/** A site that has failed for days tells us nothing about its listings, so stop showing the ones we can't confirm. */
+export function expire(rows: Map<string, Row>, source: string, failingSince: string, now: Date) {
+  const cutoff = new Date(now.getTime() - STALE_DAYS * DAY).toISOString();
+  if (failingSince > cutoff) return;
+  for (const row of rows.values())
+    if (row.source === source && row.active && row.last_seen < cutoff) rows.set(row.id, { ...row, active: false });
+}
+
 /** Merge a source's latest listings into what we already have. */
 export function store(rows: Map<string, Row>, source: string, found: Raw[], complete: boolean, now: Date) {
   const seen = now.toISOString();
@@ -37,16 +59,20 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
       ...old,
       ...item,
       active: true,
+      missed: 0,
       last_seen: seen,
       history: changed ? [...past, { at: seen, price: item.price_min! }] : past,
     });
   }
-  // A complete fetch that skipped a listing means it was taken down. If the result shrank by
-  // more than half, distrust it: a broken parser looks just like a wave of removals.
+  // Sites sometimes leave out a few listings for no reason, so one is gone when two full searches in a row miss it.
+  // If the result shrank by more than half, distrust it: a broken page looks just like a wave of removals.
   const ids = new Set(found.map((f) => f.id));
   const kept = mine.filter((r) => ids.has(r.id)).length;
   const trusted = complete && kept >= mine.length / 2;
   const cutoff = new Date(now.getTime() - STALE_DAYS * DAY).toISOString();
-  for (const row of mine)
-    if (!ids.has(row.id) && (trusted || row.last_seen < cutoff)) rows.set(row.id, { ...row, active: false });
+  for (const row of mine) {
+    if (ids.has(row.id)) continue;
+    const missed = (row.missed ?? 0) + Number(trusted);
+    rows.set(row.id, { ...row, missed, active: missed < 2 && row.last_seen >= cutoff });
+  }
 }
