@@ -1,6 +1,6 @@
 /** Merges duplicates into one home, then filters and sorts. */
 import { meters } from "./geo";
-import type { Filters, Listing, Point, Row, Status } from "./model";
+import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
 
 export type Marks = Record<string, { status: Status; note: string }>;
 
@@ -25,7 +25,7 @@ function merge(members: Row[], marks: Marks, baseline: Map<string, string>): Lis
   const rank = (r: Row) =>
     (r.active ? 0 : 100) + (r.price_min === null ? 50 : 0) + PREFERENCE.indexOf(r.source);
   members.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
-  const home: Row = { ...members[0] };
+  const home: Row = { ...members[0], history: historyOf(members[0]) };
   for (const other of members.slice(1))
     for (const key of FILL) if (home[key] === null) Object.assign(home, { [key]: other[key] });
   // A source's first import says nothing about age, so only later arrivals get a date.
@@ -41,7 +41,16 @@ function merge(members: Row[], marks: Marks, baseline: Map<string, string>): Lis
     miles: null,
     status: mark?.status ?? null,
     mark_note: mark?.note ?? "",
-    offers: members.map((m) => ({ id: m.id, source: m.source, url: m.url, price: m.price_min })),
+    previous_price: home.history.at(-2)?.price ?? null,
+    offers: members.map((m) => ({
+      id: m.id,
+      source: m.source,
+      url: m.url,
+      price: m.price_min,
+      history: historyOf(m),
+      first_seen: m.first_seen,
+      gone: m.active ? null : m.last_seen,
+    })),
   };
 }
 
@@ -105,6 +114,7 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
     value: (h) => (h.low_price ? null : h.vs_median), // suspiciously cheap is not good value
     distance: (h) => h.miles,
+    drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
   const key = value[filters.sort] ?? value.newest;
   return found.sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || 0);

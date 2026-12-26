@@ -10,6 +10,7 @@ import { ago } from "./format";
 import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
 import { SettingsDialog } from "./SettingsDialog";
+import { Trends } from "./Trends";
 
 const PAGE = 40;
 const NOTHING = {
@@ -40,6 +41,7 @@ export function App() {
   const [picking, setPicking] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [trends, setTrends] = useState(false);
   const [settings, setSettings] = useState(false);
   const [adding, setAdding] = useState(sharedPost); // the text to start from, or null when closed
   const [asking, setAsking] = useState(false);
@@ -118,7 +120,7 @@ export function App() {
   };
 
   const views = [["all", "All"], ["new", meta?.new_homes ? `New (${meta.new_homes})` : "New"], ["saved", "Saved"], ["hidden", "Hidden"]] as const;
-  const sorts = [["newest", "Newest"], ["price", "Lowest price"], ["price_desc", "Highest price"], ["value", "Best value"], ...(near ? [["distance", "Closest to my place"]] : [])];
+  const sorts = [["newest", "Newest"], ["price", "Lowest price"], ["price_desc", "Highest price"], ["value", "Best value"], ["drop", "Biggest price drop"], ...(near ? [["distance", "Closest to my place"]] : [])];
   const failed = meta?.sources.filter((s) => s.ok === false).map((s) => s.label) ?? [];
   const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
 
@@ -190,6 +192,7 @@ export function App() {
       <nav className="float">
         <button className="phone" onClick={() => setShowMap(!showMap)}>{showMap ? "List" : "Map"}</button>
         <button onClick={() => setAdding("")}>Add</button>
+        <button onClick={() => setTrends(true)}>Trends</button>
         <button onClick={() => ask(null)}>Ask agents</button>
       </nav>
       <AgentPanel open={asking} agents={agents} listings={about ? [about] : (listings ?? [])} about={about}
@@ -204,7 +207,8 @@ export function App() {
             loadMeta();
           }} />
       )}
-      {settings && <SettingsDialog agents={agents} onAgentsChanged={loadAgents} onClose={() => setSettings(false)} />}
+      {trends && <Trends onClose={() => setTrends(false)} />}
+      {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents} onClose={() => setSettings(false)} />}
     </div>
   );
 }

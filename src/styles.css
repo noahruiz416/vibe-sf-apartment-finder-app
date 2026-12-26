@@ -46,8 +46,11 @@ header .status, header button { order: 2; }
 .money { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .money input { width: 88px; }
 button.plain { border-color: transparent; text-decoration: underline; }
-details { flex-basis: 100%; }
+.filters details { flex-basis: 100%; }
 summary { width: max-content; cursor: pointer; padding: 6px 0; }
+.card details { font-size: 13px; color: var(--muted); }
+.card ul { margin: 0; padding: 0; list-style: none; }
+.card li time { display: inline-block; width: 52px; color: var(--ink); }
 .more { display: grid; grid-template-columns: auto auto 1fr; gap: 12px 32px; max-height: 50dvh; overflow: auto; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-weight: 600; padding: 0 0 4px; }
@@ -128,6 +131,22 @@ dialog form label { display: grid; gap: 4px; }
 dialog form label > * { min-width: 0; width: 100%; }
 dialog form .row input { width: auto; }
 .button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 100%; }
+th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.chart { margin: 0; --s0: #257de0; --s1: #f47230; --s2: #00b894; --s3: #f2a600; }
+.chart figcaption { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; color: var(--muted); }
+.chart b { color: var(--ink); }
+.chart svg { width: 100%; touch-action: pan-y; }
+.chart text { font-size: 12px; fill: var(--muted); }
+.chart .grid { stroke: #e4eaec; }
+.chart .cross { stroke: var(--muted); }
+.chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { stroke: var(--paper); stroke-width: 2; }
+.key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; background: var(--c); }
+.s0 { --c: var(--s0); } .s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); }
+.chart polyline { stroke: var(--c); } .chart circle { fill: var(--c); }
 .agent { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .agent span { min-width: 0; overflow-wrap: anywhere; }
 
@@ -149,12 +168,14 @@ dialog form .row input { width: auto; }
   .map { display: none; }
   .show-map .map { display: block; }
   .show-map .list { display: none; }
-  .float { right: 50%; transform: translateX(50%); }
+  .float { right: 50%; transform: translateX(50%); gap: 6px; }
+  .float button { padding: 0 13px; }
   button, select, input:not([type="checkbox"]) { min-height: 40px; }
   /* iOS zooms the page when a focused field is under 16px */
   input, select, textarea { font-size: 16px; }
 }
 @media (max-width: 520px) {
+  .chart text { font-size: 19px; } /* the drawing shrinks to fit, so its text needs to start bigger */
   .listbar { gap: 8px; }
   .listbar .group button { padding: 0 10px; }
   .card { grid-template-columns: minmax(0, 1fr); }

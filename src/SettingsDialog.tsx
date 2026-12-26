@@ -1,24 +1,27 @@
 import { Capacitor } from "@capacitor/core";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { AlertForm } from "./AlertForm";
 import type { Agent } from "./agents";
 import { api, onDevice } from "./api";
+import { Dialog } from "./Dialog";
+import type { Filters } from "./engine/model";
 import { getReminder, setReminder } from "./engine/reminder";
 
 interface Props {
   agents: Agent[];
+  /** The current search, for email alerts. */
+  filters: Filters;
   onAgentsChanged: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ agents, onAgentsChanged, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Props) {
   const [editing, setEditing] = useState<Agent | "new" | null>(agents.length ? null : "new");
   const [reminder, setTime] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const old = editing === "new" ? null : editing;
 
   useEffect(() => {
-    dialog.current!.showModal();
     if (Capacitor.isNativePlatform()) getReminder().then(setTime).catch(() => {});
   }, []);
 
@@ -43,11 +46,7 @@ export function SettingsDialog({ agents, onAgentsChanged, onClose }: Props) {
   };
 
   return (
-    <dialog ref={dialog} onClose={onClose}>
-      <div className="panel-head">
-        <h2>Settings</h2>
-        <button onClick={() => dialog.current!.close()}>Done</button>
-      </div>
+    <Dialog title="Settings" onClose={onClose}>
       {error && <p className="banner" role="alert">{error}</p>}
 
       <section>
@@ -75,6 +74,8 @@ export function SettingsDialog({ agents, onAgentsChanged, onClose }: Props) {
           </p>
         )}
       </section>
+
+      <AlertForm filters={filters} />
 
       <section>
         <h3>Agents</h3>
@@ -122,6 +123,6 @@ export function SettingsDialog({ agents, onAgentsChanged, onClose }: Props) {
         )}
         <p><small>Asking an agent sends it the listings on screen and your notes about them.</small></p>
       </section>
-    </dialog>
+    </Dialog>
   );
 }

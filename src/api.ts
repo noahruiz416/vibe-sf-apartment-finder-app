@@ -1,5 +1,6 @@
 /** The app's one door to its data: the engine itself on an iPhone, or the server running it. */
 import { Capacitor } from "@capacitor/core";
+import { ALERT_METHODS, type AlertApi } from "./alerts";
 import { type Api, Engine, METHODS } from "./engine";
 import { EMPTY, type Filters } from "./engine/model";
 
@@ -16,9 +17,11 @@ async function call(method: string, args: unknown[]) {
   return result;
 }
 
-export const api: Api = onDevice
-  ? new Engine()
-  : (Object.fromEntries(METHODS.map((m) => [m, (...args: unknown[]) => call(m, args)])) as unknown as Api);
+const remote = (methods: readonly string[]) =>
+  Object.fromEntries(methods.map((m) => [m, (...args: unknown[]) => call(m, args)])) as unknown;
+
+export const api = onDevice ? (new Engine() as Api) : (remote(METHODS) as Api);
+export const alerts = remote(ALERT_METHODS) as AlertApi;
 
 /** Filters as a query string, leaving out anything still at its default. */
 export function toQuery(filters: Filters): URLSearchParams {

@@ -67,6 +67,35 @@ reminder in Settings.
 Both versions also have a **Refresh** button and refresh every 6 hours while open. The **New** tab shows
 homes that turned up in the last 24 hours.
 
+## Prices over time
+
+Vibe keeps every price a listing has had. Open **History** on a listing to see when it was found, when
+its price changed and when it disappeared, on each site it was on. Sort by **Biggest price drop** to find
+places that got cheaper.
+
+**Trends** shows the typical rent for each size day by day, and how the listings you saved have changed.
+It can only show days when Vibe collected listings, so set up daily updates to avoid gaps.
+
+## Email alerts
+
+The web app can email you when something good turns up. "Good" means the home:
+
+- matches your search,
+- is new, or cheaper than last time,
+- costs no more than what's typical for its size and area, and
+- isn't so cheap that it looks like a scam.
+
+To turn it on:
+
+1. Set your filters.
+2. Create a [Google app password](https://myaccount.google.com/apppasswords). Google requires 2-Step
+   Verification for this.
+3. In **Settings**, enter your Gmail address and the app password. Vibe sends a test email.
+
+Vibe checks after every refresh, so your computer has to be on for the daily job or have Vibe running.
+The emails go from your own account to itself. For a mail service other than Gmail, set `VIBE_SMTP_URL`
+in `.env`. The iPhone app doesn't send email.
+
 ## Agents
 
 ### Ask agents from Vibe
@@ -99,8 +128,8 @@ To reach an agent on your Mac from the iPhone:
 - Put both on the same Wi-Fi, and allow local network access when the iPhone asks.
 - Make the agent listen on the network and not just localhost. For Ollama, set `OLLAMA_HOST=0.0.0.0`.
 
-API keys are stored unencrypted: in `data/agents.json` on a computer, readable only by your user, and
-in the app's private storage on the iPhone.
+API keys, and the app password for email alerts, are stored unencrypted. On a computer they're in the
+`data` folder, readable only by your user. On the iPhone, API keys are in the app's private storage.
 
 ### Let agents search Vibe
 
@@ -178,7 +207,7 @@ before you host it or share it.
 
 ## Settings
 
-None are required. To add a RentCast key or keep the data somewhere else, copy `.env.example` to
+None are required. To add a RentCast key, use another mail service or keep the data somewhere else, copy `.env.example` to
 `.env` and edit it.
 
 ## Working on the code
@@ -191,7 +220,7 @@ npm run dev         # reloads as you edit; needs `npm start` running too
 
 - `src/engine/` collects, stores and searches listings. The iPhone app and the server both run it.
 - `src/` is the interface.
-- `server/` holds what only a computer needs: the web server, the daily job and MCP.
+- `server/` holds what only a computer needs: the web server, the daily job, email and MCP.
 - `ios/` is the Xcode project.
 
 To add a source, write a `fetch` function in `src/engine/sources/`, list it in `index.ts` there, and add

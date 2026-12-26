@@ -34,7 +34,8 @@ export interface Row extends Raw {
   first_seen: string;
   last_seen: string;
   active: boolean;
-  previous_price: number | null;
+  /** Every price this post has had, oldest first. */
+  history: { at: string; price: number }[];
   group_id: string;
   muni_m: number | null;
   bart_m: number | null;
@@ -46,15 +47,27 @@ export interface Row extends Raw {
   vs_median: number | null;
 }
 
+/** Listings stored before prices were tracked have no history, so start one from what we know. */
+export const historyOf = (row: Partial<Row>): Row["history"] =>
+  row.history ?? (row.price_min ? [{ at: row.first_seen!, price: row.price_min }] : []);
+
 /** A home on screen: one or more rows that turned out to be the same place. */
 export interface Listing extends Row {
+  previous_price: number | null;
   /** Appeared in the last 24 hours. */
   is_new: boolean;
   low_price: boolean;
   miles: number | null;
   status: Status;
   mark_note: string;
-  offers: { id: string; source: string; url: string; price: number | null }[];
+  offers: (Pick<Row, "id" | "source" | "url" | "history" | "first_seen"> & { price: number | null; gone: string | null })[];
+}
+
+/** Typical rent on one day for a studio, 1, 2 and 3 bedrooms. */
+export interface Trend {
+  day: string;
+  homes: number;
+  medians: (number | null)[];
 }
 
 /** A post you add yourself, from a site Vibe can't read. */

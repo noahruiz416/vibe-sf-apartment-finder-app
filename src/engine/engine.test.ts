@@ -126,12 +126,28 @@ test("tracks price changes and removals, but distrusts a sudden collapse", () =>
   const all = ["1", "2", "3", "4"].map((id) => make("a", id));
   store(rows, "a", all, true, new Date("2030-01-01"));
   store(rows, "a", [make("a", "1", { price_min: 2800 }), all[1], all[2]], true, new Date("2030-01-02"));
-  expect(rows.get("a:1")).toMatchObject({ previous_price: 3000, first_seen: "2030-01-01T00:00:00.000Z" });
+  expect(rows.get("a:1")).toMatchObject({
+    first_seen: "2030-01-01T00:00:00.000Z",
+    history: [{ at: "2030-01-01T00:00:00.000Z", price: 3000 }, { at: "2030-01-02T00:00:00.000Z", price: 2800 }],
+  });
   expect(rows.get("a:4")!.active).toBe(false);
   store(rows, "a", [], true, new Date("2030-01-03"));
   expect(rows.get("a:2")!.active).toBe(true);
   store(rows, "a", [], true, new Date("2030-01-09"));
   expect(rows.get("a:2")!.active).toBe(false);
+});
+
+test("listings stored by an older version still open", async () => {
+  const storage = memory();
+  await engineWith([source("craigslist", () => [make("craigslist", "1")])], storage).refresh();
+  const state = (await storage.read<{ rows: Partial<Row>[] }>("state"))!;
+  for (const row of state.rows) delete row.history;
+  await storage.write("state", state);
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { price_min: 2800 })])], storage);
+  expect((await engine.getListings(EMPTY, null))[0].history).toHaveLength(1);
+  await engine.refresh();
+  expect((await engine.getListings(EMPTY, null))[0]).toMatchObject({ previous_price: 3000, price_min: 2800 });
+  expect(await engine.getTrends()).toHaveLength(1);
 });
 
 test("filters by rent, size and features", async () => {

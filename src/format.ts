@@ -1,6 +1,8 @@
 import type { Listing } from "./engine/model";
 
-const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
+export const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+export const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 export function price(l: Listing): string {
   if (l.price_min === null) return "Price not listed";
@@ -43,4 +45,19 @@ export function comparison(l: Listing): string | null {
   const where = `typical in ${l.median_scope} (${dollars(l.median_price)})`;
   if (percent < 3) return `About ${where}`;
   return `${percent}% ${l.vs_median < 0 ? "below" : "above"} ${where}`;
+}
+
+/** What happened to a home and when, across every site it was on. */
+export function timeline(l: Listing, label: (offer: Listing["offers"][number]) => string) {
+  const events = l.offers.flatMap((o) => [
+    { at: o.first_seen, text: `Found on ${label(o)}${o.history[0]?.at === o.first_seen ? ` at ${dollars(o.history[0].price)}` : ""}` },
+    ...o.history.flatMap(({ at, price }, i) => {
+      if (at === o.first_seen) return [];
+      const before = o.history[i - 1]?.price;
+      const change = before === undefined ? "Priced at" : price < before ? "Dropped to" : "Went up to";
+      return [{ at, text: `${change} ${dollars(price)} on ${label(o)}` }];
+    }),
+    ...(o.gone ? [{ at: o.gone, text: `Last seen on ${label(o)}` }] : []),
+  ]);
+  return events.sort((a, b) => a.at.localeCompare(b.at));
 }

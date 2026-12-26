@@ -1,5 +1,6 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { api } from "./api";
+import { Dialog } from "./Dialog";
 import type { Filters, Kind, Post } from "./engine/model";
 import { readPost } from "./post";
 
@@ -35,12 +36,10 @@ function elsewhere({ price_min, price_max, beds }: Filters) {
 }
 
 export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [pasted, setPasted] = useState(shared);
   const [post, setPost] = useState<Post>(() => readPost(shared, neighborhoods));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => dialog.current!.showModal(), []);
 
   const change = (patch: Partial<Post>) => setPost({ ...post, ...patch });
   const number = (value: string) => (value === "" ? null : Number(value));
@@ -55,11 +54,7 @@ export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: 
   };
 
   return (
-    <dialog ref={dialog} onClose={onClose}>
-      <div className="panel-head">
-        <h2>Add a listing</h2>
-        <button onClick={() => dialog.current!.close()}>Close</button>
-      </div>
+    <Dialog title="Add a listing" onClose={onClose}>
       <section>
         <p>Facebook, Reddit and Zillow don't let apps collect listings. Open your search there, then paste what you like here.</p>
         <div className="row">
@@ -98,6 +93,6 @@ export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: 
           <div><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save listing"}</button></div>
         </form>
       </section>
-    </dialog>
+    </Dialog>
   );
 }

@@ -4,7 +4,7 @@ import { Agents } from "./agents";
 import { enrich } from "./enrich";
 import { geocode, type LatLng, Neighborhoods, OpenData, PointGrid } from "./geo";
 import { Client } from "./http";
-import { type Filters, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status } from "./model";
+import { type Filters, historyOf, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status, type Trend } from "./model";
 import { type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
 import { emptyResult, message, type Result, type Source } from "./sources/base";
@@ -33,7 +33,7 @@ const NO_MARKS: Marks = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "addPost",
+  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "addPost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -41,7 +41,7 @@ export type Api = Pick<Engine, (typeof METHODS)[number]>;
 const ADDED = { name: "added", label: "Added by you" };
 
 const BLANK = {
-  previous_price: null, muni_m: null, bart_m: null, bart_name: null, incidents: null,
+  muni_m: null, bart_m: null, bart_name: null, incidents: null,
   incidents_pct: null, median_price: null, median_scope: null, vs_median: null,
 };
 
@@ -63,7 +63,8 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
   const mine = [...rows.values()].filter((r) => r.source === source && r.active);
   for (const item of found) {
     const old = rows.get(item.id);
-    const changed = old?.price_min && item.price_min && old.price_min !== item.price_min;
+    const past = old ? historyOf(old) : [];
+    const changed = item.price_min !== null && item.price_min !== past.at(-1)?.price;
     rows.set(item.id, {
       ...BLANK,
       group_id: item.id,
@@ -72,7 +73,7 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
       ...item,
       active: true,
       last_seen: seen,
-      previous_price: changed ? old.price_min : (old?.previous_price ?? null),
+      history: changed ? [...past, { at: seen, price: item.price_min! }] : past,
     });
   }
   // A complete fetch that skipped a listing means it was taken down. If the result shrank by
@@ -95,6 +96,7 @@ export class Engine {
     private storage: Storage = deviceStorage,
     private sources: Source[] = SOURCES,
     private makeClient: () => Client = () => new Client(),
+    private afterRefresh = async () => {},
   ) {
     this.agents = new Agents(storage);
   }
@@ -174,6 +176,8 @@ export class Engine {
     await this.setMark(added.id, "saved", "");
   }
 
+  getTrends = async () => (await this.storage.read<Trend[]>("trends")) ?? [];
+
   getAgents = () => this.agents.list();
   putAgent = (id: string, agent: AgentInput) => this.agents.put(id, agent);
   deleteAgent = (id: string) => this.agents.remove(id);
@@ -194,7 +198,7 @@ export class Engine {
   }
 
   private begin() {
-    this.start(this.sources).catch((error) => console.error("refresh failed", error));
+    this.start(this.sources).then(this.afterRefresh).catch((error) => console.error("refresh failed", error));
   }
 
   private start(sources: Source[]): Promise<void> {
@@ -247,8 +251,16 @@ export class Engine {
 
     const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
     const all = [...rows.values()].filter((r) => r.active || r.last_seen > forget || marks[r.id]);
-    enrich(all.filter((r) => r.active), stops, incidents);
+    const active = all.filter((r) => r.active);
+    const medians = enrich(active, stops, incidents);
     await this.storage.write("state", { rows: all, runs, geocodes });
+
+    const today: Trend = {
+      day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
+      homes: new Set(active.map((r) => r.group_id)).size,
+      medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
+    };
+    await this.storage.write("trends", [...(await this.getTrends()).filter((t) => t.day !== today.day), today]);
   }
 }
 

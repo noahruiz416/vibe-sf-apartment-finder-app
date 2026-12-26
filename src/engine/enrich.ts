@@ -92,7 +92,7 @@ function median(values: number[]): number {
   return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
 }
 
-/** Compare each rent with the median for its type and size, nearby if there are enough. */
+/** Compare each rent with the median for its type and size, nearby if there are enough. Returns the medians. */
 function comparePrices(rows: Row[]) {
   const prices = new Map<string, number[]>();
   const counted = new Set<string>();
@@ -119,10 +119,11 @@ function comparePrices(rows: Row[]) {
     row.median_scope = typical === undefined ? null : local ? row.neighborhood : "San Francisco";
     row.vs_median = typical === undefined ? null : Math.round((row.price_min! / typical - 1) * 1000) / 1000;
   }
+  return medians;
 }
 
 export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid) {
   locate(rows, stops, incidents);
   groupDuplicates(rows);
-  comparePrices(rows);
+  return comparePrices(rows);
 }

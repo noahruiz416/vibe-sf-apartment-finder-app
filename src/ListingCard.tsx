@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Listing, Status } from "./engine/model";
-import { ago, comparison, distance, price, size } from "./format";
+import { ago, comparison, day, distance, price, size, timeline } from "./format";
 
 interface Props {
   listing: Listing;
@@ -22,6 +22,8 @@ export function ListingCard({ listing: l, selected, labels, onSelect, onAsk, onM
     if (selected) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
 
+  const site = (o: Listing["offers"][number]) =>
+    o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
   const place = [l.address?.split(",")[0], l.neighborhood].filter(Boolean).join(", ");
   const dropped = l.previous_price && l.price_min && l.previous_price > l.price_min;
@@ -74,6 +76,10 @@ export function ListingCard({ listing: l, selected, labels, onSelect, onAsk, onM
             </span>
           )}
         </p>
+        <details>
+          <summary>History</summary>
+          <ul>{timeline(l, site).map((e) => <li key={e.at + e.text}><time dateTime={e.at}>{day(e.at)}</time> {e.text}</li>)}</ul>
+        </details>
         {l.status === "saved" && (
           <textarea
             aria-label="Your note"
@@ -98,7 +104,7 @@ export function ListingCard({ listing: l, selected, labels, onSelect, onAsk, onM
           <span className="offers">
             {l.offers.slice(0, 3).map((o) => (
               <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer">
-                {o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source)}
+                {site(o)}
                 {o.price !== null && o.price !== l.price_min && ` $${o.price.toLocaleString("en-US")}`}
               </a>
             ))}

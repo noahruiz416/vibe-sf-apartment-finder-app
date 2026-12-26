@@ -4,8 +4,10 @@ import { createServer, type IncomingMessage } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { ALERT_METHODS } from "../src/alerts";
 import { Engine, METHODS } from "../src/engine";
 import { SOURCES } from "../src/engine/sources";
+import { Alerts } from "./alerts";
 import { serveMcp } from "./mcp";
 import { rentcast } from "./rentcast";
 import { parseTime, setDaily } from "./schedule";
@@ -32,7 +34,18 @@ const data = resolve(ROOT, process.env.VIBE_DATA_DIR || "data");
 const key = process.env.RENTCAST_API_KEY;
 // Roomies answers the iPhone app but refuses Node with a bot check, which we respect.
 const sources = SOURCES.filter((s) => s.name !== "roomies");
-const engine = new Engine(fileStorage(data), key ? [...sources, rentcast(key)] : sources);
+const storage = fileStorage(data);
+const sendAlerts = async () => {
+  const sent = await alerts.check();
+  if (sent) console.log(`Emailed you ${sent} ${sent === 1 ? "home" : "homes"}.`);
+};
+const engine = new Engine(storage, key ? [...sources, rentcast(key)] : sources, undefined, sendAlerts);
+const alerts = new Alerts(storage, engine, process.env.VIBE_SMTP_URL || undefined);
+
+type Method = (...args: unknown[]) => Promise<unknown>;
+const pick = (target: object, methods: readonly string[]): [string, Method][] =>
+  methods.map((m) => [m, (target as Record<string, Method>)[m].bind(target)]);
+const api = new Map([...pick(engine, METHODS), ...pick(alerts, ALERT_METHODS)]);
 
 async function body(request: IncomingMessage) {
   let text = "";
@@ -52,11 +65,11 @@ function serve() {
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "")) return reply(403, "text/plain", "Forbidden");
     const path = new URL(request.url!, "http://localhost").pathname;
     if (path.startsWith("/api/")) {
-      const method = METHODS.find((m) => path === `/api/${m}`);
+      const method = api.get(path.slice("/api/".length));
       if (!method || request.method !== "POST" || request.headers["content-type"] !== "application/json")
         return reply(404, "text/plain", "Not found");
       try {
-        const result = await (engine[method] as (...args: unknown[]) => Promise<unknown>)(...(await body(request)));
+        const result = await method(...(await body(request)));
         return reply(200, "application/json", JSON.stringify({ result }));
       } catch (error) {
         return reply(400, "application/json", JSON.stringify({ error: (error as Error).message }));
@@ -80,6 +93,7 @@ async function refreshOnce() {
   await engine.refresh();
   for (const s of (await engine.getMeta()).sources)
     console.log(`${s.label}: ${s.ok ? s.count : "failed"}${s.message && ` (${s.message})`}`);
+  await sendAlerts();
 }
 
 function schedule(time = "07:00") {
