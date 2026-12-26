@@ -1,5 +1,5 @@
-import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle, Share } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle, Share, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "./engine/buildings";
 import type { Listing, Status } from "./engine/model";
@@ -14,6 +14,8 @@ interface Props {
   onMark: (status: Status, note: string) => void;
   /** Null takes the answer back. */
   onReview: (fake: boolean | null) => void;
+  /** Deletes a listing you added. */
+  onRemove: () => void;
   onShare: () => void;
   onAsk: () => void;
   onMap: () => void;
@@ -22,9 +24,20 @@ interface Props {
 
 const KIND = { apartment: null, room: "Private room", sublet: "Sublet", affordable: "Income-restricted" };
 
-export function Detail({ listing: l, labels, onMark, onReview, onShare, onAsk, onMap, onClose }: Props) {
+export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare, onAsk, onMap, onClose }: Props) {
   const [note, setNote] = useState(l.mark_note);
   const saved = l.status === "saved";
+  const keep = () => saved && note !== l.mark_note && onMark("saved", note);
+  useEffect(() => {
+    const timer = setTimeout(keep, 600);
+    return () => clearTimeout(timer);
+  }, [note]);
+  // Leaving the app doesn't blur the note, and iOS may never bring it back.
+  useEffect(() => {
+    const leaving = () => document.hidden && keep();
+    document.addEventListener("visibilitychange", leaving);
+    return () => document.removeEventListener("visibilitychange", leaving);
+  });
   const site = (o: Listing["offers"][number]) =>
     o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
@@ -47,7 +60,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onShare, onAsk, o
       action={
         <>
         <button className="icon heart" aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save"}
-          onClick={() => onMark(saved ? null : "saved", saved ? "" : note)}>
+          onClick={() => onMark(saved ? null : "saved", note)}>
           <Heart />
         </button>
         <button className="icon" aria-label="Share" onClick={onShare}><Share /></button>
@@ -88,7 +101,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onShare, onAsk, o
 
       {saved && (
         <textarea aria-label="Your note" placeholder="Add a note" value={note} maxLength={2000} rows={2}
-          onChange={(e) => setNote(e.target.value)} onBlur={() => note !== l.mark_note && onMark("saved", note)} />
+          onChange={(e) => setNote(e.target.value)} onBlur={keep} />
       )}
 
       <section>
@@ -160,9 +173,12 @@ export function Detail({ listing: l, labels, onMark, onReview, onShare, onAsk, o
         <div className="rows actions">
           {l.lat !== null && <button className="phone" onClick={onMap}>Show on map <MapPin /></button>}
           <button onClick={onAsk}>Ask your agents <MessageCircle /></button>
-          <button onClick={() => onMark(l.status === "hidden" ? null : "hidden", "")}>
+          <button onClick={() => onMark(l.status === "hidden" ? null : "hidden", note)}>
             {l.status === "hidden" ? "Unhide" : "Hide this listing"} <EyeOff />
           </button>
+          {l.offers.some((o) => o.source === "added") && (
+            <button onClick={() => confirm("Delete the listing you added?") && onRemove()}>Delete <Trash2 /></button>
+          )}
         </div>
       </section>
     </Dialog>

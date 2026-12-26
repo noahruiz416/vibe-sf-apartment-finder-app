@@ -1,4 +1,5 @@
 /** Small JSON files in the iPhone app's private storage. The server has its own in server/. */
+import { oneAtATime } from "./queue";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 
 /** `read` returns the same object until the file changes. Treat it as read-only. */
@@ -13,7 +14,7 @@ const place = (name: string) => ({
   encoding: Encoding.UTF8 as const,
 });
 const loaded = new Map<string, unknown>();
-let writing: Promise<unknown> = Promise.resolve();
+const inTurn = oneAtATime();
 
 const open = async (name: string) => {
   const file = await Filesystem.readFile(place(name));
@@ -32,16 +33,13 @@ export const deviceStorage: Storage = {
   async write(name, value) {
     loaded.set(name, value);
     const data = JSON.stringify(value);
-    const save = async () => {
+    await inTurn(async () => {
       // Finish the new copy before touching the old one, so there is always a whole file.
       const { path: from, directory, encoding } = place(`${name}.new`);
       const { path: to } = place(name);
       await Filesystem.writeFile({ path: from, directory, encoding, recursive: true, data });
       await Filesystem.deleteFile({ path: to, directory }).catch(() => {}); // the first save has nothing to replace
       await Filesystem.rename({ from, to, directory, toDirectory: directory });
-    };
-    const saved = writing.then(save);
-    writing = saved.catch(() => {});
-    await saved;
+    });
   },
 };

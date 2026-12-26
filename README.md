@@ -8,13 +8,16 @@ For each home you can see how the rent compares with similar places in the neigh
 is from Muni and BART, and how many police reports were filed nearby in the last 90 days. You can
 save listings, hide them, add notes, and ask your own AI agents about them.
 
-A search usually turns up around 2,500 homes, after merging duplicates across sites and Craigslist posts that
+A search usually turns up around 2,700 homes, after merging duplicates across sites and Craigslist posts that
 landlords repeat under new headlines.
 
 ## iPhone app
 
-The app collects listings by itself, so your computer doesn't need to be on. To install it you need
-a Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), Node 24 or newer, and a cable.
+The app collects listings by itself, so your computer doesn't need to be on. To install it you need:
+
+- a Mac with [Xcode 27](https://apps.apple.com/app/xcode/id497799835) or newer,
+- Node 24 or newer,
+- an iPhone with iOS 16 or newer, and a cable.
 
 ```sh
 npm ci
@@ -27,14 +30,16 @@ The last command opens Xcode. Then:
 1. Click **App** in the left sidebar and open **Signing & Capabilities**.
 2. Choose your name under **Team**. A free Apple account works.
 3. If Xcode says the bundle identifier is taken, change `app.vibe.apartments` to something of your own.
-4. Plug in the iPhone, select it at the top of the window, and press Run.
+4. Plug in the iPhone, select it at the top of the window, and press Run. The first build takes a few minutes.
 5. The iPhone will ask you to turn on Developer Mode, under Settings > Privacy & Security. It may
    also ask you to trust yourself as the developer, under Settings > General > VPN & Device Management.
 
 With a free Apple account the app stops opening after 7 days. Press Run in Xcode again to renew it;
 your saved listings stay. A paid developer account extends that to a year.
 
-After pulling new code, run `npm run ios` and press Run again.
+Keep Vibe open during the first search, which takes about a minute.
+
+After pulling new code, run `npm ci` and `npm run ios`, and press Run again.
 
 ## Web app
 
@@ -45,7 +50,8 @@ npm ci
 npm start
 ```
 
-Open http://localhost:8000. The first search takes about a minute.
+Open http://localhost:8000. The first search takes about a minute. If another program uses port 8000, start with
+`VIBE_PORT=8001 npm start`.
 
 The server only accepts connections from the computer it runs on, because it has no login. The
 iPhone app and the web app keep separate data and don't sync.
@@ -58,7 +64,8 @@ On a Mac or Linux computer, this collects listings every day at 7:00, whether or
 npm run schedule 07:00
 ```
 
-It uses launchd on a Mac and cron on Linux. A Mac that is asleep at 7:00 runs the job when it
+It uses launchd on a Mac and cron on Linux. On a Mac, keep the Vibe folder out of Desktop, Documents and Downloads,
+because macOS can block background jobs from reading those. A Mac that is asleep at 7:00 runs the job when it
 wakes. Output goes to `data/refresh.log`, and `npm run schedule off` removes the job.
 
 The iPhone app updates the first time you open it each day. iOS decides when an app may work in the

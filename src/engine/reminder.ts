@@ -5,6 +5,8 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 const ID = 1;
 
 export async function getReminder(): Promise<string | null> {
+  // iOS keeps the reminder when notifications are turned off, but never shows it.
+  if ((await LocalNotifications.checkPermissions()).display !== "granted") return null;
   const { notifications } = await LocalNotifications.getPending();
   const on = notifications.find((n) => n.id === ID)?.schedule?.on;
   if (on?.hour === undefined) return null;

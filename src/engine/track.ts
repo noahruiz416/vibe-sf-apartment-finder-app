@@ -2,7 +2,8 @@
 import type { Neighborhoods } from "./geo";
 import { historyOf, type Raw, type Row } from "./model";
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const STALE_DAYS = 5;
 const ENOUGH = 20; // listings needed to tell a broken page from a quiet week
 
@@ -59,12 +60,14 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
       ...old,
       ...item,
       active: true,
-      missed: 0,
+      missing_since: null,
+      missed_at: null,
       last_seen: seen,
       history: changed ? [...past, { at: seen, price: item.price_min! }] : past,
     });
   }
   // Sites sometimes leave out a few listings for no reason, so one is gone when two full searches in a row miss it.
+  // Otherwise it takes days, counted from the first miss: you may not have opened Vibe for a week.
   // If the result shrank by more than half, distrust it: a broken page looks just like a wave of removals.
   const ids = new Set(found.map((f) => f.id));
   const kept = mine.filter((r) => ids.has(r.id)).length;
@@ -72,7 +75,9 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
   const cutoff = new Date(now.getTime() - STALE_DAYS * DAY).toISOString();
   for (const row of mine) {
     if (ids.has(row.id)) continue;
-    const missed = (row.missed ?? 0) + Number(trusted);
-    rows.set(row.id, { ...row, missed, active: missed < 2 && row.last_seen >= cutoff });
+    const missing_since = row.missing_since ?? seen;
+    // Two refreshes in a row can hit the same hiccup, so leave an hour between them.
+    const again = trusted && Boolean(row.missed_at) && now.getTime() - Date.parse(row.missed_at!) >= HOUR;
+    rows.set(row.id, { ...row, missing_since, missed_at: row.missed_at ?? (trusted ? seen : null), active: !again && missing_since > cutoff });
   }
 }

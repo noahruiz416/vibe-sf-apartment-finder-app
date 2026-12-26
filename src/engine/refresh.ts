@@ -6,7 +6,7 @@ import { locate } from "./geocode";
 import type { Client } from "./http";
 import { type Details, fill, historyOf, type Row, type Trend } from "./model";
 import { OpenData } from "./opendata";
-import { evidence, type Marks } from "./search";
+import { evidence, type Marks, spread, spreadMarks } from "./search";
 import { message, type Result, type Source } from "./sources/base";
 import type { Storage } from "./storage";
 import { check, expire, inCity, store } from "./track";
@@ -52,9 +52,10 @@ export interface Summary {
   opened: number;
 }
 
-/** `load` is called again after collecting, because you may have saved something in the meantime. */
+/** `load` is called again after collecting, `inTurn`, because you may be saving things in the meantime. */
 export async function refresh(
-  client: Client, storage: Storage, sources: Source[], load: () => Promise<Saved>, done: () => void,
+  client: Client, storage: Storage, sources: Source[], load: () => Promise<Saved>,
+  inTurn: <T>(job: () => Promise<T>) => Promise<T>, done: () => void,
 ): Promise<Summary> {
   const before = await load();
   const data = new OpenData(client, storage);
@@ -64,74 +65,86 @@ export async function refresh(
   // 1. Collect
   const geojson = data.neighborhoods();
   const [shapes, stops, incidents, buildings, { results, learned, fates }] = await Promise.all([
-    geojson,
+    geojson.catch((error) => error as Error), // wait for the sites, so a second refresh can't overlap them
     grid(data.muniStops()),
     grid(data.incidents()),
     data.buildings(),
     collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done),
   ]);
   // If nothing answered we are offline. Change nothing, so opening the app tries again.
-  if (results.every((r) => r instanceof Error)) throw new Error("no source could be reached");
+  if (results.every((r) => r instanceof Error)) throw new Error("Couldn't reach any site. Check your internet connection");
+  if (shapes instanceof Error) throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes");
 
   // 2. Place
-  const { state, marks, details } = await load();
-  const geocodes = { ...state.geocodes };
+  const geocodes = { ...before.state.geocodes };
   await locate(client, results.flatMap((r) => (r instanceof Error ? [] : r.listings)), geocodes);
   const hoods = new Neighborhoods(shapes);
 
-  // 3. Track
-  const now = new Date();
-  const finished_at = now.toISOString();
-  const rows = new Map(state.rows.map((r) => [r.id, r]));
-  const runs = { ...state.runs };
-  results.forEach((result: Result | Error, i) => {
-    const { name } = sources[i];
-    try {
-      if (result instanceof Error) throw result;
-      const found = inCity(result.listings, hoods);
-      const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
-      store(rows, name, found, result.complete, now);
-      runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; ") };
-    } catch (error) {
-      const last = runs[name];
-      const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
-      expire(rows, name, failing_since, now);
-      runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since };
-    }
+  // Nothing else may change the files from here on
+  return inTurn(async () => {
+    // 3. Track
+    const { state, marks, reviews, details } = await load();
+    const now = new Date();
+    const finished_at = now.toISOString();
+    const rows = new Map(state.rows.map((r) => [r.id, r]));
+    const runs = { ...state.runs };
+    results.forEach((result: Result | Error, i) => {
+      const { name } = sources[i];
+      try {
+        if (result instanceof Error) throw result;
+        const found = inCity(result.listings, hoods);
+        const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
+        store(rows, name, found, result.complete, now);
+        runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; ") };
+      } catch (error) {
+        const last = runs[name];
+        const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
+        expire(rows, name, failing_since, now);
+        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since };
+      }
+    });
+    for (const id of Object.keys(fates)) if (rows.has(id)) rows.set(id, { ...rows.get(id)!, active: false });
+
+    // 4. Compare
+    const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
+    const known = { ...details, ...learned };
+    const all = [...rows.values()]
+      .filter((r) => r.active || r.last_seen > forget || marks[r.id])
+      .map((r) => fill(r, known[r.id]));
+    const active = all.filter((r) => r.active);
+    const was = new Map(all.map((r) => [r.id, r.group_id]));
+    const medians = enrich(active, stops, incidents, buildings);
+    // Copies that are gone stay with the home they belonged to.
+    const movedTo = new Map(active.map((r) => [was.get(r.id), r.group_id]));
+    for (const r of all) if (!r.active) r.group_id = movedTo.get(r.group_id) ?? r.group_id;
+
+    // 5. Save
+    await storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
+    await storage.write("state", { rows: all, runs, geocodes: { ...state.geocodes, ...geocodes } });
+    // Once for the copies a home had, and once for the ones it has now.
+    const [kept, judged] = [spreadMarks(spreadMarks(marks, state.rows), all), spread(spread(reviews, state.rows), all)];
+    if (kept !== marks) await storage.write("marks", kept);
+    if (judged !== reviews) await storage.write("reviews", judged);
+    await remember(storage, before, fates);
+    const today: Trend = {
+      day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
+      homes: new Set(active.map((r) => r.group_id)).size,
+      medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
+    };
+    const trends = (await storage.read<Trend[]>("trends")) ?? [];
+    await storage.write("trends", [...trends.filter((t) => t.day !== today.day), today]);
+
+    const old = new Map(state.rows.map((r) => [r.id, r]));
+    return {
+      listings: active.length,
+      homes: today.homes,
+      added: active.filter((r) => !old.has(r.id)).length,
+      repriced: active.filter((r) => old.has(r.id) && historyOf(old.get(r.id)!).length < r.history.length).length,
+      gone: all.filter((r) => !r.active && old.get(r.id)?.active).length,
+      placed: active.filter((r) => r.lat !== null).length,
+      opened: Object.keys(learned).length,
+    };
   });
-  for (const id of Object.keys(fates)) rows.set(id, { ...rows.get(id)!, active: false });
-
-  // 4. Compare
-  const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
-  const known = { ...details, ...learned };
-  const all = [...rows.values()]
-    .filter((r) => r.active || r.last_seen > forget || marks[r.id])
-    .map((r) => fill(r, known[r.id]));
-  const active = all.filter((r) => r.active);
-  const medians = enrich(active, stops, incidents, buildings);
-
-  // 5. Save
-  await storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
-  await storage.write("state", { rows: all, runs, geocodes });
-  await remember(storage, before, fates);
-  const today: Trend = {
-    day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
-    homes: new Set(active.map((r) => r.group_id)).size,
-    medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
-  };
-  const trends = (await storage.read<Trend[]>("trends")) ?? [];
-  await storage.write("trends", [...trends.filter((t) => t.day !== today.day), today]);
-
-  const old = new Map(state.rows.map((r) => [r.id, r]));
-  return {
-    listings: active.length,
-    homes: today.homes,
-    added: active.filter((r) => !old.has(r.id)).length,
-    repriced: active.filter((r) => old.has(r.id) && historyOf(old.get(r.id)!).length < r.history.length).length,
-    gone: all.filter((r) => !r.active && old.get(r.id)?.active).length,
-    placed: active.filter((r) => r.lat !== null).length,
-    opened: Object.keys(learned).length,
-  };
 }
 
 /** Keeps what removed posts looked like, for the fake detector to learn from. */

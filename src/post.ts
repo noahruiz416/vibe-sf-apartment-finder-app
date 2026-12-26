@@ -1,18 +1,21 @@
 /** Reads a rental post copied from anywhere: a best guess that you can correct before saving. */
-import type { Kind, Post } from "./engine/model";
+import { NICKNAMES } from "./engine/geo";
+import { bedsIn, type Kind, type Post } from "./engine/model";
 
-const NICKNAMES: Record<string, string> = {
-  soma: "South of Market", fidi: "Financial District/South Beach", nopa: "Hayes Valley", dogpatch: "Potrero Hill",
-  castro: "Castro/Upper Market", haight: "Haight Ashbury", sunset: "Sunset/Parkside", "inner sunset": "Inner Sunset",
-};
 const ADDRESS =
-  /\b\d{1,5}(?:-\d+)? +(?:[A-Z0-9][\w'.]* +){1,3}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Way|Dr|Drive|Pl|Place|Ct|Court|Ter|Terrace|Rd|Road|Ln|Lane|Aly|Alley)\b/i;
+  /\b\d{1,5}(?:-\d+)? +(?:(?:\d+(?:st|nd|rd|th)|(?!be?d|br|bath|min|block)[A-Z][\w'.]*) +){1,3}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Way|Dr|Drive|Pl|Place|Ct|Court|Ter|Terrace|Rd|Road|Ln|Lane|Aly|Alley)\b/i;
 
 function rent(text: string): number | null {
-  const amounts = [...text.matchAll(/\$ ?(\d[\d,]*(?:\.\d+)?) ?(k\b)?/gi)]
-    .filter((m) => !/(deposit|fee|income)[^\n$]{0,12}$/i.test(text.slice(0, m.index)))
-    .map((m) => Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1));
-  return amounts.find((n) => n >= 400 && n <= 30_000) ?? null;
+  const amounts = [...text.matchAll(/\$ ?(\d[\d,]*(?:\.\d+)?) ?(k\b)?/gi)].map((m) => ({
+    amount: Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1),
+    before: text.slice(0, m.index),
+    after: text.slice(m.index + m[0].length),
+  })).filter(({ amount, before, after }) =>
+    amount >= 400 && amount <= 30_000 &&
+    !/(deposit|fee|income)[^\n$,]{0,12}$/i.test(before) && !/^ ?(security |sec\.? )?(deposit|fee|off\b|discount|credit|bonus)/i.test(after));
+  const sure = amounts.find(({ before, after }) => /^ ?(\/|per |a |each )? ?mo(nth|\b)/i.test(after) || /\b(rent|price)( is)?:? ?$/i.test(before));
+  const amount = (sure ?? amounts[0])?.amount;
+  return amount === undefined ? null : Math.round(amount);
 }
 
 function kindOf(text: string): Kind {
@@ -36,13 +39,12 @@ function placeOf(text: string, neighborhoods: string[]): string {
 export function readPost(text: string, neighborhoods: string[]): Post {
   const url = /https?:\/\/[^\s<>"]+/.exec(text)?.[0] ?? "";
   const words = text.replace(/https?:\/\/[^\s<>"]+/g, "").trim();
-  const beds = /\bstudio\b/i.test(words) ? 0 : (/\b(\d) ?-? ?(?:bed|bd|br|b\d?b)/i.exec(words)?.[1] ?? null);
   return {
     url,
     title: words.split("\n").map((line) => line.trim()).find((line) => line.length > 3)?.slice(0, 120) ?? "",
     kind: kindOf(words),
     price: rent(words),
-    beds: beds === null ? null : Number(beds),
+    beds: kindOf(words) === "room" ? null : bedsIn(words),
     place: placeOf(words, neighborhoods),
     text: words,
   };

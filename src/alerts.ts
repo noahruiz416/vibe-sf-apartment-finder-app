@@ -11,12 +11,14 @@ export interface Alert {
   error: string | null;
 }
 export interface AlertApi {
+  /** False when VIBE_SMTP_URL is set, which needs no app password. */
+  usesGmail(): Promise<boolean>;
   getAlert(): Promise<Alert | null>;
   /** Sends a test email before saving. `password: null` keeps the saved one. */
   putAlert(alert: { email: string; also: string[]; password: string | null; filters: Filters }): Promise<void>;
   deleteAlert(): Promise<void>;
 }
-export const ALERT_METHODS = ["getAlert", "putAlert", "deleteAlert"] as const satisfies (keyof AlertApi)[];
+export const ALERT_METHODS = ["usesGmail", "getAlert", "putAlert", "deleteAlert"] as const satisfies (keyof AlertApi)[];
 
 /** A search in words, such as "1 bed, up to $3,000, Mission". */
 export function summary(f: Filters): string {

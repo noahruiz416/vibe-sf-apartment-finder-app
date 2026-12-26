@@ -1,10 +1,10 @@
 import { App as Native } from "@capacitor/app";
 import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, SlidersHorizontal, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddDialog } from "./AddDialog";
 import { AgentPanel } from "./AgentPanel";
 import type { Agent } from "./agents";
-import { api, fromQuery, toQuery } from "./api";
+import { api, fromQuery, SORTS, toQuery } from "./api";
 import { Detail } from "./Detail";
 import { EMPTY, type Filters, type Listing, type Meta, type Point, type Status } from "./engine/model";
 import { FilterSheet } from "./Filters";
@@ -38,6 +38,7 @@ export function App() {
   const [page, setPage] = useState<Page>("list");
   const [filters, setFilters] = useState(savedFilters);
   const [near, setNear] = useState(savedNear);
+  if (filters.sort === "distance" && !near) setFilters({ ...filters, sort: EMPTY.sort });
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -54,8 +55,12 @@ export function App() {
   const [adding, setAdding] = useState(sharedPost); // the text to start from, or null when closed
   const [about, setAbout] = useState<Listing | null>(null);
 
+  const list = useRef<HTMLElement>(null);
   const keeping = filters.view === "saved" || filters.view === "hidden";
-  const update = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const update = (patch: Partial<Filters>) => {
+    if (patch.view && patch.view !== filters.view) setListings(null); // don't show one view's homes in another
+    setFilters((f) => ({ ...f, ...patch }));
+  };
   const reload = () => setVersion((v) => v + 1);
   const fail = useCallback((e: Error) => setError(e.message), []);
   const loadMeta = useCallback(() => api.getMeta().then(setMeta).catch(fail), [fail]);
@@ -73,6 +78,14 @@ export function App() {
     return () => clearTimeout(timer);
   }, [hid]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setError(null), 8000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  // Another view, search or order starts at the top. (`void`, because newer browsers return a promise here.)
+  useEffect(() => void list.current?.scrollTo(0, 0), [filters]);
+
   useEffect(() => localStorage.setItem(NEAR_KEY, JSON.stringify(near)), [near]);
 
   useEffect(() => {
@@ -84,7 +97,6 @@ export function App() {
         .then((found) => {
           if (stale) return;
           setListings(found);
-          setError(null);
         })
         .catch((e) => stale || fail(e));
     }, 200);
@@ -98,9 +110,11 @@ export function App() {
     const open = () => api.refreshIfOld().then(loadMeta).catch(fail);
     open();
     loadAgents();
-    const resumed = Native.addListener("resume", open);
+    const resumed = Native.addListener("resume", () => { open(); reload(); });
+    // The daily job or another tab may have changed something
+    const timer = setInterval(() => document.hidden || loadMeta(), 60_000);
     const shared = Native.addListener("appUrlOpen", ({ url }) => setAdding(new URL(url).searchParams.get("text") ?? ""));
-    return () => void Promise.all([resumed, shared]).then((all) => all.forEach((handle) => handle.remove()));
+    return () => { clearInterval(timer); void Promise.all([resumed, shared]).then((all) => all.forEach((handle) => handle.remove())); };
   }, [loadMeta, loadAgents, fail]);
 
   const refreshing = meta?.refreshing ?? false;
@@ -109,17 +123,20 @@ export function App() {
     const timer = setInterval(loadMeta, 1500);
     return () => clearInterval(timer);
   }, [refreshing, loadMeta]);
+  useEffect(reload, [meta?.last_refresh]);
 
   const labels = useMemo(() => Object.fromEntries((meta?.sources ?? []).map((s) => [s.name, s.label])), [meta]);
   const refresh = () => api.startRefresh().then(loadMeta).catch(fail);
   const mark = (l: Listing, status: Status, note = "") => {
     if (open?.id === l.id) setOpen(status === "hidden" ? null : { ...l, status, mark_note: note });
     setHid(status === "hidden" ? l : null);
-    api.setMark(l.id, status, note).then(reload).then(loadMeta).catch(fail);
+    // Show it right away. Reloading puts it back if saving fails.
+    setListings((all) => all && all.map((x) => (x.id === l.id ? { ...x, status, mark_note: note } : x)));
+    api.setMark(l.id, status, note).then(loadMeta).catch(fail).finally(reload);
   };
   const review = (l: Listing, fake: boolean | null) =>
-    api.review(l.id, fake).then((now) => { setOpen(now); reload(); return loadMeta(); }).catch(fail);
-  const heart = (l: Listing) => mark(l, l.status === "saved" ? null : "saved");
+    api.review(l.id, fake).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
+  const heart = (l: Listing) => mark(l, l.status === "saved" ? null : "saved", l.mark_note);
   const go = (next: Page, view = filters.view) => {
     setPage(next);
     if (view !== filters.view) update({ view });
@@ -141,14 +158,16 @@ export function App() {
     if (filters.sort === "distance") update({ sort: EMPTY.sort });
   };
 
-  const sorts = [["newest", "Newest"], ["price", "Lowest price"], ["price_desc", "Highest price"], ["value", "Best value"], ["drop", "Biggest drop"], ["suspicious", "Most suspicious"], ...(near ? [["distance", "Closest"]] : [])];
-  const failed = meta?.sources.filter((s) => s.ok === false).map((s) => s.label) ?? [];
+  const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
+  const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
   const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
   const segments = keeping ? ([["saved", "Saved"], ["hidden", "Hidden"]] as const) : ([["all", "All"], ["new", "New"]] as const);
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
   const picked = listings?.find((l) => l.id === selected);
-  const starting = refreshing && !meta!.last_refresh;
+  // Without filters there are always homes, so an empty list is still loading.
+  const nothing = filters.q && meta?.last_refresh ? ["No matches", `Nothing here mentions “${filters.q}”.`] : keeping || (meta?.last_refresh && (active || filters.q || filters.view === "new")) ? NOTHING[filters.view]
+    : refreshing || meta?.last_refresh ? ["Finding homes", "The first search takes about a minute. Keep Vibe open."] : ["No homes yet", "Press Refresh to look for some."];
 
   const tabs = [
     ["Homes", House, page === "list" && !keeping, () => go("list", keeping ? "all" : filters.view)],
@@ -187,7 +206,7 @@ export function App() {
       </header>
 
       <main>
-        <section className="list" aria-label="Results">
+        <section className="list" aria-label="Results" ref={list}>
           <div className="title">
             <div>
               <h1 aria-live="polite">{title}</h1>
@@ -213,16 +232,19 @@ export function App() {
               {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
-          {error && <p className="banner" role="alert">{error}. <button className="link" onClick={reload}>Try again</button></p>}
-          {failed.length > 0 && !refreshing && (
-            <p className="banner">Couldn't update {failed.join(", ")}. Those listings are from an earlier refresh.</p>
+          {meta?.problem && !refreshing && (
+            <p className="banner" role="alert">{meta.problem}. <button className="link" onClick={refresh}>Try again</button></p>
+          )}
+          {failed.length > 0 && !refreshing && !meta?.problem && (
+            <p className="banner">Couldn't update {failed.map((s) => s.label).join(", ")}.{failed.some((s) => s.count) && " Those listings are from an earlier refresh."}</p>
           )}
           {listings?.length === 0 && (
             <div className="empty">
               {keeping ? <Heart /> : <House />}
-              <h2>{starting ? "Finding homes" : NOTHING[filters.view][0]}</h2>
-              <p>{starting ? "The first search takes about a minute." : NOTHING[filters.view][1]}</p>
-              {!keeping && active > 0 && <button onClick={() => setFilters({ ...EMPTY, view: filters.view })}>Reset filters</button>}
+              <h2>{nothing[0]}</h2>
+              <p>{nothing[1]}</p>
+              {meta?.last_refresh && (filters.q ? <button onClick={() => update({ q: "" })}>Clear search</button>
+                : !keeping && active > 0 && <button onClick={() => setFilters({ ...EMPTY, view: filters.view })}>Reset filters</button>)}
             </div>
           )}
           <div className="cards">
@@ -250,14 +272,20 @@ export function App() {
         {page === "trends" && <Trends version={version} onOpen={show} />}
       </main>
 
-      {hid && (
+      {error && (
+        <div className="toast" role="alert">
+          {error} <button onClick={() => setError(null)}>OK</button>
+        </div>
+      )}
+      {hid && !error && (
         <div className="toast" role="status">
           Hidden <button onClick={() => mark(hid, hid.status, hid.mark_note)}>Undo</button>
         </div>
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
-          onReview={(fake) => review(open, fake)} onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
+          onReview={(fake) => review(open, fake)} onRemove={() => api.removePost(open.offers.find((o) => o.source === "added")!.id).then(() => { setOpen(null); reload(); return loadMeta(); }).catch(fail)}
+          onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
       )}
       {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}
       {showFilters && (
@@ -266,7 +294,7 @@ export function App() {
           onClose={() => setShowFilters(false)} />
       )}
       {adding !== null && meta && (
-        <AddDialog key={adding} shared={adding} filters={filters} neighborhoods={meta.neighborhoods}
+        <AddDialog key={adding} shared={adding} filters={filters} refreshing={refreshing} neighborhoods={meta.neighborhoods}
           onClose={() => setAdding(null)}
           onAdded={() => {
             setAdding(null);

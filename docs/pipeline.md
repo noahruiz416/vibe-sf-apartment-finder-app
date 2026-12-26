@@ -57,8 +57,8 @@ This compares what a site shows now with what it showed before:
 | --- | --- |
 | A listing is new | Remembers when it first appeared |
 | The rent changed | Adds it to the listing's price history |
-| A listing is missing | Marks it gone once two full searches in a row miss it, or right away if Craigslist says it was removed |
-| The search was cut short, or the site shuffles its pages, as Rentable does | Marks a listing gone after 5 days without seeing it |
+| A listing is missing | Marks it gone once two full searches at least an hour apart miss it, or right away if Craigslist says it was removed |
+| The search was cut short, or the site shuffles its pages, as Rentable does | Marks a listing gone 5 days after it was first missing |
 | Less than half of the listings are left | Assumes the site had a problem, and also waits 5 days |
 | Rents or bedroom counts are suddenly missing | Refuses the results and shows the site as failed |
 | The site fails | Keeps its listings, and drops them once it has failed for 5 days |
@@ -83,6 +83,8 @@ Then listings of the same home get the same `group_id`. They must have the same 
 - **Twice on one site**: the same rent and the same headline. On Craigslist, the same photo also counts, and so does the
   same pin with the same size or an unusual rent like $3,599.
 
+Two addresses that name different units never match.
+
 When in doubt they stay apart, because a duplicate is less harmful than a hidden home.
 
 Last, each rent is compared with the median for homes of that type and size in the neighborhood, or in the whole city
@@ -103,7 +105,8 @@ Everything is stored as JSON files, in the `data` folder on a computer or the ap
 | `outcomes` | What became of old Craigslist posts |
 | `neighborhoods`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
 
-Listings that are gone are deleted 60 days after they were last seen, unless you marked them. A file is always written
+Listings that are gone are deleted 60 days after they were last seen, unless you marked them. What you say
+about a home is stored for every copy of it, so it stays when one site drops the listing. A file is always written
 in full before it replaces the old one, so closing the app halfway through can't damage it.
 
 ## 6. Show
@@ -132,12 +135,12 @@ An invented one-bedroom at 100 Example St is on two sites:
 `npm run refresh` runs steps 1 to 5 and prints something like this:
 
 ```
-Craigslist: 1326
+Craigslist: 1678
 Rent.com: 777
 ...
-3650 listings: 21 new, 4 with a new rent. 13 are gone.
-3577 have a place on the map. Opened 27 for details.
-Merged into 2527 homes.
+4041 listings: 21 new, 4 with a new rent. 13 are gone.
+3966 have a place on the map. Opened 27 for details.
+Merged into 2712 homes.
 ```
 
 `npm run test:live` checks that every site can still be read, without touching your data.
@@ -154,7 +157,7 @@ Merged into 2527 homes.
 
 ## Known gaps
 
-- Craigslist has over 1,300 posts and a refresh opens about 30, so most are read only when you look at them. That
+- Craigslist has over 1,600 posts and a refresh opens about 30, so most are read only when you look at them. That
   matters most for the fake detector, which works better with the full text.
 - Craigslist authors place their own pins, often only roughly, so distances and neighborhoods can be off.
 - The iPhone and the computer each run their own pipeline and don't share anything.

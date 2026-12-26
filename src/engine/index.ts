@@ -5,12 +5,13 @@ import { taken } from "./collect";
 import { Client } from "./http";
 import { type Details, fill, type Filters, type Listing, listing, type Meta, type Point, type Post, type Row, type Status, type Trend } from "./model";
 import { OpenData } from "./opendata";
+import { oneAtATime } from "./queue";
 import { refresh, type Saved, type State } from "./refresh";
 import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
-import { emptyResult, type Source } from "./sources/base";
+import { emptyResult, message, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
-import { investigate, report, type Reviews } from "./trust";
+import { investigate, type Report, report, type Reviews } from "./trust";
 
 const REFRESH_AFTER = 6 * 3_600_000;
 const MIN_GAP = 5 * 60_000;
@@ -22,7 +23,7 @@ const NO_DETAILS: Details = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "setMark", "review", "getReport", "addPost", "getTrends",
+  "getListings", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -34,6 +35,10 @@ export class Engine {
   private view: (Saved & { homes: Listing[] }) | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
+  private tested: { reviews: Reviews; outcomes: Reviews; report: Report } | null = null;
+  private problem: string | null = null;
+  private inTurn = oneAtATime();
+  private adding = oneAtATime();
 
   constructor(
     private storage: Storage = deviceStorage,
@@ -56,8 +61,11 @@ export class Engine {
       const rows = state.rows.map((r) => fill(r, details[r.id]));
       this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
     }
-    const last_refresh = this.sources.map((s) => state.runs[s.name]?.finished_at ?? "").sort().at(-1) || null;
-    return { ...this.view!, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
+    const last_refresh = this.sources.map((s) => (state.runs[s.name]?.ok ? state.runs[s.name].finished_at : "")).sort().at(-1) || null;
+    // When most sites failed, the connection was probably bad, so don't make anyone wait to try again.
+    const failed = this.sources.filter((s) => state.runs[s.name]?.ok === false).length;
+    const age = last_refresh && failed <= this.sources.length / 2 ? Date.now() - Date.parse(last_refresh) : Infinity;
+    return { ...this.view!, last_refresh, age };
   }
 
   async getListings(filters: Filters, near: Point | null) {
@@ -73,6 +81,7 @@ export class Engine {
       checked: this.checked,
       new_homes: homes.filter((h) => h.is_new && h.active && h.status !== "hidden").length,
       last_refresh,
+      problem: this.problem,
       neighborhoods: [...hoods].sort(),
       sources: [...this.sources, ...(state.rows.some((r) => r.source === ADDED.name) ? [ADDED] : [])].map(({ name, label }) => ({
         name,
@@ -103,33 +112,37 @@ export class Engine {
     return (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id)) ?? null;
   }
 
-  private async learn(more: Details) {
-    await this.storage.write("details", { ...(await this.load()).details, ...more });
-  }
+  private learn = (more: Details) =>
+    this.inTurn(async () => this.storage.write("details", { ...(await this.load()).details, ...more }));
 
-  async setMark(id: string, status: Status, note: string) {
+  setMark = (id: string, status: Status, note: string) => this.inTurn(async () => {
     const { state, marks } = await this.load();
-    const { rest: changed } = without(marks, state.rows, id);
-    if (status || note.trim()) changed[id] = { status, note: note.trim() };
+    const { changed, copies } = without(marks, state.rows, id);
+    if (status || note.trim()) for (const copy of copies) changed[copy] = { status, note: note.trim() };
     await this.storage.write("marks", changed);
-  }
+  });
 
   /** Teaches the fake detector and returns the home as it looks now. Null takes the review back. */
-  async review(id: string, fake: boolean | null): Promise<Listing> {
+  review = (id: string, fake: boolean | null): Promise<Listing> => this.inTurn(async () => {
     const { state, reviews } = await this.load();
-    const { rest: changed, group } = without(reviews, state.rows, id);
-    if (fake !== null) changed[id] = { fake, ...evidence(state.rows, group, investigate(state.rows, reviews)) };
+    const { changed, copies, group } = without(reviews, state.rows, id);
+    if (fake !== null) {
+      const review = { fake, home: id, ...evidence(state.rows, group, investigate(state.rows, reviews)) };
+      for (const copy of copies) changed[copy] = review;
+    }
     await this.storage.write("reviews", changed);
     return (await this.load()).homes.find((h) => h.group_id === group)!;
-  }
+  });
 
   async getReport() {
     const { reviews, outcomes } = await this.load();
-    return report(reviews, outcomes);
+    // Testing the model means training it many times, so do that only when something changed.
+    if (this.tested?.reviews !== reviews || this.tested.outcomes !== outcomes) this.tested = { reviews, outcomes, report: report(reviews, outcomes) };
+    return this.tested.report;
   }
 
   /** Saves a post, placing and comparing it like any other listing. Adding a link again updates it. */
-  async addPost(post: Post) {
+  addPost = (post: Post) => this.adding(async () => {
     const link = new URL(post.url);
     // Drop tracking, but keep the rest: some Facebook links hold the post's ID there.
     for (const name of [...link.searchParams.keys()])
@@ -155,8 +168,13 @@ export class Engine {
     await this.start([{ ...ADDED, fetch: async () => ({ ...emptyResult(), listings: [...others, added] }) }]);
     const { homes } = await this.load();
     if (!homes.some((h) => h.offers.some((o) => o.id === added.id))) throw new Error("That address isn't in San Francisco");
-    await this.setMark(added.id, "saved", "");
-  }
+    await this.setMark(added.id, "saved", homes.find((h) => h.offers.some((o) => o.id === added.id))?.mark_note ?? "");
+  });
+
+  removePost = (id: string) => this.inTurn(async () => {
+    const state = (await this.storage.read<State>("state")) ?? NO_STATE;
+    await this.storage.write("state", { ...state, rows: state.rows.filter((r) => r.id !== id || r.source !== ADDED.name) });
+  });
 
   getTrends = async () => (await this.storage.read<Trend[]>("trends")) ?? [];
 
@@ -180,7 +198,10 @@ export class Engine {
   }
 
   private begin() {
-    this.start(this.sources).then(this.afterRefresh).catch((error) => console.error("refresh failed", error));
+    this.start(this.sources)
+      .then(() => { this.problem = null; }, (error) => { this.problem = message(error); throw error; })
+      .then(this.afterRefresh)
+      .catch((error) => console.error("refresh failed", error));
   }
 
   private start(sources: Source[]) {
@@ -193,15 +214,16 @@ export class Engine {
   }
 
   async refresh(sources = this.sources) {
-    return refresh(this.makeClient(), this.storage, sources, () => this.load(), () => this.checked++);
+    return refresh(this.makeClient(), this.storage, sources, () => this.load(), this.inTurn, () => this.checked++);
   }
 }
 
-/** Marks and reviews belong to the home, so clear them from every copy before setting one. */
+/** Marks and reviews belong to the home, so they are kept on every copy and changed together. */
 function without<T>(all: Record<string, T>, rows: Row[], id: string) {
   const group = rows.find((r) => r.id === id)?.group_id;
   if (!group) throw new Error("No such listing");
-  const rest = { ...all };
-  for (const row of rows) if (row.group_id === group) delete rest[row.id];
-  return { rest, group };
+  const copies = rows.filter((r) => r.group_id === group).map((r) => r.id);
+  const changed = { ...all };
+  for (const copy of copies) delete changed[copy];
+  return { changed, copies, group };
 }

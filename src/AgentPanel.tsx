@@ -127,7 +127,7 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onSetU
                 ask(draft);
               }
             }} />
-          <button className="icon primary" aria-label="Send" disabled={busy || !draft.trim() || !chosen.length}><ArrowUp /></button>
+          <button className="icon primary" aria-label="Send" onMouseDown={(e) => e.preventDefault() /* or the tab bar comes back and moves this button mid-tap */} disabled={busy || !draft.trim() || !chosen.length}><ArrowUp /></button>
         </form>
       )}
     </aside>

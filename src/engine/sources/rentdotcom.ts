@@ -25,7 +25,8 @@ function parse(raw: Json) {
       beds_min: option.beds,
       baths: least(plans.map((p: Json) => p.bathCount)),
       sqft: least(plans.map((p: Json) => p.sqFtRange?.min)),
-      address: raw.addressFull,
+      // Sometimes "1830 Alemany Blvd unit 1830 Alemany Blvd., Unit 702, San Francisco"
+      address: raw.addressFull?.replace(/^(\d+ )(.*?) unit \1/i, "$1").replace(/\bunit (?=unit\b)/i, ""),
       lat: raw.location.lat,
       lng: raw.location.lng,
       image: raw.photos?.[0] ? `https://i.rent.com/t_3x2_fixed_webp_md/${raw.photos[0].id}` : null,

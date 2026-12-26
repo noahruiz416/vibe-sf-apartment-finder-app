@@ -18,6 +18,7 @@ export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () 
   const text = asText(chosen, notes);
   const email = `mailto:?subject=${encodeURIComponent(subject(chosen))}&body=${encodeURIComponent(text)}`;
   const toggle = (id: string) => setSkipped((all) => (all.includes(id) ? all.filter((s) => s !== id) : [...all, id]));
+  useEffect(() => setMessage(""), [text]);
   const copy = () => navigator.clipboard.writeText(text).then(() => setMessage("Copied"), () => setMessage("Couldn't copy. Select the text above instead."));
   // Closing the system's sheet without sending also lands in catch, and needs no message.
   const share = () => Share.share({ title: subject(chosen), text }).then(onClose, () => {});
@@ -26,7 +27,10 @@ export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () 
     <Dialog title={homes.length === 1 ? "Share home" : `Share ${chosen.length} ${chosen.length === 1 ? "home" : "homes"}`} onClose={onClose}
       footer={canShare
         ? <button className="primary" onClick={share} disabled={!chosen.length}>Share</button>
-        : <a className="button primary" href={chosen.length ? email : undefined}>Write an email</a>}>
+        : <div className="pair">
+            <button onClick={copy} disabled={!chosen.length}>{message || "Copy"}</button>
+            <a className="button primary" href={chosen.length ? email : undefined}>Write an email</a>
+          </div>}>
       {homes.length > 1 && (
         <section>
           <div className="rows">
@@ -51,7 +55,7 @@ export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () 
               <input type="checkbox" className="switch" checked={notes} onChange={(e) => setNotes(e.target.checked)} />
             </label>
           )}
-          <button onClick={copy} disabled={!chosen.length}>{message || "Copy"} <Copy /></button>
+          {canShare && <button onClick={copy} disabled={!chosen.length}>{message || "Copy"} <Copy /></button>}
           {canShare && chosen.length > 0 && <a href={email}>Write an email <Mail /></a>}
         </div>
       </section>

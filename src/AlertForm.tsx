@@ -7,10 +7,11 @@ export function AlertForm({ filters }: { filters: Filters }) {
   const [alert, setAlert] = useState<Alert | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [gmail, setGmail] = useState(true);
   const [editing, setEditing] = useState(false);
   const load = () => alerts.getAlert().then(setAlert);
   useEffect(() => {
-    if (!onDevice) load().catch((e) => setMessage(e.message));
+    if (!onDevice) Promise.all([load(), alerts.usesGmail().then(setGmail)]).catch((e) => setMessage(e.message));
   }, []);
 
   const run = (action: Promise<void>, done: string) => {
@@ -22,7 +23,7 @@ export function AlertForm({ filters }: { filters: Filters }) {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
     const also = String(form.get("also")).split(/[\s,;]+/).filter(Boolean);
-    run(alerts.putAlert({ email, also, password: String(form.get("password")) || null, filters }), `Sent a test email to ${email}.`);
+    run(alerts.putAlert({ email, also, password: String(form.get("password") ?? "") || null, filters }), `Sent a test email to ${email}.`);
   };
 
   return (
@@ -49,13 +50,13 @@ export function AlertForm({ filters }: { filters: Filters }) {
             </div>
           )}
           {editing && <form key={alert?.email} onSubmit={save}>
-            <label>Gmail address<input name="email" type="email" required defaultValue={alert?.email} /></label>
+            <label>{gmail ? "Gmail address" : "Your email address"}<input name="email" type="email" required defaultValue={alert?.email} /></label>
             <label>
               Also send to
               <input name="also" autoCapitalize="none" autoComplete="off" defaultValue={alert?.also.join(", ")} placeholder="Optional, such as a roommate" />
               <small>They get the same emails, from your address. Separate addresses with commas.</small>
             </label>
-            <label>
+            {gmail && <label>
               App password
               <input name="password" type="password" autoComplete="off" required={!alert}
                 placeholder={alert ? "Saved. Leave blank to keep it" : "16 letters"} />
@@ -63,7 +64,7 @@ export function AlertForm({ filters }: { filters: Filters }) {
                 Not your normal password. Create one at{" "}
                 <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a>.
               </small>
-            </label>
+            </label>}
             <p>Search: <strong>{summary(filters)}</strong>. To change it, close this and set your filters first.</p>
             <div className="row">
               <button className="primary" disabled={busy}>

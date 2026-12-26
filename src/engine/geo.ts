@@ -31,6 +31,17 @@ function inRing(lat: number, lng: number, ring: number[][]): boolean {
   return inside;
 }
 
+/** What people call places, and which of the city's 41 neighborhoods they are in. */
+export const NICKNAMES: Record<string, string> = {
+  soma: "South of Market", fidi: "Financial District/South Beach", embarcadero: "Financial District/South Beach",
+  "rincon hill": "Financial District/South Beach", nopa: "Hayes Valley", "alamo square": "Hayes Valley", dogpatch: "Potrero Hill",
+  castro: "Castro/Upper Market", haight: "Haight Ashbury", sunset: "Sunset/Parkside", "outer sunset": "Sunset/Parkside",
+  "golden gate heights": "Inner Sunset", "central richmond": "Outer Richmond", "polk gulch": "Nob Hill", "anza vista": "Lone Mountain/USF",
+  "mission district": "Mission", "mission terrace": "Outer Mission", "west portal": "West of Twin Peaks",
+  "park merced": "Lakeshore", parkmerced: "Lakeshore", bayview: "Bayview Hunters Point", "bayview district": "Bayview Hunters Point",
+  "silver terrace": "Bayview Hunters Point",
+};
+
 /** Point-in-polygon lookup over the city's 41 analysis neighborhoods. */
 export class Neighborhoods {
   private shapes: { name: string; box: number[]; rings: number[][][] }[] = [];
@@ -38,7 +49,8 @@ export class Neighborhoods {
 
   constructor(geojson: Json) {
     for (const { properties, geometry } of geojson.features) {
-      this.names.set(properties.nhood.toLowerCase(), properties.nhood);
+      // "Castro/Upper Market" is found by either name.
+      for (const name of [properties.nhood, ...properties.nhood.split("/")]) this.names.set(name.toLowerCase(), properties.nhood);
       const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
       for (const rings of polygons as number[][][][]) {
         const xs = rings[0].map((p) => p[0]);
@@ -50,7 +62,8 @@ export class Neighborhoods {
   }
 
   named(name: string | null): string | null {
-    return this.names.get((name ?? "").toLowerCase()) ?? null;
+    const key = (name ?? "").trim().toLowerCase();
+    return this.names.get(key) ?? this.names.get((NICKNAMES[key] ?? "").toLowerCase()) ?? null;
   }
 
   find(lat: number, lng: number): string | null {

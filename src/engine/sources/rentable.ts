@@ -8,9 +8,10 @@ const URL = `${SITE}/san-francisco-ca`;
 
 function parse(tile: Element) {
   const link = tile.querySelector(".property-name a")!;
-  const address = textOf(tile.querySelector(".property-address")) ?? "";
+  const ordinals = (text: string | null) => text?.replace(/(\d)(St|Nd|Rd|Th)\b/g, (_, n, end) => n + end.toLowerCase()); // it writes "23Rd St"
+  const address = ordinals(textOf(tile.querySelector(".property-address"))) ?? "";
   if (!/san francisco/i.test(address)) return null;
-  const title = textOf(link) ?? address;
+  const title = ordinals(textOf(link)) ?? address;
   // Some tiles leave the street out of the address but use it as the name.
   const street = address.replace(/,?\s*San Francisco, CA/i, "").trim() || (/^\d+ /.test(title) ? title : "");
   const image = tile.parentElement?.querySelector("amp-img")?.getAttribute("src");

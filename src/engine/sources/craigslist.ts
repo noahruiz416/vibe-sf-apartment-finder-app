@@ -1,6 +1,6 @@
 /** Craigslist, via the JSON its own search page loads. */
 import { type Client, HttpError, withParams } from "../http";
-import { clean, type Kind, listing, type Raw, toInt } from "../model";
+import { bedsIn, clean, type Kind, listing, type Raw, toInt } from "../model";
 import { collect, emptyResult, type Json, parseHtml, type Result, textOf } from "./base";
 
 const API = "https://sapi.craigslist.org/web/v8/postings/search/full";
@@ -10,7 +10,10 @@ const SEARCHES: [string, Kind, Record<string, number>][] = [
   ["apa", "apartment", { min_price: 2200, max_price: 2799 }],
   ["apa", "apartment", { min_price: 2800, max_price: 3499 }],
   ["apa", "apartment", { min_price: 3500, max_price: 4499 }],
-  ["apa", "apartment", { min_price: 4500 }],
+  ["apa", "apartment", { min_price: 4500, max_price: 5499 }],
+  ["apa", "apartment", { min_price: 5500, max_price: 6999 }],
+  ["apa", "apartment", { min_price: 7000, max_price: 9999 }],
+  ["apa", "apartment", { min_price: 10_000 }],
   ["sub", "sublet", {}],
   ["roo", "room", {}],
 ];
@@ -30,7 +33,7 @@ export function parse(item: Json[], decode: Json, kind: Kind) {
     title,
     kind,
     price_min: item[3] > 0 ? item[3] : null,
-    beds_min: kind === "room" ? null : beds,
+    beds_min: kind === "room" ? null : (beds ?? bedsIn(title)),
     sqft: sqft || null,
     lat: lat ? Number(lat) : null,
     lng: lng ? Number(lng) : null,
@@ -45,7 +48,10 @@ export async function fetch(client: Client): Promise<Result> {
   for (const [category, kind, prices] of SEARCHES) {
     const query = { batch: "1-0-360-0-0", cc: "US", lang: "en", searchPath: `sfc/${category}`, ...prices };
     const { data } = await client.json(withParams(API, query));
-    if ((data.totalResultCount ?? 0) > data.items.length) result.complete = false;
+    if ((data.totalResultCount ?? 0) > data.items.length) {
+      result.complete = false;
+      result.warnings.push(`showed only ${data.items.length} of ${data.totalResultCount} posts in one price range`);
+    }
     collect(result, data.items as Json[][], (item) => parse(item, data.decode, kind));
   }
   return result;

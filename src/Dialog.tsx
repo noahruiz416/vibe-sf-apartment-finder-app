@@ -14,9 +14,12 @@ interface Props {
 /** A sheet that slides up on a phone and sits in the middle of a bigger screen. */
 export function Dialog({ title, onClose, action, footer, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current!.showModal(), []);
+  useEffect(() => void ref.current!.showModal(), []);
+  const pressed = useRef(false); // outside the sheet. Selecting text can end there, so where it started counts.
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} aria-label={title} onClose={onClose} 
+      onPointerDown={(e) => { pressed.current = e.target === ref.current; }}
+      onClick={(e) => pressed.current && e.target === ref.current && ref.current.close()}>
       <div className="sheet">
         <div className="sheet-head">
           <div>{action}</div>

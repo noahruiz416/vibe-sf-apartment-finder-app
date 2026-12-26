@@ -34,8 +34,9 @@ export interface Row extends Raw {
   first_seen: string;
   last_seen: string;
   active: boolean;
-  /** How many full searches in a row have not shown it. */
-  missed?: number;
+  /** When it was first missing from any search, and from a full one. Null once it's back. */
+  missing_since?: string | null;
+  missed_at?: string | null;
   /** Every price this post has had, oldest first. */
   history: { at: string; price: number }[];
   group_id: string;
@@ -104,6 +105,8 @@ export interface Meta {
   checked: number;
   new_homes: number;
   last_refresh: string | null;
+  /** Why the last refresh failed altogether, if it did. */
+  problem: string | null;
   neighborhoods: string[];
   sources: { name: string; label: string; count: number; ok: boolean | null; message: string }[];
 }
@@ -136,6 +139,14 @@ export function clean(text: string | null | undefined, limit: number): string | 
   const flat = (text ?? "").replace(/\s+/g, " ").trim();
   if (!flat) return null;
   return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`;
+}
+
+const SIZES = ["one", "two", "three", "four", "five", "six"];
+/** Bedrooms in a headline, such as "2br/1ba", "Two bedroom" or "studio". Half bedrooms round down. */
+export function bedsIn(text: string): number | null {
+  const found = /(?:^|[^\d.])(\d)(?:\.\d)? ?-? ?(?:bed|bd|br\b|br\/|b\d?b)/i.exec(text) ?? /\b(one|two|three|four|five|six)[ -]?(?:bed|bd|br)/i.exec(text);
+  if (found) return SIZES.includes(found[1].toLowerCase()) ? SIZES.indexOf(found[1].toLowerCase()) + 1 : Number(found[1]);
+  return /\bstudio\b/i.test(text) ? 0 : null;
 }
 
 /** Parse 2500, "$2,500" or "$2,500 - $3,000" (first number). */

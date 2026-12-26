@@ -24,3 +24,13 @@ export function sameStreet(a: string, b: string): boolean {
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   return !/ \d+(st|nd|rd|th)$/.test(short) && long.startsWith(`${short} `) && SHORT.has(long.slice(short.length + 1));
 }
+
+/** "340 Ritch St #5" -> "5" */
+const unitOf = (address: string | null) =>
+  [...(address ?? "").matchAll(/(?:#|\b(?:apt|unit|suite|ste)\b)[\s.#]*([a-z0-9]+)/gi)].at(-1)?.[1].toLowerCase().replace(/^0+(?=.)/, "");
+
+/** Both addresses name a unit, and not the same one. */
+export function differentUnits(a: string | null, b: string | null): boolean {
+  const [unitA, unitB] = [unitOf(a), unitOf(b)];
+  return Boolean(unitA && unitB) && unitA !== unitB;
+}

@@ -33,6 +33,9 @@ export const plist = ({ hour, minute }: Time, command: string[], log: string) =>
 </dict></plist>
 `;
 
+/** Homebrew keeps each version of Node in its own folder and deletes it on upgrade, but links to the current one. */
+export const lastingNode = (path: string) => path.replace(/\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/, "/opt/$1/bin/node");
+
 /** Replaces any earlier job. `null` only removes it. */
 export function setDaily(time: Time | null, command: string[], log: string) {
   mkdirSync(dirname(log), { recursive: true });
@@ -47,8 +50,9 @@ export function setDaily(time: Time | null, command: string[], log: string) {
     execFileSync("launchctl", ["bootstrap", domain, file]);
   } else if (process.platform === "linux") {
     const { status, stdout, stderr, error } = spawnSync("crontab", ["-l"], { encoding: "utf8" });
+    if (error && (error as { code?: string }).code === "ENOENT") throw new Error("This needs cron. Install it, for example with: sudo apt install cron");
     if (error || (status && !/no crontab/i.test(stderr))) throw error ?? new Error(stderr.trim());
-    const lines = stdout.split("\n").filter((line) => line && !line.endsWith(`# ${LABEL}`));
+    const lines = (stdout.trimEnd() ? stdout.trimEnd().split("\n") : []).filter((line) => !line.endsWith(`# ${LABEL}`));
     if (time) lines.push(cronLine(time, command, log));
     execFileSync("crontab", ["-"], { input: lines.map((line) => `${line}\n`).join("") });
   } else {

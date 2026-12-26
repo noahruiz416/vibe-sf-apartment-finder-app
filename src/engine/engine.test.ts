@@ -5,17 +5,20 @@ import { type Agent, conversation } from "../agents";
 import { Agents } from "./agents";
 import { asText } from "../share";
 import { Buildings } from "./buildings";
+import { Neighborhoods } from "./geo";
 import { askCity, geocode } from "./geocode";
 import { Client, type Transport } from "./http";
 import { Engine } from "./index";
-import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
+import { bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
 import { flagged, parsePost } from "./sources/craigslist";
+import * as appfolio from "./sources/appfolio";
 import * as rentable from "./sources/rentable";
 import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
 import { store } from "./track";
+import { judge, type Signals, train } from "./trust";
 
 const HOODS = {
   features: [{
@@ -441,4 +444,156 @@ test("a site that breaks keeps its good listings, until it has been broken for d
   expect(await engine.refresh()).toMatchObject({ gone: 30 });
   expect(await shown()).toBe(0);
   vi.useRealTimers();
+});
+
+test("changes made at the same time are all kept", async () => {
+  const files = new Map<string, string>();
+  const slow: Storage = {
+    read: async (name) => { await new Promise((done) => setTimeout(done, 1)); return JSON.parse(files.get(name) ?? "null"); },
+    write: async (name, value) => { await new Promise((done) => setTimeout(done, 1)); files.set(name, JSON.stringify(value)); },
+  };
+  const engine = engineWith([source("craigslist", () => Array.from({ length: 8 }, (_, i) => make("craigslist", `${i}`, { title: `Home ${i}`, price_min: 3000 + i, address: null, lat: 37.75 + i / 100 })))], slow);
+  await engine.refresh();
+  await Promise.all([
+    ...Array.from({ length: 8 }, (_, i) => engine.setMark(`craigslist:${i}`, "saved", `note ${i}`)),
+    engine.addPost(POST), engine.addPost({ ...POST, url: "https://example.com/2", title: "Second", price: 2500 }),
+    ...["a", "b", "c"].map((id) => engine.putAgent(id, { name: id, url: "http://x.test", model: "", instructions: "", key: null })),
+  ]);
+  expect(await engine.getListings({ ...EMPTY, view: "saved" }, null)).toHaveLength(10);
+  expect(await engine.getAgents()).toHaveLength(3);
+});
+
+test("a failed refresh says so and doesn't make you wait to try again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let online = false;
+  const fetch = async () => { if (!online) throw new Error("offline"); return { ...emptyResult(), listings: [make("a", "1")] }; };
+  const engine = engineWith([{ name: "a", label: "", fetch }]);
+  const settle = async () => { while ((await engine.getMeta()).refreshing) await new Promise((done) => setTimeout(done, 5)); };
+  await engine.startRefresh();
+  await settle();
+  expect(await engine.getMeta()).toMatchObject({ last_refresh: null, problem: expect.stringContaining("Couldn't reach any site") });
+  online = true;
+  await engine.startRefresh();
+  await settle();
+  expect((await engine.getMeta()).problem).toBeNull();
+  await expect(engine.startRefresh()).rejects.toThrow("less than 5 minutes");
+  vi.restoreAllMocks();
+});
+
+test("property managers all failing is a failure, not an empty result", async () => {
+  await expect(appfolio.fetch(new Client(0, async () => { throw new Error("offline"); }))).rejects.toThrow("offline");
+}, 20_000);
+
+test("agents keep their key when the address gains a slash, and pass on what went wrong", async () => {
+  const sent: string[] = [];
+  let reply = { status: 200, text: JSON.stringify({ choices: [{ message: { content: "<think>hmm</think>\nSkip it." } }] }) };
+  const agents = new Agents(memory(), new Client(0, async (url, { headers }) => { sent.push(`${url} ${headers!.Authorization}`); return { url, ...reply }; }));
+  const agent = { name: "Sam", url: "http://x.test/v1", model: "", instructions: "" };
+  await agents.put("1", { ...agent, key: "k" });
+  await agents.put("1", { ...agent, url: "http://x.test/v1/", key: null });
+  expect(await agents.chat("1", [])).toBe("Skip it.");
+  expect(sent).toEqual(["http://x.test/v1/chat/completions Bearer k"]);
+  reply = { status: 404, text: JSON.stringify({ error: { message: 'model "x" not found' } }) };
+  await expect(agents.chat("1", [])).rejects.toThrow('model "x" not found');
+});
+
+test("a mark belongs to the home: it survives a copy disappearing and copies drifting apart", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1) });
+  const flat = (source: string, price_min = 3000) => make(source, "1", { price_min });
+  let [craigslist, appfolio] = [[flat("craigslist")], [flat("appfolio")]];
+  const engine = engineWith([source("craigslist", () => craigslist), source("appfolio", () => appfolio)]);
+  const later = async (hours = 2) => { vi.setSystemTime(Date.now() + hours * 3_600_000); await engine.refresh(); };
+  const seen = async (view: Filters["view"]) => (await engine.getListings({ ...EMPTY, view }, null)).map((h) => [h.id, h.active, h.offers.length, h.mark_note]);
+
+  await engine.refresh();
+  await engine.setMark("appfolio:1", "hidden", "no");
+  await engine.review("appfolio:1", true);
+  expect((await engine.getReport()).reviews).toBe(1);
+  appfolio = []; // the copy that was marked goes away
+  await later(); await later();
+  expect(await seen("all")).toEqual([]);
+  await engine.review("craigslist:1", null);
+  await engine.setMark("craigslist:1", "saved", "yes");
+
+  appfolio = [flat("appfolio", 3300)]; // back at another rent, so it's a separate card now
+  await later();
+  await engine.setMark("appfolio:1", "hidden", "");
+  appfolio = [flat("appfolio")]; // and the same home again
+  await later();
+  expect(await seen("saved")).toEqual([["appfolio:1", true, 2, "yes"]]);
+  expect(await seen("hidden")).toEqual([]);
+
+  craigslist = []; // the oldest copy, which gave the home its group
+  await later(); await later();
+  expect(await seen("saved")).toEqual([["appfolio:1", true, 2, "yes"]]);
+  vi.useRealTimers();
+});
+
+test("coming back after a week, one bad search removes nothing", () => {
+  const rows = new Map<string, Row>();
+  const all = ["1", "2", "3", "4"].map((id) => make("a", id));
+  store(rows, "a", all, false, new Date("2030-01-01T00:00"));
+  store(rows, "a", all.slice(0, 1), false, new Date("2030-01-10T00:00"));
+  expect([...rows.values()].filter((r) => r.active)).toHaveLength(4);
+  store(rows, "a", all.slice(0, 1), false, new Date("2030-01-16T00:00"));
+  expect([...rows.values()].filter((r) => r.active)).toHaveLength(1);
+});
+
+test("two units in one building are two homes", async () => {
+  const unit = (id: string, address: string, source = "appfolio") => make(source, id, { address: `${address}, San Francisco`, title: "Remodeled one bedroom" });
+  const engine = engineWith([
+    source("appfolio", () => [unit("1", "5 Oak St #103"), unit("2", "5 Oak St Unit 204")]),
+    source("rentsfnow", () => [unit("3", "5 Oak #0204", "rentsfnow"), unit("4", "5 Oak St", "rentsfnow")]),
+  ]);
+  await engine.refresh();
+  const homes = (await engine.getListings(EMPTY, null)).map((h) => h.offers.map((o) => o.id.split(":")[1]).sort().join("+")).sort();
+  expect(homes).toHaveLength(2);
+  expect(homes.every((h) => !h.includes("1+2"))).toBe(true);
+});
+
+test("adding a link again keeps your note", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { address: null })])]);
+  await engine.addPost(POST);
+  await engine.setMark("added:reddit.com/r/x/1", "saved", "ask about parking");
+  await engine.addPost({ ...POST, price: 2900 });
+  expect((await engine.getListings({ ...EMPTY, view: "saved" }, null))[0]).toMatchObject({ price_min: 2900, mark_note: "ask about parking" });
+});
+
+test("the fake detector keeps learning when many answers agree", () => {
+  const suspicious = { base: 1, open: 1, cheap: 0.8, pasted: 1, undercut: 1 };
+  const answers = (n: number) => Array.from({ length: n }, () => ({ fake: false, signals: suspicious }));
+  const guess = (n: number) => judge(train(answers(n)), suspicious as Signals).fake;
+  const guesses = [0, 5, 15, 25, 50, 200].map(guess);
+  expect(guesses).toEqual([...guesses].sort((a, b) => b - a));
+  expect(guess(0)).toBeGreaterThan(0.9);
+  expect(guess(25)).toBeLessThan(0.4);
+  const ordinary = { base: 1, open: 1 };
+  expect(judge(train(Array.from({ length: 100 }, () => ({ fake: true, signals: ordinary }))), ordinary as Signals).fake).toBeGreaterThan(0.8);
+});
+
+test("search ignores how streets are written", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { address: "9 O'Farrell St, San Francisco" })])]);
+  await engine.refresh();
+  for (const q of ["o’farrell", "OFarrell Street", "9 o'farrell st", "\"farrell\", testville."]) expect(await engine.getListings({ ...EMPTY, q }, null)).toHaveLength(1);
+});
+
+test("bedrooms in a headline", () => {
+  const cases: [string, number | null][] = [
+    ["Sunny 2br/1ba flat", 2], ["Two bedroom near a yoga studio", 2], ["1.5 bed", 1], ["Big studio", 0], ["3-Bedroom", 3], ["1BR", 1], ["5 bridges view", null], ["Nice flat", null],
+  ];
+  for (const [text, beds] of cases) expect([text, bedsIn(text)]).toEqual([text, beds]);
+});
+
+test("neighborhoods by nickname or half their name", () => {
+  const hoods = new Neighborhoods({ features: ["Castro/Upper Market", "Hayes Valley"].map((nhood) => ({ ...HOODS.features[0], properties: { nhood } })) });
+  expect(["Castro", " alamo square", "Oakland", null].map((n) => hoods.named(n))).toEqual(["Castro/Upper Market", "Hayes Valley", null, null]);
+});
+
+test("a listing you added can be deleted, others can't", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { address: null })])]);
+  await engine.refresh();
+  await engine.addPost(POST);
+  await engine.removePost("added:reddit.com/r/x/1");
+  await engine.removePost("craigslist:1");
+  expect((await engine.getListings(EMPTY, null)).map((h) => h.id)).toEqual(["craigslist:1"]);
 });

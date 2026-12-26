@@ -36,7 +36,7 @@ function parse(node: Element, manager: string, coords: Map<string, [number, numb
   const prices = ((text(".js-listing-blurb-rent") ?? "").match(/\$[\d,]+/g) ?? []).map(toInt);
   const title = text(".js-listing-title") ?? address;
   if (/^not vacant/i.test(title)) return null; // placeholders for roommate swaps
-  if (/\b(commercial|retail|office|parking|garage space|storage)\b/i.test(title) && !Number(beds))
+  if (/\b(commercial|retail|offices?|parking|garage (space|for)|storage)\b/i.test(title) && !Number(beds))
     return null;
   const pets = text(".js-listing-pet-policy")?.toLowerCase();
   const [lat, lng] = coords.get(id) ?? [null, null];
@@ -70,6 +70,7 @@ async function one(client: Client, manager: string): Promise<Result> {
     }
     const coords = coordinates(reply.text);
     const nodes = parseHtml(reply.text).querySelectorAll(".js-listing-item");
+    if (!nodes.length && !/no vacancies|no available properties/i.test(reply.text)) throw new Error("page layout changed");
     collect(result, nodes, (node) => parse(node, manager, coords));
   } catch (error) {
     result.complete = false;
@@ -80,9 +81,11 @@ async function one(client: Client, manager: string): Promise<Result> {
 
 export async function fetch(client: Client): Promise<Result> {
   const results = await Promise.all(MANAGERS.map((m) => one(client, m)));
+  const warnings = results.flatMap((r) => r.warnings);
+  if (results.every((r) => !r.complete && !r.listings.length)) throw new Error(warnings[0]);
   return {
     listings: results.flatMap((r) => r.listings),
     complete: results.every((r) => r.complete),
-    warnings: results.flatMap((r) => r.warnings),
+    warnings,
   };
 }

@@ -59,7 +59,7 @@ input:not([type="checkbox"]), textarea {
 textarea { resize: vertical; display: block; }
 ::placeholder { color: var(--muted); opacity: 1; }
 select {
-  appearance: none; border: 0; min-height: 40px; padding: 0 20px 0 0; font-size: 15px; cursor: pointer;
+  appearance: none; border: 0; min-height: 40px; padding: 0 20px 0 0; font-size: 16px; cursor: pointer;
   field-sizing: content; text-align: right; text-align-last: right; /* iOS needs the last one to keep the text by the arrow */
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 6l4-4 4 4M2 12l4 4 4-4'/></svg>") right center / 9px no-repeat;
 }
@@ -132,7 +132,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(480p
 .status svg.lucide { width: 15px; height: 15px; color: var(--tint); }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
-.listbar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 18px; }
+.listbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; margin: 12px 0 18px; }
 .banner { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; border-radius: 14px; margin-bottom: 16px; font-size: 15px; }
 .banner button { min-height: 0; }
 .empty { padding: 72px 24px; margin: auto; display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--muted); }
@@ -202,7 +202,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 0.25s; }
 .sheet-body section { display: grid; gap: 10px; }
 .sheet-body p { font-size: 15px; }
 .sheet-foot { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-.sheet-foot > * { width: 100%; min-height: 50px; border-radius: 14px; font-size: 17px; }
+.sheet-foot > *, .sheet-foot .pair > * { width: 100%; min-height: 50px; border-radius: 14px; font-size: 17px; }
 .sheet-body > .photo.none { display: none; }
 .sheet-body .intro { gap: 2px; }
 .intro .price { font-size: 30px; }
@@ -221,7 +221,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 0.25s; }
 .agent { justify-content: space-between; padding: 10px 16px; border-radius: 14px; background: var(--row); }
 .agent span { min-width: 0; overflow-wrap: anywhere; }
 .agent small { display: block; }
+.agent .row { flex: none; }
 form { display: grid; gap: 14px; }
+form :is(input, textarea, select), .search input { font-size: 16px; } /* iOS zooms in on anything smaller */
 form > label, .pair > label:not(.money) { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
 form label.row { display: flex; }
 form small { font-weight: 400; }
@@ -282,7 +284,7 @@ small.good { color: var(--good); } small.warn { color: var(--warn); }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(20px + var(--tabs)); transform: translateX(-50%); z-index: 20;
-  display: flex; align-items: center; gap: 20px; padding: 6px 8px 6px 20px; border-radius: 26px;
+  display: flex; align-items: center; gap: 20px; padding: 6px 8px 6px 20px; width: max-content; max-width: calc(100% - 32px); border-radius: 26px;
   background: var(--ink); color: var(--bg); box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
 }
 .toast button { background: none; font-weight: 700; }

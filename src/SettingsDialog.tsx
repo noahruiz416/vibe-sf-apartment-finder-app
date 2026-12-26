@@ -33,7 +33,10 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onC
   const run = (action: Promise<unknown>, then: () => void) =>
     action.then(() => { setError(null); then(); }).catch((e) => setError(e.message));
 
-  const changeReminder = (time: string | null) => run(setReminder(time), () => setTime(time));
+  const changeReminder = (time: string | null) => {
+    setTime(time);
+    setReminder(time).then(() => setError(null), async (e) => { setError(e.message); setTime(await getReminder()); });
+  };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

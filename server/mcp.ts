@@ -33,14 +33,20 @@ export async function serveMcp(engine: Engine) {
       },
     },
     async (a) => {
+      const say = (text: string) => ({ content: [{ type: "text" as const, text }] });
+      const { neighborhoods, last_refresh } = await engine.getMeta();
+      if (!last_refresh) return say("Vibe has no listings yet. Run `npm run refresh` in its folder first.");
+      const wanted = a.neighborhoods.map((name) => neighborhoods.find((n) => n.toLowerCase() === name.trim().toLowerCase()) ?? name);
+      const unknown = wanted.filter((name) => !neighborhoods.includes(name));
+      if (unknown.length) return say(`There is no neighborhood called ${unknown.join(" or ")}. Use these: ${neighborhoods.join(", ")}.`);
       const filters = {
-        ...EMPTY, q: a.text, beds: a.beds.map(String), kind: a.kinds, neighborhood: a.neighborhoods,
+        ...EMPTY, q: a.text, beds: a.beds.map(String), kind: a.kinds, neighborhood: wanted,
         feature: a.features, pets: a.pets, view: a.view, sort: a.sort,
         price_min: String(a.min_rent ?? ""), price_max: String(a.max_rent ?? ""),
       };
       const found = await engine.getListings(filters, null);
       const lines = found.slice(0, a.limit).map((l, i) => `${i + 1}. ${describe(l, true)} | ${l.url}`);
-      return { content: [{ type: "text", text: [`${found.length} homes match.`, ...lines].join("\n\n") }] };
+      return say([`${found.length} homes match.`, ...lines].join("\n\n"));
     },
   );
   await server.connect(new StdioServerTransport());

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /** Runs a tiny mail server, so the real sending code is tested. Listings are invented. */
 import { createServer } from "node:net";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Engine } from "../src/engine";
 import { Client } from "../src/engine/http";
 import { EMPTY, listing, type Raw } from "../src/engine/model";
@@ -83,10 +83,65 @@ test("emails only good homes that are new or cheaper, once", async () => {
   found = found.filter((f) => f.id !== "craigslist:over");
   await engine.refresh();
   expect(await watcher.check()).toBe(0); // one miss can be a hiccup
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 3_600_000 });
   await engine.refresh();
+  vi.useRealTimers();
   expect(await watcher.check()).toBe(1);
   expect(again.mails[2]).toContain("No longer listed");
   expect(await watcher.check()).toBe(0);
   await expect(watcher.putAlert({ email: "me@example.com", also: ["not an address"], password: null, filters: EMPTY })).rejects.toThrow("isn't an email");
   again.close();
+});
+
+/** An engine with made-up sites, and alerts that go to a fake mail server. */
+async function setUp(sites: Record<string, () => Raw[]>, url?: string) {
+  const box = await mailbox();
+  const files = new Map<string, unknown>();
+  const storage = { read: async <T>(n: string) => (files.get(n) ?? null) as T | null, write: async (n: string, v: unknown) => void files.set(n, v) };
+  const sources = Object.entries(sites).map(([name, get]) => ({ name, label: "", fetch: async () => ({ listings: get(), complete: true, warnings: [] }) }));
+  const engine = new Engine(storage, sources, () => new Client(0, async (url) => ({ status: 200, url, text: JSON.stringify(url.includes("geojson") ? HOODS : []) })));
+  return { box, engine, alerts: new Alerts(storage, engine, url ?? box.url) };
+}
+const home = (source: string, id: string, price_min: number | null) =>
+  listing({ source, external_id: id, url: `https://example.com/${id}`, title: `Home ${id}`, price_min, beds_min: 1, lat: 37.5, lng: -122.5 });
+const usual = Array.from({ length: 9 }, (_, i) => home("appfolio", `u${i}`, 3000 + i));
+const ALERT = { email: "me@example.com", also: [], password: "a\u00a0b c", filters: EMPTY };
+
+test("a site's first listings aren't news, and neither are homes you saved yourself", async () => {
+  let [late, more]: Raw[][] = [[], []];
+  const { box, engine, alerts } = await setUp({ appfolio: () => [...usual, ...more], rentsfnow: () => late });
+  await alerts.putAlert(ALERT); // before the first refresh
+  await engine.refresh();
+  expect(await alerts.check()).toBe(0);
+  late = [home("rentsfnow", "1", 2000)];
+  await engine.refresh();
+  expect(await alerts.check()).toBe(0);
+
+  more = [home("appfolio", "mine", 2500), home("appfolio", "unpriced", null)];
+  await engine.refresh();
+  await engine.setMark("appfolio:mine", "saved", "");
+  expect(await alerts.check()).toBe(0);
+  more = [home("appfolio", "mine", 2500), home("appfolio", "unpriced", 2600)];
+  await engine.refresh();
+  expect(await alerts.check()).toBe(1); // it has a rent now
+  expect(box.mails.at(-1)).toContain("$2,600");
+  box.close();
+});
+
+test("turning alerts off while an email is going out keeps them off", async () => {
+  let more: Raw[] = [];
+  const { box, engine, alerts } = await setUp({ appfolio: () => [...usual, ...more] });
+  await engine.refresh();
+  await alerts.putAlert(ALERT);
+  more = [home("appfolio", "new", 2500)];
+  await engine.refresh();
+  expect(await Promise.all([alerts.check(), alerts.check(), alerts.deleteAlert()])).toEqual([1, 0, undefined]);
+  expect(await alerts.getAlert()).toBeNull();
+  expect(box.mails).toHaveLength(2);
+  box.close();
+});
+
+test("explains a mail server address it can't use", async () => {
+  for (const url of ["smtps://me:pa#ss@mail.example.com", "smtps://me:pa/ss@mail.example.com", "mail.example.com", "https://example.com"])
+    await expect(setUp({}, url)).rejects.toThrow("VIBE_SMTP_URL should look like");
 });

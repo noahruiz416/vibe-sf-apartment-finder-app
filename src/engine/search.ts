@@ -1,10 +1,26 @@
 /** Merges duplicates into one home, then filters and sorts. */
-import { meters } from "./geo";
+import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
-import { type Clues, investigate, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
+import { type Clues, distinct, investigate, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
 
-export type Marks = Record<string, { status: Status; note: string }>;
+type Mark = { status: Status; note: string };
+export type Marks = Record<string, Mark>;
+
+/** Copies of one home can disagree when they were merged after you marked them. Losing a saved home is worst. */
+const strongest = (marks: Mark[]): Mark | undefined =>
+  marks.find((m) => m.status === "saved") ?? marks.find((m) => m.status) ?? marks[0];
+
+/** Gives every copy of a home what you said about any of them, so it survives when one copy disappears. */
+export function spread<T>(all: Record<string, T>, rows: Row[], pick: (said: T[]) => T | undefined = (said) => said[0]): Record<string, T> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) if (all[row.id]) groups.set(row.group_id, [...(groups.get(row.group_id) ?? []), all[row.id]]);
+  const missing = rows.filter((r) => !all[r.id] && groups.has(r.group_id));
+  return missing.length ? { ...all, ...Object.fromEntries(missing.map((r) => [r.id, pick(groups.get(r.group_id)!)!])) } : all;
+}
+export const spreadMarks = (marks: Marks, rows: Row[]) => spread(marks, rows, strongest);
+
+const DAY = 86_400_000;
 
 // Which copy of a duplicated home to show: closest to the landlord first.
 const PREFERENCE = [
@@ -50,13 +66,14 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
   const first = members.map((m) => m.first_seen).sort()[0];
   const arrived = first > (baseline.get(home.source) ?? first);
   if (!home.posted_at && arrived) home.posted_at = first;
-  const mark = members.map((m) => marks[m.id]).find(Boolean);
+  const mark = strongest(members.map((m) => marks[m.id]).filter(Boolean));
   const review = members.map((m) => reviews[m.id]).find(Boolean);
   const { fake, reasons } = judge(weights, signals(home, members, clues));
   return {
     ...home,
     active: members.some((m) => m.active),
-    is_new: arrived && Date.now() - Date.parse(first) < 86_400_000,
+    // An old post can turn up late, when we get better at finding them. That doesn't make it new.
+    is_new: arrived && Date.now() - Date.parse(first) < DAY && Date.now() - Date.parse(home.posted_at ?? first) < 3 * DAY,
     fake: review ? Number(review.fake) : fake,
     reasons,
     review: review ? (review.fake ? "fake" : "real") : null,
@@ -85,7 +102,7 @@ export function toHomes(rows: Row[], marks: Marks, reviews: Reviews, outcomes: R
     if (!row.active && marks[row.id]?.status !== "saved") continue;
     groups.set(row.group_id, [...(groups.get(row.group_id) ?? []), row]);
   }
-  const context = { marks, reviews, baseline, clues: investigate(rows, reviews), weights: train(Object.values(reviews), Object.values(outcomes)) };
+  const context = { marks, reviews, baseline, clues: investigate(rows, reviews), weights: train(distinct(reviews), Object.values(outcomes)) };
   return [...groups.values()].map((members) => merge(members, context));
 }
 
@@ -95,6 +112,9 @@ export function evidence(rows: Row[], group: string, clues: Clues): Omit<Review,
   const home = merged(members);
   return { signals: signals(home, members, clues), text: home.description };
 }
+
+/** So "O’Farrell Street" finds "OFarrell St". */
+const plain = (text: string) => text.toLowerCase().replace(/['’]/g, "").replace(/\bstreet\b/g, "st").replace(/\bavenue\b/g, "ave");
 
 function matches(home: Listing, f: Filters): boolean {
   // Calling something fake also hides it.
@@ -121,12 +141,14 @@ function matches(home: Listing, f: Filters): boolean {
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {
-    const text = [home.title, home.address, home.neighborhood, home.description, ...home.amenities]
+    const text = plain([home.title, home.address, home.neighborhood, home.description, ...home.amenities]
       .filter(Boolean)
-      .join(", ")
-      .toLowerCase();
+      .join(", "));
     if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(text)))) return false;
-    if (!f.q.toLowerCase().split(/\s+/).every((word) => text.includes(word))) return false;
+    // Punctuation separates words, as in "Mission, laundry"
+    const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
+    const says = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
+    if (!words.every(says)) return false;
   }
   return true;
 }
@@ -150,5 +172,5 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
   const key = value[filters.sort] ?? value.newest;
-  return found.sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || 0);
+  return found.sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || (value.newest(a) ?? Infinity) - (value.newest(b) ?? Infinity) || 0);
 }

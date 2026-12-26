@@ -8,6 +8,8 @@ interface Props {
   /** Text shared from another app or page. */
   shared: string;
   filters: Filters;
+  /** Saving waits for a running refresh. */
+  refreshing: boolean;
   neighborhoods: string[];
   onAdded: () => void;
   onClose: () => void;
@@ -35,17 +37,21 @@ function elsewhere({ price_min, price_max, beds }: Filters) {
   ];
 }
 
-export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: Props) {
+export function AddDialog({ shared, filters, refreshing, neighborhoods, onAdded, onClose }: Props) {
   const [pasted, setPasted] = useState(shared);
   const [post, setPost] = useState<Post>(() => readPost(shared, neighborhoods));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const change = (patch: Partial<Post>) => setPost({ ...post, ...patch });
+  const [edited, setEdited] = useState<Partial<Post>>({}); // pasting more keeps what you corrected
+  const change = (patch: Partial<Post>) => {
+    setPost({ ...post, ...patch });
+    setEdited({ ...edited, ...patch });
+  };
   const number = (value: string) => (value === "" ? null : Number(value));
   const paste = (text: string) => {
     setPasted(text);
-    setPost(readPost(text, neighborhoods));
+    setPost({ ...readPost(text, neighborhoods), ...edited, text: readPost(text, neighborhoods).text });
   };
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -55,7 +61,7 @@ export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: 
 
   return (
     <Dialog title="Add a listing" onClose={onClose}
-      footer={pasted && <button className="primary" form="add" disabled={saving}>{saving ? "Saving…" : "Save"}</button>}>
+      footer={pasted && <button className="primary" form="add" disabled={saving}>{saving ? (refreshing ? "Waiting for the refresh…" : "Saving…") : "Save"}</button>}>
       <section>
         <p>Facebook, Reddit and Zillow don't let apps collect listings. Open your search there, then paste what you like here.</p>
         <div className="chips">

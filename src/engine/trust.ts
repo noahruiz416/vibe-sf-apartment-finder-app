@@ -22,7 +22,7 @@ const SIGNALS = {
   confirmed: { start: -1.5, says: "Listed on more than one site" },
 } as const;
 type Name = keyof typeof SIGNALS;
-type Signals = Record<Name, number>;
+export type Signals = Record<Name, number>;
 const NAMES = Object.keys(SIGNALS) as Name[];
 const START = NAMES.map((n) => SIGNALS[n].start as number);
 
@@ -36,6 +36,8 @@ export interface Review {
   signals: Partial<Signals>;
   /** What a fake said, to recognize it when it's posted again. */
   text?: string | null;
+  /** The listing you reviewed. Its copies hold the same review. */
+  home?: string;
 }
 export type Reviews = Record<string, Review>;
 
@@ -137,7 +139,7 @@ function undercutting(rows: Row[]): Set<string> {
 
 export const investigate = (rows: Row[], reviews: Reviews): Clues => ({
   copied: copiedPhotos(rows),
-  pasted: pastedText(rows, Object.values(reviews).filter((r) => r.fake).map((r) => r.text ?? "")),
+  pasted: pastedText(rows, distinct(reviews).filter((r) => r.fake).map((r) => r.text ?? "")),
   undercut: undercutting(rows),
 });
 
@@ -159,6 +161,10 @@ function solve(a: number[][], b: number[]): number[] {
   return x;
 }
 
+/** One review for each home, however many copies hold it. */
+export const distinct = (reviews: Reviews): Review[] =>
+  [...new Map(Object.entries(reviews).map(([id, r]) => [r.home ?? id, r])).values()];
+
 /** What became of old posts says less than your own answer: people also flag spam, and scammers delete posts too. */
 const OUTCOME = 0.3;
 
@@ -166,6 +172,11 @@ const OUTCOME = 0.3;
 export function train(reviews: Review[], outcomes: Review[] = []): number[] {
   const example = (say: number) => (r: Review) => ({ x: vector(r.signals), y: Number(r.fake), say });
   const data = [...reviews.map(example(1)), ...outcomes.map(example(OUTCOME))];
+  /** How badly the weights fit. */
+  const loss = (w: number[]) => data.reduce((sum, { x, y, say }) => {
+    const z = dot(w, x);
+    return sum + say * (Math.max(z, 0) + Math.log1p(Math.exp(-Math.abs(z))) - y * z);
+  }, w.reduce((sum, v, i) => sum + (CAUTION / 2) * (v - START[i]) ** 2, 0));
   let weights = START;
   for (let round = 0; round < (data.length ? 12 : 0); round++) {
     const slope = weights.map((w, i) => CAUTION * (w - START[i]));
@@ -178,7 +189,11 @@ export function train(reviews: Review[], outcomes: Review[] = []): number[] {
       });
     }
     const step = solve(curve, slope);
-    weights = weights.map((w, i) => w - step[i]);
+    // A full step can overshoot when many reviews agree, and then never settle.
+    let size = 1;
+    const next = () => weights.map((w, i) => w - size * step[i]);
+    while (size > 1e-3 && loss(next()) > loss(weights)) size /= 2;
+    weights = next();
   }
   return weights;
 }
@@ -209,7 +224,7 @@ export interface Report {
 const TESTED = 100;
 
 export function report(reviews: Reviews, outcomes: Reviews): Report {
-  const [mine, others] = [Object.values(reviews), Object.values(outcomes)];
+  const [mine, others] = [distinct(reviews), Object.values(outcomes)];
   const right = (weights: number[], r: Review) => chance(weights, vector(r.signals)) >= LIKELY_FAKE === r.fake;
   const tested = [...others, ...mine].slice(-TESTED);
   const but = (all: Review[], one: Review) => all.filter((r) => r !== one);

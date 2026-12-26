@@ -1,6 +1,8 @@
 /** Runs Vibe on a computer: the web app, a single refresh, the daily job, or the MCP server. */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
@@ -10,13 +12,12 @@ import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
 import { serveMcp } from "./mcp";
 import { rentcast } from "./rentcast";
-import { parseTime, setDaily } from "./schedule";
+import { lastingNode, parseTime, setDaily } from "./schedule";
 import { fileStorage } from "./storage";
 
 const SELF = fileURLToPath(import.meta.url); // build/main.js
 const ROOT = resolve(SELF, "../..");
 const DIST = join(ROOT, "dist");
-const PORT = 8000;
 const MAX_BODY = 5_000_000;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
@@ -30,7 +31,8 @@ try {
 }
 globalThis.DOMParser = new JSDOM().window.DOMParser; // the sources parse HTML with it
 
-const data = resolve(ROOT, process.env.VIBE_DATA_DIR || "data");
+const PORT = Number(process.env.VIBE_PORT) || 8000;
+const data = resolve(ROOT, (process.env.VIBE_DATA_DIR || "data").replace(/^~(?=\/|$)/, homedir()));
 const key = process.env.RENTCAST_API_KEY;
 // Roomies answers the iPhone app but refuses Node with a bot check, which we respect.
 const sources = SOURCES.filter((s) => s.name !== "roomies");
@@ -57,13 +59,13 @@ async function body(request: IncomingMessage) {
 }
 
 function serve() {
-  createServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const reply = (status: number, type: string, content: string | Buffer) =>
       response.writeHead(status, { "Content-Type": type, "X-Content-Type-Options": "nosniff" }).end(content);
     // There is no login, so other websites must not reach this. Refusing foreign host names stops
     // DNS rebinding, and requiring JSON makes browsers ask permission, which is never given.
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "")) return reply(403, "text/plain", "Forbidden");
-    const path = new URL(request.url!, "http://localhost").pathname;
+    const path = new URL(`http://localhost${request.url}`).pathname;
     if (path.startsWith("/api/")) {
       const method = api.get(path.slice("/api/".length));
       if (!method || request.method !== "POST" || request.headers["content-type"] !== "application/json")
@@ -78,9 +80,14 @@ function serve() {
     const file = join(DIST, path === "/" ? "index.html" : path); // the URL parser has removed any ".."
     const content = await readFile(file).catch(() => null);
     return content ? reply(200, TYPES[extname(file)] ?? "application/octet-stream", content) : reply(404, "text/plain", "Not found");
+  };
+  createServer((request, response) => {
+    answer(request, response).catch(() => response.writeHead(400).end());
   })
-    .on("error", (error) => {
-      console.error(`Vibe could not start: ${error.message}`);
+    .on("error", (error: NodeJS.ErrnoException) => {
+      console.error(error.code === "EADDRINUSE"
+        ? `Something is already using port ${PORT}, maybe Vibe itself: try http://localhost:${PORT}. To use another port, start with VIBE_PORT=8001 npm start`
+        : `Vibe could not start: ${error.message}`);
       process.exit(1);
     })
     .listen(PORT, "127.0.0.1", () => console.log(`Vibe is running at http://localhost:${PORT}`));
@@ -101,7 +108,8 @@ Merged into ${homes} homes.`);
 
 function schedule(time = "07:00") {
   const off = time === "off";
-  setDaily(off ? null : parseTime(time), [process.execPath, SELF, "refresh"], join(data, "refresh.log"));
+  const node = lastingNode(process.execPath);
+  setDaily(off ? null : parseTime(time), [existsSync(node) ? node : process.execPath, SELF, "refresh"], join(data, "refresh.log"));
   console.log(off ? "Daily refresh removed." : `Listings will refresh daily at ${time}.`);
 }
 

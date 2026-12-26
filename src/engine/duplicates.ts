@@ -1,5 +1,5 @@
 /** Finds listings that are the same home, within one site and across sites. */
-import { sameStreet, streetKey } from "./address";
+import { differentUnits, sameStreet, streetKey } from "./address";
 import { meters } from "./geo";
 import type { Row } from "./model";
 
@@ -19,6 +19,7 @@ const words = (title: string) => (title.toLowerCase().match(/[\p{L}\p{N}_]+/gu) 
 
 function sameHome(a: Row, b: Row, keys: Map<Row, string | null>): boolean {
   if (a.kind !== b.kind || a.beds_min !== b.beds_min || a.beds_max !== b.beds_max) return false;
+  if (differentUnits(a.address, b.address)) return false;
   const keyA = keys.get(a);
   const keyB = keys.get(b);
   if (keyA && keyB && !sameStreet(keyA, keyB)) return false;
@@ -45,7 +46,7 @@ export function groupDuplicates(rows: Row[]) {
     let group = groups.find((members) => {
       const matches = members.map((m) => sameHome(m, row, keys));
       // Two distinct posts on one site are two units, even if both match a third post.
-      return matches.includes(true) && !members.some((m, i) => m.source === row.source && !matches[i]);
+      return matches.includes(true) && !members.some((m, i) => (m.source === row.source && !matches[i]) || differentUnits(m.address, row.address));
     });
     if (group) group.push(row);
     else groups.push((group = [row]));

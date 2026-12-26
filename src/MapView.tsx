@@ -60,7 +60,13 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
       marker.on("click", () => {
         const { picking, onPick, onSelect } = latest.current;
         if (picking) onPick({ lat: l.lat!, lng: l.lng! });
-        else onSelect(l.id);
+        else {
+          // Homes in one building share a spot, and only the top pin gets the click. Click again for the next one.
+          const { listings, selected } = latest.current;
+          const here = listings.filter((x) => x.lat === l.lat && x.lng === l.lng);
+          const at = here.findIndex((x) => x.id === selected);
+          onSelect(at < 0 ? l.id : here[(at + 1) % here.length].id);
+        }
       });
       group.addLayer(marker);
     }
@@ -101,6 +107,7 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
         L.marker(near, {
           icon: L.divIcon({ className: "near", html: "★", iconSize: [32, 32] }),
           alt: "Your place",
+          zIndexOffset: 900,
         }),
       );
   }, [near]);
