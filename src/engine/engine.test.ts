@@ -597,3 +597,12 @@ test("a listing you added can be deleted, others can't", async () => {
   await engine.removePost("craigslist:1");
   expect((await engine.getListings(EMPTY, null)).map((h) => h.id)).toEqual(["craigslist:1"]);
 });
+
+test("one page of repeats in the middle doesn't end a search, two do", async () => {
+  const pages = [["1", "2"], ["2", "1"], ["3"], ["3"], ["3"], ["9"]];
+  const asked: number[] = [];
+  const client = { request: async (url: string) => (asked.push(Number(url)), { text: pages[Number(url) - 1].join() }) } as unknown as Client;
+  const found = await paginate(client, String, 6, (text) => ({ ...emptyResult(), listings: text.split(",").map((id) => make("a", id)) }));
+  expect(found.listings.map((l) => l.id)).toEqual(["a:1", "a:2", "a:3"]);
+  expect(asked).toEqual([1, 2, 3, 4, 5]);
+});

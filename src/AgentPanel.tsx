@@ -10,6 +10,8 @@ interface Props {
   open: boolean;
   agents: Agent[];
   listings: Listing[];
+  /** Agents would be told there are no homes. */
+  loading: boolean;
   about: Listing | null;
   onClearAbout: () => void;
   onSetUp: () => void;
@@ -26,7 +28,7 @@ interface Said {
 const ONE = ["Is this worth seeing? What would worry you?", "Is the rent fair for what it is?", "What should I ask the landlord?"];
 const MANY = ["Which three would you see first, and why?", "Which of these look like scams?", "Which is the best value?"];
 
-export function AgentPanel({ open, agents, listings, about, onClearAbout, onSetUp }: Props) {
+export function AgentPanel({ open, agents, listings, loading, about, onClearAbout, onSetUp }: Props) {
   const [off, setOff] = useState<string[]>([]);
   const [thread, setThread] = useState<Said[]>([]);
   const [draft, setDraft] = useState("");
@@ -40,7 +42,7 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onSetU
   }, [thread, open]);
 
   const ask = (text: string) => {
-    if (busy || !text.trim() || !chosen.length) return;
+    if (busy || loading || !text.trim() || !chosen.length) return;
     setDraft("");
     const start = thread.length + 1;
     setThread([
@@ -127,7 +129,7 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onSetU
                 ask(draft);
               }
             }} />
-          <button className="icon primary" aria-label="Send" onMouseDown={(e) => e.preventDefault() /* or the tab bar comes back and moves this button mid-tap */} disabled={busy || !draft.trim() || !chosen.length}><ArrowUp /></button>
+          <button className="icon primary" aria-label="Send" onMouseDown={(e) => e.preventDefault() /* or the tab bar comes back and moves this button mid-tap */} disabled={busy || loading || !draft.trim() || !chosen.length}><ArrowUp /></button>
         </form>
       )}
     </aside>

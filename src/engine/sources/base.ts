@@ -68,6 +68,7 @@ export async function paginate(
 ): Promise<Result> {
   const result = emptyResult();
   const seen = new Set<string>();
+  let repeats = 0;
   for (let page = 1; page <= maxPages; page++) {
     let batch: Result;
     try {
@@ -89,7 +90,9 @@ export async function paginate(
     }
     result.warnings.push(...batch.warnings);
     result.complete &&= batch.complete;
-    if (seen.size === before) return result;
+    // Past the last page, sites show nothing or repeat a page. Rentable also repeats in the middle, so check once more.
+    repeats = seen.size === before ? repeats + 1 : 0;
+    if (repeats === 2 || !batch.listings.length) return result;
   }
   result.complete = false;
   return result;

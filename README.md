@@ -11,6 +11,8 @@ save listings, hide them, add notes, and ask your own AI agents about them.
 A search usually turns up around 2,700 homes, after merging duplicates across sites and Craigslist posts that
 landlords repeat under new headlines.
 
+The sky at the top follows the real daylight in San Francisco, and the cable car climbs the hill during a refresh.
+
 ## iPhone app
 
 The app collects listings by itself, so your computer doesn't need to be on. To install it you need:
