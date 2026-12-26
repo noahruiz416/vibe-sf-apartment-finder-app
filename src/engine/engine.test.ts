@@ -6,9 +6,10 @@ import { Agents } from "./agents";
 import { geocode } from "./geo";
 import { Client, type Transport } from "./http";
 import { Engine, store } from "./index";
-import { EMPTY, type Filters, listing, type Raw, type Row } from "./model";
+import { EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
+import * as rentable from "./sources/rentable";
 import type { Storage } from "./storage";
 
 const HOODS = {
@@ -86,6 +87,28 @@ test("new homes are the ones that arrive after a source's first import", async (
   expect((await engine.getListings({ ...EMPTY, view: "new" }, null)).map((l) => l.id)).toEqual(["craigslist:2"]);
 });
 
+const POST: Post = {
+  url: "https://www.reddit.com/r/x/1/?share=2", title: "Sunny one bed", kind: "apartment", price: 3000, beds: 1,
+  place: "Testville", text: "No pets",
+};
+
+test("posts you add are saved, keep through refreshes and can be updated", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1")])]);
+  await engine.refresh();
+  const updated = (await engine.getMeta()).last_refresh;
+  await engine.addPost(POST);
+  await engine.addPost({ ...POST, url: "https://m.facebook.com/permalink.php?story_fbid=2&ref=x", title: "Other" });
+  await engine.addPost({ ...POST, price: 2900 });
+  expect((await engine.getMeta()).last_refresh).toBe(updated); // adding is not refreshing
+  await engine.refresh();
+  const saved = await engine.getListings({ ...EMPTY, view: "saved", sort: "price" }, null);
+  expect(saved.map((l) => [l.id, l.price_min, l.previous_price, l.neighborhood])).toEqual([
+    ["added:reddit.com/r/x/1", 2900, 3000, "Testville"],
+    ["added:facebook.com/permalink.php?story_fbid=2", 3000, null, "Testville"],
+  ]);
+  await expect(engine.addPost({ ...POST, url: "javascript:alert(1)" })).rejects.toThrow();
+});
+
 test("being offline keeps the listings", async () => {
   let online = true;
   const engine = engineWith([{ name: "craigslist", label: "", fetch: async () => {
@@ -139,6 +162,25 @@ test("Apartment List fragments are put back before reading a card", () => {
     <address>1 Main St, San Francisco, CA</address><template id="P:1"></template></section>
     <div hidden id="S:1"><div>$3,000+</div><div>Studio • 2 beds</div></div>`);
   expect(listings.map((l) => [l.beds_min, l.price_min])).toEqual([[0, 3000], [2, null]]);
+});
+
+test("Rentable tiles become one listing per size, and rooms stay rooms", async () => {
+  const tile = (name: string, address: string, price: string, beds: string) => `<div><amp-img src="https://x.test/1.webp"></amp-img>
+    <div class="property-tile-info-container"><div class="rent-range"><div class="rent-range-item">${price}</div></div>
+    <div class="property-name"><a href="/san-francisco-ca/${name.toLowerCase().replaceAll(" ", "-")}">${name}</a></div>
+    <div class="property-address">${address}</div><div class="property-details-section">${beds} | Available Now</div></div></div>`;
+  const pages = [
+    tile("The Test", "1 Main St San Francisco, CA", "$3,960 - 6,085", "Studio - 2 BR") +
+      tile("2 Oak Street", "San Francisco, CA", "$1,300 <div class='rent-types'>PER<br/>ROOM</div>", "4 BR"),
+    "",
+  ];
+  const { listings } = await rentable.fetch(new Client(0, async (url) => ({ status: 200, url, text: pages.shift()! })));
+  expect(listings.map((l) => [l.id, l.kind, l.price_min, l.beds_min, l.address])).toEqual([
+    ["rentable:the-test-0", "apartment", 3960, 0, "1 Main St, San Francisco, CA"],
+    ["rentable:the-test-1", "apartment", null, 1, "1 Main St, San Francisco, CA"],
+    ["rentable:the-test-2", "apartment", null, 2, "1 Main St, San Francisco, CA"],
+    ["rentable:2-oak-street", "room", 1300, null, "2 Oak Street, San Francisco, CA"],
+  ]);
 });
 
 test("geocodes in one batch", async () => {

@@ -1,6 +1,6 @@
 # Vibe
 
-Vibe searches San Francisco rentals. It pulls listings from about 20 websites, merges the ones that
+Vibe searches San Francisco rentals. It pulls listings from about 25 websites, merges the ones that
 appear more than once, and shows them on a map. It runs as an iPhone app or as a web app on your
 own computer.
 
@@ -8,7 +8,7 @@ For each home you can see how the rent compares with similar places in the neigh
 is from Muni and BART, and how many police reports were filed nearby in the last 90 days. You can
 save listings, hide them, add notes, and ask your own AI agents about them.
 
-A search usually turns up around 2,300 homes.
+A search usually turns up around 2,600 homes.
 
 ## iPhone app
 
@@ -117,9 +117,10 @@ this to your harness with the full path to this folder:
 | Source | Listings |
 | --- | --- |
 | Craigslist | Apartments, sublets and rooms |
-| 15 local property managers | Their AppFolio vacancy pages |
+| 18 local property managers | Their AppFolio vacancy pages |
 | Rent.com | Mostly larger buildings |
 | Apartment List | Mostly larger buildings |
+| Rentable | Apartments and rooms |
 | AvalonBay | AvalonBay and Equity Residential buildings |
 | Roomies | Rooms. iPhone app only, because the site refuses the web app |
 | SpareRoom | Rooms, without exact locations |
@@ -129,8 +130,39 @@ this to your harness with the full path to this folder:
 Neighborhoods, Muni stops and police reports come from [DataSF](https://datasf.org). The US Census
 geocoder supplies coordinates for listings that only have an address.
 
-Zillow, Apartments.com, HotPads, Trulia, Redfin, Realtor.com, Homes.com, RentCafe and Zumper block
-automated access. Vibe doesn't try to get past that, so listings found only there are missing.
+### Facebook, Reddit and Zillow
+
+These don't let apps collect their listings, and neither do Apartments.com, HotPads, Trulia, Redfin,
+Realtor.com, Homes.com, RentCafe or Zumper. Vibe doesn't try to get around that. You can still add
+anything you find there yourself:
+
+1. Press **Add** at the bottom of the screen. It has links that open Facebook, Reddit and Zillow with your rent and bedrooms
+   filled in.
+2. Copy the link of a post you like, and its text if you can, and paste both.
+3. Vibe fills in the rent, size and location. Correct anything it got wrong, then save.
+
+The listing goes to **Saved** with everything else: price comparison, transit, map and agents.
+
+To skip the copying on a computer, make a bookmark with this as its address. On any listing, select
+the text and click the bookmark:
+
+```
+javascript:void open('http://localhost:8000/?add='+encodeURIComponent([location.href,document.title,getSelection()].join('\n')))
+```
+
+On an iPhone, make a shortcut in the Shortcuts app:
+
+1. Turn on **Show in Share Sheet** and let it receive URLs and text.
+2. Add **URL Encode**, with Shortcut Input as its input.
+3. Add **Open URLs** with `vibe://add?text=` followed by the URL Encoded Text.
+
+It then shows up when you tap Share in Facebook, Reddit or Zillow. Those apps usually share only the
+link, so add the rent and location yourself.
+
+Zillow and Facebook can also send you free alerts for a saved search, so you hear about new places
+without checking.
+
+### Terms
 
 DAHLIA and RentCast offer public APIs. The other sources are read from their web pages, and some of
 them, including Craigslist, restrict that in their terms. Vibe waits a second between requests to

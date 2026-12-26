@@ -5,7 +5,7 @@ import type { Row } from "./model";
 const INCIDENT_RADIUS = 400;
 const MIN_SAMPLE = 8; // fewest comparable listings for a median worth showing
 /** Sites that list a building with one starting price per bedroom count. */
-const BUILDING_SOURCES = new Set(["apartmentlist", "avalonbay", "rentdotcom"]);
+const BUILDING_SOURCES = new Set(["apartmentlist", "avalonbay", "rentable", "rentdotcom"]);
 const SUFFIXES: Record<string, string> = {
   street: "st", avenue: "ave", boulevard: "blvd", drive: "dr", place: "pl", court: "ct",
   terrace: "ter", road: "rd", lane: "ln", alley: "aly", av: "ave",

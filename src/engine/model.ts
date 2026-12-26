@@ -57,6 +57,18 @@ export interface Listing extends Row {
   offers: { id: string; source: string; url: string; price: number | null }[];
 }
 
+/** A post you add yourself, from a site Vibe can't read. */
+export interface Post {
+  url: string;
+  title: string;
+  kind: Kind;
+  price: number | null;
+  beds: number | null;
+  /** An address or a neighborhood. */
+  place: string;
+  text: string;
+}
+
 export interface Meta {
   refreshing: boolean;
   checked: number;
@@ -86,7 +98,7 @@ export const EMPTY = {
 };
 export type Filters = typeof EMPTY;
 
-type Input = Partial<Omit<Raw, "id">> & { source: string; external_id: string; url: string; title: string };
+export type Input = Partial<Omit<Raw, "id">> & { source: string; external_id: string; url: string; title: string };
 
 const isHttp = (url: string | null | undefined) => /^https?:\/\//.test(url ?? "");
 

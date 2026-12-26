@@ -1,5 +1,6 @@
 import { App as Native } from "@capacitor/app";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AddDialog } from "./AddDialog";
 import { AgentPanel } from "./AgentPanel";
 import type { Agent } from "./agents";
 import { api, fromQuery, toQuery } from "./api";
@@ -21,7 +22,9 @@ const NOTHING = {
 const FILTERS_KEY = "vibe.filters";
 const NEAR_KEY = "vibe.near";
 /** A link's filters win. Otherwise pick up where you left off. */
-const savedFilters = () => fromQuery(new URLSearchParams(location.search || localStorage.getItem(FILTERS_KEY) || ""));
+/** Text sent by the bookmarklet (?add=) or the iPhone shortcut (vibe://add?text=). */
+const sharedPost = new URLSearchParams(location.search).get("add");
+const savedFilters = () => fromQuery(new URLSearchParams((sharedPost === null && location.search) || localStorage.getItem(FILTERS_KEY) || ""));
 const savedNear = (): Point | null => JSON.parse(localStorage.getItem(NEAR_KEY) ?? "null");
 
 export function App() {
@@ -38,6 +41,7 @@ export function App() {
   const [showMap, setShowMap] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [adding, setAdding] = useState(sharedPost); // the text to start from, or null when closed
   const [asking, setAsking] = useState(false);
   const [about, setAbout] = useState<Listing | null>(null);
 
@@ -79,7 +83,8 @@ export function App() {
     open();
     loadAgents();
     const resumed = Native.addListener("resume", open);
-    return () => void resumed.then((handle) => handle.remove());
+    const shared = Native.addListener("appUrlOpen", ({ url }) => setAdding(new URL(url).searchParams.get("text") ?? ""));
+    return () => void Promise.all([resumed, shared]).then((all) => all.forEach((handle) => handle.remove()));
   }, [loadMeta, loadAgents, fail]);
 
   const refreshing = meta?.refreshing ?? false;
@@ -184,10 +189,21 @@ export function App() {
 
       <nav className="float">
         <button className="phone" onClick={() => setShowMap(!showMap)}>{showMap ? "List" : "Map"}</button>
+        <button onClick={() => setAdding("")}>Add</button>
         <button onClick={() => ask(null)}>Ask agents</button>
       </nav>
       <AgentPanel open={asking} agents={agents} listings={about ? [about] : (listings ?? [])} about={about}
         onClearAbout={() => setAbout(null)} onClose={() => setAsking(false)} onSetUp={() => setSettings(true)} />
+      {adding !== null && meta && (
+        <AddDialog key={adding} shared={adding} filters={filters} neighborhoods={meta.neighborhoods}
+          onClose={() => setAdding(null)}
+          onAdded={() => {
+            setAdding(null);
+            setFilters({ ...EMPTY, view: "saved" });
+            reload();
+            loadMeta();
+          }} />
+      )}
       {settings && <SettingsDialog agents={agents} onAgentsChanged={loadAgents} onClose={() => setSettings(false)} />}
     </div>
   );

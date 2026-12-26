@@ -98,7 +98,7 @@ export function ListingCard({ listing: l, selected, labels, onSelect, onAsk, onM
           <span className="offers">
             {l.offers.slice(0, 3).map((o) => (
               <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer">
-                {labels[o.source] ?? o.source}
+                {o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source)}
                 {o.price !== null && o.price !== l.price_min && ` $${o.price.toLocaleString("en-US")}`}
               </a>
             ))}

@@ -6,8 +6,8 @@ export type Marks = Record<string, { status: Status; note: string }>;
 
 // Which copy of a duplicated home to show: closest to the landlord first.
 const PREFERENCE = [
-  "dahlia", "appfolio", "avalonbay", "rentdotcom", "apartmentlist", "roomies", "spareroom", "craigslist",
-  "rentcast",
+  "dahlia", "appfolio", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
+  "craigslist", "added", "rentcast",
 ];
 const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at"] as const;
 const FEATURES: Record<string, RegExp> = {

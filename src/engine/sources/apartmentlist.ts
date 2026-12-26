@@ -1,7 +1,7 @@
 /** Apartment List, via the cards on its search pages. */
 import type { Client } from "../http";
-import { listing, toInt } from "../model";
-import { collect, emptyResult, paginate, parseHtml, type Result, textOf } from "./base";
+import { toInt } from "../model";
+import { byBedroom, collect, emptyResult, paginate, parseHtml, type Result, textOf } from "./base";
 
 const URL = "https://www.apartmentlist.com/ca/san-francisco";
 
@@ -21,22 +21,16 @@ function parse(address: Element, images: Map<string, string>) {
   const beds = sizes ? [...new Set(sizes.split(" • ").map((s) => (s === "Studio" ? 0 : toInt(s))))] : [null];
   const extras = texts.includes("Amenities") ? (texts[texts.indexOf("Amenities") + 1] ?? "") : "";
   const amenities = extras.split("+ more")[0].split(",").map((a) => a.trim()).filter(Boolean);
-  // The card gives one starting price, which belongs to the smallest unit.
-  return beds.map((size, i) =>
-    listing({
-      source: "apartmentlist",
-      external_id: size === null ? slug : `${slug}-${size}`,
-      url: `${URL}/${slug}`,
-      title: name || where,
-      price_min: i === 0 ? price : null,
-      beds_min: size,
-      address: where,
-      image: images.get(name),
-      pets: amenities.includes("Pet friendly") ? true : null,
-      amenities,
-      note: i > 0 && price ? `Smaller units here start at $${price.toLocaleString("en-US")}` : null,
-    }),
-  );
+  const home = {
+    source: "apartmentlist",
+    url: `${URL}/${slug}`,
+    title: name || where,
+    address: where,
+    image: images.get(name),
+    pets: amenities.includes("Pet friendly") ? true : null,
+    amenities,
+  };
+  return byBedroom(home, slug, beds, price);
 }
 
 export function parsePage(html: string): Result {

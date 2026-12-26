@@ -1,5 +1,5 @@
 import { type Client, HttpError } from "../http";
-import type { Raw } from "../model";
+import { type Input, listing, type Raw } from "../model";
 
 export interface Result {
   listings: Raw[];
@@ -37,6 +37,18 @@ export function collect<T>(result: Result, items: Iterable<T>, parse: (item: T) 
     result.warnings.push(`${failed} listings could not be parsed`);
   }
 }
+
+/** One listing per size. A site's single "from" price belongs to the smallest. */
+export const byBedroom = (home: Omit<Input, "external_id">, id: string, beds: (number | null)[], price: number | null) =>
+  beds.map((size, i) =>
+    listing({
+      ...home,
+      external_id: size === null ? id : `${id}-${size}`,
+      beds_min: size,
+      price_min: i === 0 ? price : null,
+      note: i > 0 && price ? `Smaller units here start at $${price.toLocaleString("en-US")}` : null,
+    }),
+  );
 
 /**
  * Walk pages until one brings nothing new. If a later page fails we keep what we already

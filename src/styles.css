@@ -124,6 +124,10 @@ dialog h3 { font-size: 16px; }
 dialog code { background: var(--fog); padding: 2px 6px; border-radius: 4px; }
 dialog form { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 dialog form label { display: grid; gap: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+dialog form label > * { min-width: 0; width: 100%; }
+dialog form .row input { width: auto; }
+.button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
 .agent { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .agent span { min-width: 0; overflow-wrap: anywhere; }
 

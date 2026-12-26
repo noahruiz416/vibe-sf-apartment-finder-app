@@ -4,10 +4,10 @@ import { Agents } from "./agents";
 import { enrich } from "./enrich";
 import { geocode, type LatLng, Neighborhoods, OpenData, PointGrid } from "./geo";
 import { Client } from "./http";
-import type { Filters, Listing, Meta, Point, Raw, Row, Status } from "./model";
+import { type Filters, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status } from "./model";
 import { type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
-import { message, type Result, type Source } from "./sources/base";
+import { emptyResult, message, type Result, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
 
 const DAY = 86_400_000;
@@ -33,10 +33,12 @@ const NO_MARKS: Marks = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark",
+  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "addPost",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
+
+const ADDED = { name: "added", label: "Added by you" };
 
 const BLANK = {
   previous_price: null, muni_m: null, bart_m: null, bart_name: null, incidents: null,
@@ -103,7 +105,7 @@ export class Engine {
     const marks = (await this.storage.read<Marks>("marks")) ?? NO_MARKS;
     if (this.view?.state !== state || this.view.marks !== marks)
       this.view = { state, marks, homes: toHomes(state.rows, marks) };
-    const last_refresh = Object.values(state.runs).map((r) => r.finished_at).sort().at(-1) ?? null;
+    const last_refresh = this.sources.map((s) => state.runs[s.name]?.finished_at ?? "").sort().at(-1) || null;
     return { ...this.view, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
   }
 
@@ -121,7 +123,7 @@ export class Engine {
       new_homes: homes.filter((h) => h.is_new && h.active && h.status !== "hidden").length,
       last_refresh,
       neighborhoods: [...hoods].sort(),
-      sources: this.sources.map(({ name, label }) => ({
+      sources: [...this.sources, ...(state.rows.some((r) => r.source === ADDED.name) ? [ADDED] : [])].map(({ name, label }) => ({
         name,
         label,
         count: active.filter((r) => r.source === name).length,
@@ -140,6 +142,36 @@ export class Engine {
     for (const row of state.rows) if (row.group_id === group) delete changed[row.id];
     if (status || note.trim()) changed[id] = { status, note: note.trim() };
     await this.storage.write("marks", changed);
+  }
+
+  /** Saves a post, placing and comparing it like any other listing. Adding a link again updates it. */
+  async addPost(post: Post) {
+    const link = new URL(post.url);
+    // Drop tracking, but keep the rest: some Facebook links hold the post's ID there.
+    for (const name of [...link.searchParams.keys()])
+      if (/^(utm_|ref|share|fbclid|mibextid|rdid|__)/.test(name)) link.searchParams.delete(name);
+    const id = link.hostname.replace(/^(www|m)\./, "") + link.pathname.replace(/\/$/, "") + link.search;
+    const place = post.place.trim();
+    const added = listing({
+      source: ADDED.name,
+      external_id: id,
+      url: post.url,
+      title: post.title,
+      kind: post.kind,
+      price_min: post.price,
+      beds_min: post.kind === "room" ? null : post.beds,
+      address: /san francisco/i.test(place) ? place : [place, "San Francisco, CA"].filter(Boolean).join(", "),
+      neighborhood: place,
+      description: post.text,
+      posted_at: new Date().toISOString(),
+    });
+    await this.running;
+    const { state } = await this.load();
+    const others = state.rows.filter((r) => r.source === ADDED.name && r.id !== added.id);
+    await this.start([{ ...ADDED, fetch: async () => ({ ...emptyResult(), listings: [...others, added] }) }]);
+    const { homes } = await this.load();
+    if (!homes.some((h) => h.offers.some((o) => o.id === added.id))) throw new Error("That address isn't in San Francisco");
+    await this.setMark(added.id, "saved", "");
   }
 
   getAgents = () => this.agents.list();
@@ -162,16 +194,19 @@ export class Engine {
   }
 
   private begin() {
-    if (this.running) return;
-    this.checked = 0;
-    this.running = this.refresh()
-      .catch((error) => console.error("refresh failed", error))
-      .finally(() => {
-        this.running = null;
-      });
+    this.start(this.sources).catch((error) => console.error("refresh failed", error));
   }
 
-  async refresh() {
+  private start(sources: Source[]): Promise<void> {
+    this.checked = 0;
+    const run = this.refresh(sources);
+    this.running = run.catch(() => {}).finally(() => {
+      this.running = null;
+    });
+    return run;
+  }
+
+  async refresh(sources = this.sources) {
     const client = this.makeClient();
     const data = new OpenData(client, this.storage);
     const grid = (points: Promise<LatLng[]>) => points.catch(() => []).then((p) => new PointGrid(p));
@@ -180,7 +215,7 @@ export class Engine {
       grid(data.muniStops()),
       grid(data.incidents()),
       Promise.all(
-        this.sources.map((source) =>
+        sources.map((source) =>
           source
             .fetch(client)
             .catch((error): Error => (error instanceof Error ? error : new Error(message(error))))
@@ -197,7 +232,7 @@ export class Engine {
     const rows = new Map(state.rows.map((r) => [r.id, r]));
     const runs = { ...state.runs };
     results.forEach((result, i) => {
-      const { name } = this.sources[i];
+      const { name } = sources[i];
       const finished_at = now.toISOString();
       if (result instanceof Error) {
         runs[name] = { finished_at, ok: false, found: 0, message: result.message };
