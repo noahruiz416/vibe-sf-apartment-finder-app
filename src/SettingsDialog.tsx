@@ -5,6 +5,7 @@ import type { Agent } from "./agents";
 import { api, onDevice } from "./api";
 import { Dialog } from "./Dialog";
 import type { Filters } from "./engine/model";
+import type { Report } from "./engine/trust";
 import { getReminder, setReminder } from "./engine/reminder";
 
 interface Props {
@@ -12,16 +13,20 @@ interface Props {
   /** The current search, for email alerts. */
   filters: Filters;
   onAgentsChanged: () => void;
+  /** Show the listings most worth reviewing. */
+  onReview: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Props) {
+export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onClose }: Props) {
   const [editing, setEditing] = useState<Agent | "new" | null>(null);
   const [reminder, setTime] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
   const old = editing === "new" ? null : editing;
 
   useEffect(() => {
+    api.getReport().then(setReport).catch((e) => setError(e.message));
     if (Capacitor.isNativePlatform()) getReminder().then(setTime).catch(() => {});
   }, []);
 
@@ -78,6 +83,23 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Pr
       </section>
 
       <AlertForm filters={filters} />
+
+      <section>
+        <h3>Fake detector</h3>
+        {report && report.reviews > 0 ? (
+          <>
+            <p>Learned from {report.reviews} {report.reviews === 1 ? "review" : "reviews"}, {report.fakes} of them fake.</p>
+            <div className="rows">
+              <div>Correct before learning <span>{report.before} of {report.reviews}</span></div>
+              <div>Correct now <span>{report.after} of {report.reviews}</span></div>
+            </div>
+            <p className="hint">Each review is tested on a model that hasn't seen it. {report.reviews < 20 && "Under about 20 reviews, these numbers jump around."}</p>
+          </>
+        ) : (
+          <p>Vibe guesses which listings are fake. Tell it when it's right or wrong, and it gets better at your kind of search.</p>
+        )}
+        <div><button onClick={onReview}>Review suspicious listings</button></div>
+      </section>
 
       <section>
         <h3>Agents</h3>

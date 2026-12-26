@@ -27,7 +27,7 @@ export function describe(l: Listing, full: boolean): string {
     l.address ?? l.neighborhood,
     l.address && l.neighborhood,
     comparison(l),
-    l.low_price && "WARNING: under half the typical rent",
+    l.review ? `the user says it is ${l.review}` : l.fake >= 0.2 && `${Math.round(l.fake * 100)}% chance it is fake: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
     l.muni_m !== null && `Muni stop ${distance(l.muni_m)}`,
     l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`,
     l.miles !== null && `${l.miles} mi from the user's chosen place`,

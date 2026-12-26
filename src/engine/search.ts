@@ -1,6 +1,7 @@
 /** Merges duplicates into one home, then filters and sorts. */
 import { meters } from "./geo";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
+import { copiedPhotos, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
 
 export type Marks = Record<string, { status: Status; note: string }>;
 
@@ -19,25 +20,43 @@ const FEATURES: Record<string, RegExp> = {
   // No lookbehind: iOS before 16.4 cannot parse it. "Unfurnished" has no word break before "f".
   furnished: /(^|[^t]|[^o]t|[^n]ot) ?\bfurnished\b/,
 };
-const LOW_PRICE = -0.5; // asking under half the typical rent deserves a warning
 
-function merge(members: Row[], marks: Marks, baseline: Map<string, string>): Listing {
+/** The best copy, with its gaps filled from the others. Sorts `members` best first. */
+function merged(members: Row[]): Row {
   const rank = (r: Row) =>
     (r.active ? 0 : 100) + (r.price_min === null ? 50 : 0) + PREFERENCE.indexOf(r.source);
   members.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
   const home: Row = { ...members[0], history: historyOf(members[0]) };
   for (const other of members.slice(1))
     for (const key of FILL) if (home[key] === null) Object.assign(home, { [key]: other[key] });
+  return home;
+}
+
+interface Context {
+  marks: Marks;
+  reviews: Reviews;
+  /** When each source was first collected. */
+  baseline: Map<string, string>;
+  copied: Set<string>;
+  weights: number[];
+}
+
+function merge(members: Row[], { marks, reviews, baseline, copied, weights }: Context): Listing {
+  const home = merged(members);
   // A source's first import says nothing about age, so only later arrivals get a date.
   const first = members.map((m) => m.first_seen).sort()[0];
   const arrived = first > (baseline.get(home.source) ?? first);
   if (!home.posted_at && arrived) home.posted_at = first;
   const mark = members.map((m) => marks[m.id]).find(Boolean);
+  const review = members.map((m) => reviews[m.id]).find(Boolean);
+  const { fake, reasons } = judge(weights, signals(home, members, copied.has(home.image ?? "")));
   return {
     ...home,
     active: members.some((m) => m.active),
     is_new: arrived && Date.now() - Date.parse(first) < 86_400_000,
-    low_price: home.vs_median !== null && home.vs_median <= LOW_PRICE,
+    fake: review ? Number(review.fake) : fake,
+    reasons,
+    review: review ? (review.fake ? "fake" : "real") : null,
     miles: null,
     status: mark?.status ?? null,
     mark_note: mark?.note ?? "",
@@ -54,7 +73,7 @@ function merge(members: Row[], marks: Marks, baseline: Map<string, string>): Lis
   };
 }
 
-export function toHomes(rows: Row[], marks: Marks): Listing[] {
+export function toHomes(rows: Row[], marks: Marks, reviews: Reviews): Listing[] {
   const baseline = new Map<string, string>();
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
@@ -63,12 +82,21 @@ export function toHomes(rows: Row[], marks: Marks): Listing[] {
     if (!row.active && marks[row.id]?.status !== "saved") continue;
     groups.set(row.group_id, [...(groups.get(row.group_id) ?? []), row]);
   }
-  return [...groups.values()].map((members) => merge(members, marks, baseline));
+  const context = { marks, reviews, baseline, copied: copiedPhotos(rows), weights: train(Object.values(reviews)) };
+  return [...groups.values()].map((members) => merge(members, context));
+}
+
+/** What a review should remember about a home. */
+export function evidence(rows: Row[], group: string): Review["signals"] {
+  const members = rows.filter((r) => r.group_id === group);
+  const home = merged(members);
+  return signals(home, members, copiedPhotos(rows).has(home.image ?? ""));
 }
 
 function matches(home: Listing, f: Filters): boolean {
-  if (f.view === "saved" || f.view === "hidden" ? home.status !== f.view : home.status === "hidden" || !home.active)
-    return false;
+  // Calling something fake also hides it.
+  const hidden = home.status === "hidden" || (home.review === "fake" && home.status !== "saved");
+  if (f.view === "hidden" ? !hidden : f.view === "saved" ? home.status !== "saved" : hidden || !home.active) return false;
   if (f.view === "new" && !home.is_new) return false;
   if (f.kind.length && !f.kind.includes(home.kind)) return false;
   if (f.source.length && !home.offers.some((o) => f.source.includes(o.source))) return false;
@@ -84,7 +112,7 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.pets && home.pets !== true) return false;
   if (f.bart_max_m && (home.bart_m === null || home.bart_m > Number(f.bart_max_m))) return false;
   if (f.sqft_min && (home.sqft ?? 0) < Number(f.sqft_min)) return false;
-  if (f.hide_low && home.low_price) return false;
+  if (f.hide_fake && home.fake >= LIKELY_FAKE) return false;
   if (f.max_age_days) {
     const oldest = Date.now() - Number(f.max_age_days) * 86_400_000;
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
@@ -112,7 +140,8 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     newest: (h) => (h.posted_at ? -new Date(h.posted_at).getTime() : null),
     price: (h) => h.price_min,
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
-    value: (h) => (h.low_price ? null : h.vs_median), // suspiciously cheap is not good value
+    value: (h) => (h.fake >= LIKELY_FAKE ? null : h.vs_median),
+    suspicious: (h) => -h.fake,
     distance: (h) => h.miles,
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };

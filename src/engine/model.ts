@@ -56,7 +56,10 @@ export interface Listing extends Row {
   previous_price: number | null;
   /** Appeared in the last 24 hours. */
   is_new: boolean;
-  low_price: boolean;
+  /** The chance it's fake, from 0 to 1. Certain once you have reviewed it. */
+  fake: number;
+  reasons: { text: string; bad: boolean }[];
+  review: "real" | "fake" | null;
   miles: number | null;
   status: Status;
   mark_note: string;
@@ -104,7 +107,7 @@ export const EMPTY = {
   sqft_min: "",
   max_age_days: "",
   feature: [] as string[],
-  hide_low: false,
+  hide_fake: false,
   pets: false,
   view: "all" as "all" | "new" | "saved" | "hidden",
   sort: "newest",

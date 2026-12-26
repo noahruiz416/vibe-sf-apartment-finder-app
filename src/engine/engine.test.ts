@@ -238,3 +238,35 @@ test("listing text cannot close the untrusted block", async () => {
   const [system] = conversation({ instructions: "" } as Agent, listings, 1, []);
   expect(system.content.match(/LISTINGS>>>/g)).toHaveLength(1);
 });
+
+test("the fake detector starts sensible and learns from reviews", async () => {
+  // Thirty normal homes set the typical rent. The rest ask far less.
+  const usual = Array.from({ length: 30 }, (_, i) => make("craigslist", `u${i}`, { price_min: 4000 + i, image: "https://example.com/b.jpg" }));
+  const cheap = (id: string, title: string) => make("craigslist", id, { price_min: 1200, title, image: "https://example.com/a.jpg" });
+  const found = [...usual, cheap("scam", "Gorgeous remodeled home"), cheap("room", "Private room in shared flat"), ...Array.from({ length: 12 }, (_, i) => cheap(`c${i}`, `Lovely home ${i}`))];
+  const engine = engineWith([source("craigslist", () => found)], memory());
+  await engine.refresh();
+  const get = async (id: string, view: "all" | "hidden" = "all") =>
+    (await engine.getListings({ ...EMPTY, view }, null)).find((l) => l.id === `craigslist:${id}`);
+
+  expect((await get("scam"))!.fake).toBeGreaterThan(0.5);
+  expect((await get("room"))!.fake).toBeLessThan(0.5);
+  expect((await get("u1"))!.fake).toBeLessThan(0.2);
+
+  // A review settles that listing, and calling it fake hides it. Taking it back undoes both.
+  expect(await engine.review("craigslist:scam", true)).toMatchObject({ review: "fake" });
+  expect(await get("scam")).toBeUndefined();
+  expect(await get("scam", "hidden")).toMatchObject({ review: "fake", fake: 1 });
+  await engine.review("craigslist:scam", null);
+  expect((await get("scam"))!.review).toBeNull();
+
+  // Told often enough that cheap homes are fine here, it stops doubting the ones it hasn't been told about.
+  const before = (await get("scam"))!.fake;
+  for (let i = 0; i < 12; i++) {
+    await engine.review(`craigslist:c${i}`, false);
+    if (i === 2) expect((await get("scam"))!.fake).toBeGreaterThan(0.5); // a few answers aren't enough
+  }
+  expect((await get("scam"))!.fake).toBeLessThan(0.5);
+  expect((await get("scam"))!.fake).toBeLessThan(before);
+  expect(await engine.getReport()).toEqual({ reviews: 12, fakes: 0, before: 0, after: 12 });
+});

@@ -115,6 +115,8 @@ export function App() {
     setHid(status === "hidden" ? l : null);
     api.setMark(l.id, status, note).then(reload).then(loadMeta).catch(fail);
   };
+  const review = (l: Listing, fake: boolean | null) =>
+    api.review(l.id, fake).then((now) => { setOpen(now); reload(); return loadMeta(); }).catch(fail);
   const heart = (l: Listing) => mark(l, l.status === "saved" ? null : "saved");
   const go = (next: Page, view = filters.view) => {
     setPage(next);
@@ -134,7 +136,7 @@ export function App() {
     if (filters.sort === "distance") update({ sort: EMPTY.sort });
   };
 
-  const sorts = [["newest", "Newest"], ["price", "Lowest price"], ["price_desc", "Highest price"], ["value", "Best value"], ["drop", "Biggest drop"], ...(near ? [["distance", "Closest"]] : [])];
+  const sorts = [["newest", "Newest"], ["price", "Lowest price"], ["price_desc", "Highest price"], ["value", "Best value"], ["drop", "Biggest drop"], ["suspicious", "Most suspicious"], ...(near ? [["distance", "Closest"]] : [])];
   const failed = meta?.sources.filter((s) => s.ok === false).map((s) => s.label) ?? [];
   const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
   const segments = keeping ? ([["saved", "Saved"], ["hidden", "Hidden"]] as const) : ([["all", "All"], ["new", "New"]] as const);
@@ -247,7 +249,7 @@ export function App() {
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
-          onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
+          onReview={(fake) => review(open, fake)} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
       )}
       {showFilters && (
         <FilterSheet filters={filters} meta={meta} onChange={update} done={`Show ${count(found, "home")}`}
@@ -265,7 +267,8 @@ export function App() {
             loadMeta();
           }} />
       )}
-      {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents} onClose={() => setSettings(false)} />}
+      {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents}
+        onReview={() => { setSettings(false); setPage("list"); update({ view: "all", sort: "suspicious" }); }} onClose={() => setSettings(false)} />}
     </div>
   );
 }

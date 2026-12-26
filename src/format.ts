@@ -1,4 +1,5 @@
 import type { Listing } from "./engine/model";
+import { LIKELY_FAKE } from "./engine/trust";
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
@@ -47,13 +48,19 @@ export function comparison(l: Listing): string | null {
   return `${percent}% ${l.vs_median < 0 ? "below" : "above"} ${where}`;
 }
 
+/** Never 0% or 100%: the model is guessing. */
+export const percent = (chance: number) => `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`;
+
+/** Cheaper is good news, up to the point where it needs an explanation. */
+export const goodPrice = (l: Listing) => l.vs_median !== null && l.vs_median < -0.03 && l.vs_median > -0.5 && l.fake < LIKELY_FAKE;
+
 /** The comparison in a few words, or null when there's nothing worth saying. */
 export function verdict(l: Listing): { tone: "good" | "warn" | "muted"; text: string } | null {
+  if (l.fake >= LIKELY_FAKE) return { tone: "warn", text: l.review ? "You marked this fake" : `Might be fake (${percent(l.fake)})` };
   if (l.vs_median === null) return null;
-  if (l.low_price) return { tone: "warn", text: "Suspiciously cheap" };
-  const percent = Math.round(Math.abs(l.vs_median) * 100);
-  if (percent < 3) return { tone: "muted", text: "Typical price" };
-  return l.vs_median < 0 ? { tone: "good", text: `${percent}% below typical` } : { tone: "muted", text: `${percent}% above typical` };
+  const off = Math.round(Math.abs(l.vs_median) * 100);
+  if (off < 3) return { tone: "muted", text: "Typical price" };
+  return { tone: goodPrice(l) ? "good" : "muted", text: `${off}% ${l.vs_median < 0 ? "below" : "above"} typical` };
 }
 
 /** What happened to a home and when, across every site it was on. */

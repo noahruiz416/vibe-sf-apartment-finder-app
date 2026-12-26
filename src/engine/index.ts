@@ -5,10 +5,11 @@ import { enrich } from "./enrich";
 import { geocode, type LatLng, Neighborhoods, OpenData, PointGrid } from "./geo";
 import { Client } from "./http";
 import { type Filters, historyOf, type Listing, listing, type Meta, type Point, type Post, type Raw, type Row, type Status, type Trend } from "./model";
-import { type Marks, search, toHomes } from "./search";
+import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
 import { emptyResult, message, type Result, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
+import { report, type Reviews } from "./trust";
 
 const DAY = 86_400_000;
 const STALE_DAYS = 5;
@@ -30,10 +31,11 @@ interface State {
 
 const NO_STATE: State = { rows: [], runs: {}, geocodes: {} };
 const NO_MARKS: Marks = {};
+const NO_REVIEWS: Reviews = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "addPost", "getTrends",
+  "getListings", "getMeta", "startRefresh", "refreshIfOld", "setMark", "review", "getReport", "addPost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -88,7 +90,7 @@ export function store(rows: Map<string, Row>, source: string, found: Raw[], comp
 
 export class Engine {
   private agents: Agents;
-  private view: { state: State; marks: Marks; homes: Listing[] } | null = null;
+  private view: { state: State; marks: Marks; reviews: Reviews; homes: Listing[] } | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
 
@@ -105,8 +107,9 @@ export class Engine {
   private async load() {
     const state = (await this.storage.read<State>("state")) ?? NO_STATE;
     const marks = (await this.storage.read<Marks>("marks")) ?? NO_MARKS;
-    if (this.view?.state !== state || this.view.marks !== marks)
-      this.view = { state, marks, homes: toHomes(state.rows, marks) };
+    const reviews = (await this.storage.read<Reviews>("reviews")) ?? NO_REVIEWS;
+    if (this.view?.state !== state || this.view.marks !== marks || this.view.reviews !== reviews)
+      this.view = { state, marks, reviews, homes: toHomes(state.rows, marks, reviews) };
     const last_refresh = this.sources.map((s) => state.runs[s.name]?.finished_at ?? "").sort().at(-1) || null;
     return { ...this.view, last_refresh, age: last_refresh ? Date.now() - Date.parse(last_refresh) : Infinity };
   }
@@ -137,14 +140,21 @@ export class Engine {
 
   async setMark(id: string, status: Status, note: string) {
     const { state, marks } = await this.load();
-    const group = state.rows.find((r) => r.id === id)?.group_id;
-    if (!group) throw new Error("No such listing");
-    // A mark belongs to the home, so clear it from every copy before setting it on one.
-    const changed = { ...marks };
-    for (const row of state.rows) if (row.group_id === group) delete changed[row.id];
+    const { rest: changed } = without(marks, state.rows, id);
     if (status || note.trim()) changed[id] = { status, note: note.trim() };
     await this.storage.write("marks", changed);
   }
+
+  /** Teaches the fake detector and returns the home as it looks now. Null takes the review back. */
+  async review(id: string, fake: boolean | null): Promise<Listing> {
+    const { state, reviews } = await this.load();
+    const { rest: changed, group } = without(reviews, state.rows, id);
+    if (fake !== null) changed[id] = { fake, signals: evidence(state.rows, group) };
+    await this.storage.write("reviews", changed);
+    return (await this.load()).homes.find((h) => h.group_id === group)!;
+  }
+
+  getReport = async () => report((await this.load()).reviews);
 
   /** Saves a post, placing and comparing it like any other listing. Adding a link again updates it. */
   async addPost(post: Post) {
@@ -262,6 +272,15 @@ export class Engine {
     };
     await this.storage.write("trends", [...(await this.getTrends()).filter((t) => t.day !== today.day), today]);
   }
+}
+
+/** Marks and reviews belong to the home, so clear them from every copy before setting one. */
+function without<T>(all: Record<string, T>, rows: Row[], id: string) {
+  const group = rows.find((r) => r.id === id)?.group_id;
+  if (!group) throw new Error("No such listing");
+  const rest = { ...all };
+  for (const row of rows) if (row.group_id === group) delete rest[row.id];
+  return { rest, group };
 }
 
 /** Fill in coordinates for listings that only have a street address. */

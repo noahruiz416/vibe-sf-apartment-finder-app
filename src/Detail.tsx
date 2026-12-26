@@ -1,8 +1,9 @@
-import { ChevronRight, EyeOff, Heart, MapPin, MessageCircle } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
 import type { Listing, Status } from "./engine/model";
-import { ago, comparison, day, distance, dollars, size, timeline } from "./format";
+import { LIKELY_FAKE } from "./engine/trust";
+import { ago, comparison, day, distance, dollars, goodPrice, percent, size, timeline } from "./format";
 import { Photo, Price } from "./ListingCard";
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   /** Names of the sites, by source. */
   labels: Record<string, string>;
   onMark: (status: Status, note: string) => void;
+  /** Null takes the answer back. */
+  onReview: (fake: boolean | null) => void;
   onAsk: () => void;
   onMap: () => void;
   onClose: () => void;
@@ -17,12 +20,13 @@ interface Props {
 
 const KIND = { apartment: null, room: "Private room", sublet: "Sublet", affordable: "Income-restricted" };
 
-export function Detail({ listing: l, labels, onMark, onAsk, onMap, onClose }: Props) {
+export function Detail({ listing: l, labels, onMark, onReview, onAsk, onMap, onClose }: Props) {
   const [note, setNote] = useState(l.mark_note);
   const saved = l.status === "saved";
   const site = (o: Listing["offers"][number]) =>
     o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
+  const doubtful = l.fake >= LIKELY_FAKE;
   const place = [l.address?.split(",")[0], l.neighborhood].filter(Boolean).join(", ");
   const facts: [string, ReactNode][] = [
     ["Type", KIND[l.kind]],
@@ -58,13 +62,23 @@ export function Detail({ listing: l, labels, onMark, onAsk, onMap, onClose }: Pr
         {!l.active && <p className="warn">No longer listed. Last seen {day(l.last_seen)}.</p>}
       </section>
 
-      {l.low_price ? (
-        <p className="callout">
-          <b>{compared}.</b> It could be a shared room, a teaser price or a scam. See it before you pay anything.
-        </p>
-      ) : (
-        compared && <p className={l.vs_median! < -0.03 ? "callout good" : "callout plain"}>{compared}</p>
-      )}
+      {compared && <p className={goodPrice(l) ? "callout good" : "callout plain"}>{compared}</p>}
+
+      <section>
+        <h3>Is it real?</h3>
+        <div className="rows trust">
+          <div className={doubtful ? "warn" : ""}>
+            <b>{l.review ? `You said it's ${l.review}` : doubtful ? `${percent(l.fake)} likely to be fake` : `${percent(1 - l.fake)} likely to be real`}</b>
+          </div>
+          {l.reasons.map((r) => <div key={r.text}>{r.text} {r.bad ? <CircleAlert className="warn" /> : <Check className="good" />}</div>)}
+        </div>
+        {doubtful && <p className="hint">See it in person before you pay anything.</p>}
+        <div className="pair">
+          <button aria-pressed={l.review === "real"} onClick={() => onReview(l.review === "real" ? null : false)}>It's real</button>
+          <button aria-pressed={l.review === "fake"} onClick={() => onReview(l.review === "fake" ? null : true)}>It's fake</button>
+        </div>
+        <p className="hint">{!l.review ? "This is a guess. Your answer makes the next one better." : l.review === "fake" && !saved ? "Vibe learned from this and moved it to Hidden." : "Vibe learned from this."}</p>
+      </section>
 
       {saved && (
         <textarea aria-label="Your note" placeholder="Add a note" value={note} maxLength={2000} rows={2}

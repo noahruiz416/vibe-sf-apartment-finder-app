@@ -76,6 +76,20 @@ places that got cheaper.
 **Trends** shows the typical rent for each size day by day, and how the listings you saved have changed.
 It can only show days when Vibe collected listings, so set up daily updates to avoid gaps.
 
+## Fake listings
+
+Open a listing to see how likely it is to be real, and why. Sort by **Most suspicious** to see the
+doubtful ones first, or turn on **Hide likely fakes** in the filters.
+
+The score is a guess. It starts from what scams tend to look like: a rent far below typical that the post
+doesn't explain, a site where anyone can post, no photo, or talk of wiring money. It can't see inside the
+apartment or check who owns it, so always see a place before you pay.
+
+Press **It's real** or **It's fake** once you find out. Each answer retrains the model on your device, and
+it takes about six to change its mind about a type of listing, so one wrong answer does little harm. Fakes move to **Hidden**. **Settings** shows how
+many of your reviews the model gets right, before and after learning. Answers aren't shared between your
+iPhone and your computer.
+
 ## Email alerts
 
 The web app can email you when something good turns up. "Good" means the home:
@@ -83,7 +97,7 @@ The web app can email you when something good turns up. "Good" means the home:
 - matches your search,
 - is new, or cheaper than last time,
 - costs no more than what's typical for its size and area, and
-- isn't so cheap that it looks like a scam.
+- is probably real, according to the [fake detector](#fake-listings).
 
 To turn it on:
 

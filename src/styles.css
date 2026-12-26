@@ -93,6 +93,11 @@ option { color: light-dark(#000, #fff); background: var(--row); }
 .rows dd small { display: block; }
 .rows a span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .rows svg.lucide { width: 19px; color: var(--muted); }
+.rows svg.good { color: var(--good); } .rows svg.warn { color: var(--warn); }
+.trust > div { font-size: 15px; }
+.trust b { font-size: 17px; font-weight: 600; }
+.pair button { min-height: 44px; border-radius: 12px; font-size: 16px; background: var(--row); }
+.pair [aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .rows.actions button { color: var(--tint); }
 .rows .fold { display: block; padding: 0 16px; }
 .fold summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; list-style: none; }
