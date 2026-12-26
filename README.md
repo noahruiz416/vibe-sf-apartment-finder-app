@@ -121,7 +121,7 @@ this to your harness with the full path to this folder:
 | Rent.com | Mostly larger buildings |
 | Apartment List | Mostly larger buildings |
 | AvalonBay | AvalonBay and Equity Residential buildings |
-| Roomies | Rooms |
+| Roomies | Rooms. iPhone app only, because the site refuses the web app |
 | SpareRoom | Rooms, without exact locations |
 | DAHLIA | The city's income-restricted rentals |
 | RentCast | Optional, web app only. Needs a free API key |

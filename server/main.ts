@@ -30,7 +30,9 @@ globalThis.DOMParser = new JSDOM().window.DOMParser; // the sources parse HTML w
 
 const data = resolve(ROOT, process.env.VIBE_DATA_DIR || "data");
 const key = process.env.RENTCAST_API_KEY;
-const engine = new Engine(fileStorage(data), key ? [...SOURCES, rentcast(key)] : SOURCES);
+// Roomies answers the iPhone app but refuses Node with a bot check, which we respect.
+const sources = SOURCES.filter((s) => s.name !== "roomies");
+const engine = new Engine(fileStorage(data), key ? [...sources, rentcast(key)] : sources);
 
 async function body(request: IncomingMessage) {
   let text = "";
