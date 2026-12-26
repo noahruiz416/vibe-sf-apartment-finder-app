@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Props) {
-  const [editing, setEditing] = useState<Agent | "new" | null>(agents.length ? null : "new");
+  const [editing, setEditing] = useState<Agent | "new" | null>(null);
   const [reminder, setTime] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const old = editing === "new" ? null : editing;
@@ -57,15 +57,17 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Pr
               Vibe collects new listings the first time you open it each day. A reminder can prompt
               you; iPhone apps can't reliably download in the background.
             </p>
-            <label className="row">
-              <input type="checkbox" checked={reminder !== null}
-                onChange={(e) => changeReminder(e.target.checked ? "08:00" : null)} />
+            <div className="rows"><label>
               Remind me every day
+              <span className="row">
               {reminder !== null && (
                 <input type="time" aria-label="Reminder time" value={reminder}
                   onChange={(e) => e.target.value && changeReminder(e.target.value)} />
               )}
-            </label>
+              <input type="checkbox" className="switch" checked={reminder !== null}
+                onChange={(e) => changeReminder(e.target.checked ? "08:00" : null)} />
+              </span>
+            </label></div>
           </>
         ) : (
           <p>
@@ -115,7 +117,7 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onClose }: Pr
             </label>
             <div className="row">
               <button className="primary">Save agent</button>
-              {agents.length > 0 && <button type="button" onClick={() => setEditing(null)}>Cancel</button>}
+              <button type="button" onClick={() => setEditing(null)}>Cancel</button>
             </div>
           </form>
         ) : (

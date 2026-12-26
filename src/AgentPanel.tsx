@@ -1,3 +1,4 @@
+import { ArrowUp, MessageCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Agent, conversation, MAX_LISTINGS, type Message } from "./agents";
 import { api } from "./api";
@@ -5,13 +6,12 @@ import type { Listing } from "./engine/model";
 import { price } from "./format";
 
 interface Props {
-  /** Closing only hides the panel, so the conversation is still there next time. */
+  /** Hiding keeps the conversation for next time. */
   open: boolean;
   agents: Agent[];
   listings: Listing[];
   about: Listing | null;
   onClearAbout: () => void;
-  onClose: () => void;
   onSetUp: () => void;
 }
 interface Said {
@@ -26,7 +26,7 @@ interface Said {
 const ONE = ["Is this worth seeing? What would worry you?", "Is the rent fair for what it is?", "What should I ask the landlord?"];
 const MANY = ["Which three would you see first, and why?", "Which of these look like scams?", "Which is the best value?"];
 
-export function AgentPanel({ open, agents, listings, about, onClearAbout, onClose, onSetUp }: Props) {
+export function AgentPanel({ open, agents, listings, about, onClearAbout, onSetUp }: Props) {
   const [off, setOff] = useState<string[]>([]);
   const [thread, setThread] = useState<Said[]>([]);
   const [draft, setDraft] = useState("");
@@ -65,37 +65,39 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onClos
 
   return (
     <aside className="panel" hidden={!open} aria-label="Ask agents">
-      <div className="panel-head">
-        <h2>Ask agents</h2>
-        <button onClick={onClose}>Close</button>
-      </div>
-      <div className="panel-about">
+      <h1>Ask</h1>
+      {agents.length > 0 && <div className="panel-about">
         {about ? (
           <>
             <span>About {about.title}, {price(about)}</span>
-            <button onClick={onClearAbout}>Use my results</button>
+            <button className="link" onClick={onClearAbout}>Use my results</button>
           </>
         ) : (
           <span>
-            {count === 0 ? "No listings on screen to share." : `Sharing the first ${count} of your ${listings.length.toLocaleString("en-US")} results. Filter to change them.`}
+            {count === 0
+              ? "No homes to talk about. Try fewer filters."
+              : count < listings.length
+                ? `About the first ${count} of ${listings.length.toLocaleString("en-US")} homes in your list. Filter to change them.`
+                : count === 1 ? "About the home in your list" : `About the ${count} homes in your list`}
           </span>
         )}
-      </div>
+      </div>}
       {agents.length > 0 && (
-        <div className="panel-agents">
+        <div className="chips" role="group" aria-label="Agents to ask">
           {agents.map((a) => (
-            <label key={a.id}>
-              <input type="checkbox" checked={!off.includes(a.id)}
-                onChange={() => setOff(off.includes(a.id) ? off.filter((x) => x !== a.id) : [...off, a.id])} />
+            <button key={a.id} aria-pressed={!off.includes(a.id)}
+              onClick={() => setOff(off.includes(a.id) ? off.filter((x) => x !== a.id) : [...off, a.id])}>
               {a.name}
-            </label>
+            </button>
           ))}
         </div>
       )}
       <div className="thread" aria-live="polite">
         {agents.length === 0 ? (
-          <div className="starters">
-            <p>Connect an agent to get its opinion on these listings.</p>
+          <div className="empty">
+            <MessageCircle />
+            <h2>Get a second opinion</h2>
+            <p>Connect your own AI agent and ask it about the homes you're looking at.</p>
             <button className="primary" onClick={onSetUp}>Connect an agent</button>
           </div>
         ) : (
@@ -117,7 +119,7 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onClos
       </div>
       {agents.length > 0 && (
         <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(draft); }}>
-          <textarea aria-label="Message" rows={1} placeholder="Ask about these listings" value={draft}
+          <textarea aria-label="Message" rows={1} placeholder="Ask about these homes" value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -125,7 +127,7 @@ export function AgentPanel({ open, agents, listings, about, onClearAbout, onClos
                 ask(draft);
               }
             }} />
-          <button className="primary" disabled={busy || !draft.trim() || !chosen.length}>Send</button>
+          <button className="icon primary" aria-label="Send" disabled={busy || !draft.trim() || !chosen.length}><ArrowUp /></button>
         </form>
       )}
     </aside>

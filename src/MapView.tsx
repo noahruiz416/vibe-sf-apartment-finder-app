@@ -10,7 +10,8 @@ interface Props {
   selected: string | null;
   near: Point | null;
   picking: boolean;
-  onSelect: (id: string) => void;
+  /** Null when the empty map is tapped. */
+  onSelect: (id: string | null) => void;
   onPick: (point: Point) => void;
 }
 
@@ -43,16 +44,16 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
               icon: L.divIcon({
                 className: `pill${active ? " active" : ""}${l.status === "saved" ? " saved" : ""}`,
                 html: shortPrice(l),
-                iconSize: [48, 24],
+                iconSize: [52, 28],
               }),
               alt: `${l.title}, ${shortPrice(l)}`,
               zIndexOffset: active ? 1000 : 0,
             })
           : L.circleMarker([l.lat, l.lng], {
-              radius: 5,
+              radius: 4.5,
               weight: 1,
-              color: "#fff",
-              fillColor: color(l.status === "saved" ? "--accent" : "--ink"),
+              color: color("--bg"),
+              fillColor: color(l.status === "saved" ? "--tint" : "--ink"),
               fillOpacity: 0.8,
               bubblingMouseEvents: false,
             });
@@ -66,7 +67,7 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
   };
 
   useEffect(() => {
-    const m = L.map(box.current!, { preferCanvas: true }).setView([37.7625, -122.441], 12);
+    const m = L.map(box.current!, { preferCanvas: true, zoomControl: !L.Browser.mobile }).setView([37.7625, -122.441], 12);
     const Tiles = Capacitor.isNativePlatform() ? NativeTiles : L.TileLayer;
     new Tiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -76,7 +77,7 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
     layer.current = L.layerGroup().addTo(m);
     pin.current = L.layerGroup().addTo(m);
     m.on("moveend", draw);
-    m.on("click", (e) => latest.current.picking && latest.current.onPick(e.latlng));
+    m.on("click", (e) => (latest.current.picking ? latest.current.onPick(e.latlng) : latest.current.onSelect(null)));
     // The map is hidden behind the list on phones; re-measure when it appears.
     const observer = new ResizeObserver(() => m.invalidateSize());
     observer.observe(box.current!);
@@ -98,7 +99,7 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
     if (near)
       pin.current!.addLayer(
         L.marker(near, {
-          icon: L.divIcon({ className: "near", html: "★", iconSize: [30, 30] }),
+          icon: L.divIcon({ className: "near", html: "★", iconSize: [32, 32] }),
           alt: "Your place",
         }),
       );

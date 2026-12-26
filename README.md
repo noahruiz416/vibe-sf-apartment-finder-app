@@ -64,13 +64,13 @@ The iPhone app updates the first time you open it each day. iOS decides when an 
 background and often doesn't allow it, so Vibe doesn't rely on that. You can turn on a daily
 reminder in Settings.
 
-Both versions also have a **Refresh** button and refresh every 6 hours while open. The **New** tab shows
-homes that turned up in the last 24 hours.
+Both versions also have a refresh button next to the time of the last update, and refresh every 6 hours
+while open. **New** shows homes that turned up in the last 24 hours.
 
 ## Prices over time
 
-Vibe keeps every price a listing has had. Open **History** on a listing to see when it was found, when
-its price changed and when it disappeared, on each site it was on. Sort by **Biggest price drop** to find
+Vibe keeps every price a listing has had. Open a listing to see its history: when it was found, when
+its price changed and when it disappeared, on each site it was on. Sort by **Biggest drop** to find
 places that got cheaper.
 
 **Trends** shows the typical rent for each size day by day, and how the listings you saved have changed.
@@ -100,7 +100,7 @@ in `.env`. The iPhone app doesn't send email.
 
 ### Ask agents from Vibe
 
-Add an agent in Settings, then press **Ask agents** at the bottom of the screen or on a single listing. If you
+Add an agent in Settings, then open **Ask**, or press **Ask your agents** on a listing. If you
 add several, they all answer the same question.
 
 Vibe talks to anything with an OpenAI-style `POST /chat/completions` endpoint, which includes
@@ -165,7 +165,7 @@ These don't let apps collect their listings, and neither do Apartments.com, HotP
 Realtor.com, Homes.com, RentCafe or Zumper. Vibe doesn't try to get around that. You can still add
 anything you find there yourself:
 
-1. Press **Add** at the bottom of the screen. It has links that open Facebook, Reddit and Zillow with your rent and bedrooms
+1. Press **+** next to the settings gear. It has links that open Facebook, Reddit and Zillow with your rent and bedrooms
    filled in.
 2. Copy the link of a post you like, and its text if you can, and paste both.
 3. Vibe fills in the rent, size and location. Correct anything it got wrong, then save.

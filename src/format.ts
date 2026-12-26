@@ -21,8 +21,8 @@ export function size(l: Listing): string {
   if (l.kind === "room") parts.push("Private room");
   else if (l.beds_min === 0 && l.beds_max === 0) parts.push("Studio");
   else if (l.beds_min !== null)
-    parts.push(l.beds_max !== l.beds_min ? `${l.beds_min}–${l.beds_max} bd` : `${l.beds_min} bd`);
-  if (l.baths !== null) parts.push(`${l.baths} ba`);
+    parts.push(l.beds_max !== l.beds_min ? `${l.beds_min}–${l.beds_max} bed` : `${l.beds_min} bed`);
+  if (l.baths !== null) parts.push(`${l.baths} bath`);
   if (l.sqft !== null) parts.push(`${l.sqft.toLocaleString("en-US")} sq ft`);
   return parts.join(" · ");
 }
@@ -45,6 +45,15 @@ export function comparison(l: Listing): string | null {
   const where = `typical in ${l.median_scope} (${dollars(l.median_price)})`;
   if (percent < 3) return `About ${where}`;
   return `${percent}% ${l.vs_median < 0 ? "below" : "above"} ${where}`;
+}
+
+/** The comparison in a few words, or null when there's nothing worth saying. */
+export function verdict(l: Listing): { tone: "good" | "warn" | "muted"; text: string } | null {
+  if (l.vs_median === null) return null;
+  if (l.low_price) return { tone: "warn", text: "Suspiciously cheap" };
+  const percent = Math.round(Math.abs(l.vs_median) * 100);
+  if (percent < 3) return { tone: "muted", text: "Typical price" };
+  return l.vs_median < 0 ? { tone: "good", text: `${percent}% below typical` } : { tone: "muted", text: `${percent}% above typical` };
 }
 
 /** What happened to a home and when, across every site it was on. */

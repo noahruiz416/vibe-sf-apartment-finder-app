@@ -54,22 +54,24 @@ export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: 
   };
 
   return (
-    <Dialog title="Add a listing" onClose={onClose}>
+    <Dialog title="Add a listing" onClose={onClose}
+      footer={pasted && <button className="primary" form="add" disabled={saving}>{saving ? "Saving…" : "Save"}</button>}>
       <section>
         <p>Facebook, Reddit and Zillow don't let apps collect listings. Open your search there, then paste what you like here.</p>
-        <div className="row">
+        <div className="chips">
           {elsewhere(filters).map(([name, url]) => (
             <a key={name} className="button" href={url} target="_blank" rel="noopener noreferrer">{name}</a>
           ))}
         </div>
       </section>
       <section>
-        <form onSubmit={save}>
+        <form id="add" onSubmit={save}>
           <label>
             Link and text of the post
             <textarea rows={4} value={pasted} onChange={(e) => paste(e.target.value)}
               placeholder="Paste the link, and the text too if you can" />
           </label>
+          {pasted && <>
           <label>Link<input type="url" required value={post.url} onChange={(e) => change({ url: e.target.value })} /></label>
           <label>Title<input required maxLength={160} value={post.title} onChange={(e) => change({ title: e.target.value })} /></label>
           <div className="pair">
@@ -89,8 +91,8 @@ export function AddDialog({ shared, filters, neighborhoods, onAdded, onClose }: 
             <input list="hoods" value={post.place} onChange={(e) => change({ place: e.target.value })} />
             <datalist id="hoods">{neighborhoods.map((n) => <option key={n} value={n} />)}</datalist>
           </label>
+          </>}
           {error && <p className="banner" role="alert">{error}</p>}
-          <div><button className="primary" disabled={saving}>{saving ? "Saving…" : "Save listing"}</button></div>
         </form>
       </section>
     </Dialog>
