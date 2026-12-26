@@ -1,0 +1,7 @@
+{
+  "appId": "app.vibe.apartments",
+  "appName": "Vibe",
+  "webDir": "dist",
+  "ios": { "contentInset": "never", "backgroundColor": "#ffffff" },
+  "plugins": { "SystemBars": { "insetsHandling": "disable" } }
+}

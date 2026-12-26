@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { App as Native } from "@capacitor/app";
 import * as api from "./api";
+import { AgentPanel } from "./AgentPanel";
 import { ago } from "./format";
+import type { Agent } from "./agents";
 import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
+import { SettingsDialog } from "./SettingsDialog";
 
 const PAGE = 40;
 const NEAR_KEY = "vibe.near";
@@ -35,6 +39,10 @@ export function App() {
   const [showMap, setShowMap] = useState(false);
   const [more, setMore] = useState(false);
   const [version, setVersion] = useState(0);
+  const [settings, setSettings] = useState(false);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [about, setAbout] = useState<api.Listing | null>(null);
 
   const update = (patch: Partial<api.Filters>) => setFilters((f) => ({ ...f, ...patch }));
 
@@ -62,7 +70,15 @@ export function App() {
   }, [filters, near, version]);
 
   const loadMeta = useCallback(() => api.getMeta().then(setMeta).catch((e) => setError(e.message)), []);
-  useEffect(() => void loadMeta(), [loadMeta]);
+  const loadAgents = useCallback(() => api.getAgents().then(setAgents).catch((e) => setError(e.message)), []);
+  useEffect(() => {
+    const open = () => api.refreshIfOld().then(loadMeta).catch((e) => setError(e.message));
+    void open();
+    void loadAgents();
+    if (!api.onDevice) return;
+    const resumed = Native.addListener("resume", open);
+    return () => void resumed.then((handle) => handle.remove());
+  }, [loadMeta, loadAgents]);
 
   const refreshing = meta?.refreshing ?? false;
   useEffect(() => {
@@ -124,6 +140,8 @@ export function App() {
                 ? `Updated ${ago(meta.last_refresh)}${meta.new_homes !== null ? `, ${meta.new_homes} new` : ""}`
                 : ""}
           </span>
+          <button onClick={() => { setAbout(null); setAsking(true); }}>Ask agents</button>
+          <button onClick={() => setSettings(true)}>Settings</button>
           <button onClick={refresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh listings"}</button>
         </div>
       </header>
@@ -298,7 +316,8 @@ export function App() {
           )}
           {listings?.slice(0, shown).map((l) => (
             <ListingCard key={l.id} listing={l} selected={l.id === selected} labels={labels}
-              onSelect={() => select(l.id)} onMark={(status, note) => mark(l, status, note)} />
+              onSelect={() => select(l.id)}
+              onAsk={() => { setAbout(l); setAsking(true); }} onMark={(status, note) => mark(l, status, note)} />
           ))}
           {listings && listings.length > shown && (
             <button className="show-more" onClick={() => setShown(shown + PAGE)}>Show more</button>
@@ -307,6 +326,12 @@ export function App() {
         <MapView listings={listings ?? []} selected={selected} near={near} picking={picking}
           onSelect={select} onPick={(p) => { setNear({ lat: p.lat, lng: p.lng }); setPicking(false); }} />
       </main>
+      <AgentPanel open={asking} agents={agents} listings={about ? [about] : (listings ?? [])} about={about}
+          onClearAbout={() => setAbout(null)} onClose={() => setAsking(false)}
+          onSetUp={() => setSettings(true)} />
+      {settings && (
+        <SettingsDialog agents={agents} onAgentsChanged={loadAgents} onClose={() => setSettings(false)} />
+      )}
       <button className="switch" onClick={() => setShowMap(!showMap)}>
         {showMap ? "Show list" : "Show map"}
       </button>

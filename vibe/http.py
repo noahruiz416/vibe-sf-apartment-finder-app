@@ -1,4 +1,4 @@
-"""A polite HTTP client: identifies itself, spaces out requests, and gives up when refused."""
+"""HTTP client with a pause between requests to the same host. Stops on 401, 403 and 429."""
 
 from __future__ import annotations
 

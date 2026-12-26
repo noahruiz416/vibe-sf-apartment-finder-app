@@ -7,12 +7,13 @@ interface Props {
   selected: boolean;
   labels: Record<string, string>;
   onSelect: () => void;
+  onAsk: () => void;
   onMark: (status: Status, note: string) => void;
 }
 
 const KIND = { apartment: null, room: null, sublet: "Sublet", affordable: "Income-restricted" };
 
-export function ListingCard({ listing: l, selected, labels, onSelect, onMark }: Props) {
+export function ListingCard({ listing: l, selected, labels, onSelect, onAsk, onMark }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [note, setNote] = useState(l.mark_note);
   const [broken, setBroken] = useState(false);
@@ -91,6 +92,7 @@ export function ListingCard({ listing: l, selected, labels, onSelect, onMark }: 
           <button onClick={() => onMark(l.status === "hidden" ? null : "hidden", "")}>
             {l.status === "hidden" ? "Unhide" : "Hide"}
           </button>
+          <button onClick={onAsk}>Ask agents</button>
           <span className="offers">
             {l.offers.slice(0, 3).map((o) => (
               <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer">

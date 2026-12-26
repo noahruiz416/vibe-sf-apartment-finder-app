@@ -3,5 +3,6 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  build: { target: "safari16" }, // the oldest iOS the iPhone app supports
   server: { proxy: { "/api": "http://127.0.0.1:8000" } },
 });

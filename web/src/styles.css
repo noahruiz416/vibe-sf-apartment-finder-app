@@ -27,7 +27,7 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a { color: inherit; }
 
-.app { height: 100dvh; display: flex; flex-direction: column; }
+.app { height: 100dvh; display: flex; flex-direction: column; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 header { display: flex; align-items: center; gap: 20px; padding: 12px 20px; background: var(--paper); }
 h1 { font: 800 28px/1 "Bricolage Grotesque Variable", system-ui; letter-spacing: -0.03em; color: var(--accent); }
 header input { flex: 1; min-width: 0; max-width: 520px; }
@@ -88,8 +88,44 @@ textarea { width: 100%; min-height: 56px; padding: 8px; border: 1px solid var(--
 .near { display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--accent); font-size: 18px; border: 2px solid var(--accent); }
 .switch { display: none; }
 
+.panel {
+  position: fixed; inset: 0 0 0 auto; width: min(440px, 100%); z-index: 20;
+  display: flex; flex-direction: column; background: var(--paper);
+  border-left: 1px solid var(--line); box-shadow: 0 0 32px rgb(23 38 46 / 0.18);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.panel[hidden] { display: none; }
+.panel > * { padding: 12px 16px; }
+.panel h2, dialog h2 { margin: 0; font: 700 20px/1.2 "Bricolage Grotesque Variable", system-ui; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.panel-about { background: var(--fog); font-size: 14px; display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.panel-agents { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); }
+.panel-agents label, .row { display: flex; align-items: center; gap: 8px; }
+.thread { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.said { max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.said.user { align-self: flex-end; background: var(--ink); color: #fff; padding: 8px 12px; border-radius: 12px; }
+.said b { display: block; color: var(--accent); }
+.said.failed { color: var(--warn-ink); }
+.starters { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.starters button { white-space: normal; text-align: left; padding: 8px 12px; }
+.composer { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--line); }
+.composer textarea { min-height: 44px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+dialog { border: 0; border-radius: 14px; padding: 20px; width: min(560px, calc(100% - 24px)); max-height: 88dvh; color: inherit; overflow-y: auto; }
+dialog::backdrop { background: rgb(23 38 46 / 0.45); }
+dialog section { margin-top: 20px; display: grid; gap: 10px; }
+dialog h3 { font-size: 16px; }
+dialog code { background: var(--fog); padding: 2px 6px; border-radius: 4px; }
+dialog form { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+dialog form label { display: grid; gap: 4px; }
+.agent { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.agent span { min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 900px) {
-  header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
+  header { flex-wrap: wrap; gap: 8px 12px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; }
+  .status { flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; white-space: normal; }
+  .status > span { flex-basis: 100%; text-align: right; font-size: 13px; }
+  .status button { padding: 0 9px; font-size: 14px; }
   header input { order: 3; flex-basis: 100%; max-width: none; }
   .filters { flex-wrap: nowrap; overflow-x: auto; padding: 0 14px 10px; flex-shrink: 0; }
   .filters:has(.more) { flex-wrap: wrap; overflow-y: auto; max-height: 60dvh; }
@@ -99,8 +135,10 @@ textarea { width: 100%; min-height: 56px; padding: 8px; border: 1px solid var(--
   .map { display: none; }
   .show-map .map { display: block; }
   .show-map .list { display: none; }
-  .switch { display: block; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; min-height: 44px; padding: 0 20px; z-index: 10; }
+  .switch { display: block; position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; min-height: 44px; padding: 0 20px; z-index: 10; }
   button, select, input:not([type="checkbox"]) { min-height: 40px; }
+  /* iOS zooms the page when a focused field is under 16px */
+  input, select, textarea { font-size: 16px; }
 }
 @media (max-width: 520px) {
   .card { grid-template-columns: 1fr; }

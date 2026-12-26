@@ -1,4 +1,4 @@
-"""The one listing shape that every source is converted into."""
+"""The listing model. Every source returns these."""
 
 from __future__ import annotations
 

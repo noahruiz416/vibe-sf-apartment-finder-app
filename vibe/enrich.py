@@ -1,4 +1,4 @@
-"""Adds context no single source has: transit, incidents, price comparison, duplicates."""
+"""Fills in transit, incidents, price comparison and duplicate groups after a refresh."""
 
 from __future__ import annotations
 

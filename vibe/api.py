@@ -8,14 +8,14 @@ from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import agents, pipeline, search
 from . import db as store
-from . import pipeline, search
 from .config import ROOT, Settings
 from .models import KINDS
 from .sources import SOURCES
@@ -191,6 +191,56 @@ def mark(listing_id: str, body: Mark) -> dict:
         )
         store.set_mark(db, listing_id, body.status, body.note.strip())
     return {"ok": True}
+
+
+class Agent(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    url: str = Field(max_length=500)
+    model: str = Field(default="", max_length=200)
+    instructions: str = Field(default="", max_length=4000)
+    key: str | None = Field(default=None, max_length=500)
+
+
+class Message(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: str = Field(max_length=100_000)
+
+
+class Conversation(BaseModel):
+    messages: list[Message] = Field(min_length=1, max_length=100)
+
+
+AgentId = Annotated[str, Path(pattern=r"^[a-z0-9-]{1,40}$")]
+
+
+@app.get("/api/agents")
+def list_agents() -> list[dict]:
+    return agents.public(settings)
+
+
+@app.put("/api/agents/{agent_id}")
+def put_agent(agent_id: AgentId, body: Agent) -> dict:
+    try:
+        agents.put(settings, agent_id, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return {"ok": True}
+
+
+@app.delete("/api/agents/{agent_id}")
+def delete_agent(agent_id: AgentId) -> dict:
+    agents.delete(settings, agent_id)
+    return {"ok": True}
+
+
+@app.post("/api/agents/{agent_id}/chat")
+def chat(agent_id: AgentId, body: Conversation) -> dict:
+    try:
+        return {"reply": agents.chat(settings, agent_id, [m.model_dump() for m in body.messages])}
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(502, str(error)) from error
 
 
 @app.post("/api/refresh", status_code=202)

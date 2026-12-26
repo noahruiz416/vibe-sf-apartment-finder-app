@@ -1,6 +1,8 @@
+import { Capacitor } from "@capacitor/core";
 import L from "leaflet";
 import { useEffect, useRef } from "react";
 import type { Listing, Point } from "./api";
+import { NativeTiles } from "./engine/tiles";
 import { shortPrice } from "./format";
 
 interface Props {
@@ -65,7 +67,8 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
 
   useEffect(() => {
     const m = L.map(box.current!, { preferCanvas: true }).setView([37.7625, -122.441], 12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const Tiles = Capacitor.isNativePlatform() ? NativeTiles : L.TileLayer;
+    new Tiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);

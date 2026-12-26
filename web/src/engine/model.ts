@@ -1,0 +1,94 @@
+/** The listing model. Every source returns these. Mirrors vibe/models.py. */
+import type { Kind } from "../api";
+
+export interface Raw {
+  id: string;
+  source: string;
+  url: string;
+  title: string;
+  kind: Kind;
+  price_min: number | null;
+  price_max: number | null;
+  beds_min: number | null;
+  beds_max: number | null;
+  baths: number | null;
+  sqft: number | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  neighborhood: string | null;
+  image: string | null;
+  posted_at: string | null;
+  available: string | null;
+  pets: boolean | null;
+  amenities: string[];
+  description: string | null;
+  note: string | null;
+}
+
+/** A stored listing: what the source said, plus history and enrichment. */
+export interface Row extends Raw {
+  first_seen: string;
+  last_seen: string;
+  active: boolean;
+  previous_price: number | null;
+  group_id: string;
+  muni_m: number | null;
+  bart_m: number | null;
+  bart_name: string | null;
+  incidents: number | null;
+  incidents_pct: number | null;
+  median_price: number | null;
+  median_scope: string | null;
+  vs_median: number | null;
+}
+
+type Input = Partial<Omit<Raw, "id">> & { source: string; external_id: string; url: string; title: string };
+
+const isHttp = (url: string | null | undefined) => /^https?:\/\//.test(url ?? "");
+
+export function clean(text: string | null | undefined, limit: number): string | null {
+  const flat = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!flat) return null;
+  return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`;
+}
+
+/** Parse 2500, "$2,500" or "$2,500 - $3,000" (first number). */
+export function toInt(value: unknown): number | null {
+  if (typeof value === "number") return Math.trunc(value);
+  const match = /\d[\d,]*/.exec(typeof value === "string" ? value : "");
+  return match ? Number(match[0].replaceAll(",", "")) : null;
+}
+
+export function listing({ external_id, ...input }: Input): Raw {
+  // Links and images come from third parties and end up in href/src.
+  if (!isHttp(input.url)) throw new Error(`unsafe url ${input.url}`);
+  let price_min = input.price_min ?? null;
+  let price_max = input.price_max ?? price_min;
+  if (price_min !== null && price_min < 200) price_min = price_max = null; // "$1" placeholders
+  const beds_min = input.beds_min ?? null;
+  return {
+    source: input.source,
+    id: `${input.source}:${external_id}`,
+    url: input.url,
+    title: clean(input.title, 160) ?? "Untitled listing",
+    kind: input.kind ?? "apartment",
+    price_min,
+    price_max,
+    beds_min,
+    beds_max: input.beds_max ?? beds_min,
+    baths: input.baths ?? null,
+    sqft: input.sqft ?? null,
+    address: input.address ?? null,
+    lat: input.lat ?? null,
+    lng: input.lng ?? null,
+    neighborhood: input.neighborhood ?? null,
+    image: isHttp(input.image) ? input.image! : null,
+    posted_at: input.posted_at ?? null,
+    available: input.available ?? null,
+    pets: input.pets ?? null,
+    amenities: input.amenities ?? [],
+    description: clean(input.description, 600),
+    note: input.note ?? null,
+  };
+}

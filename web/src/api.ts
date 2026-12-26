@@ -1,3 +1,7 @@
+import { Capacitor } from "@capacitor/core";
+import type { Agent, AgentInput, Message } from "./agents";
+import type { Engine } from "./engine";
+
 export type Kind = "apartment" | "room" | "sublet" | "affordable";
 export type Status = "saved" | "hidden" | null;
 export type Point = { lat: number; lng: number };
@@ -127,7 +131,23 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 
-export function getListings(filters: Filters, near: Point | null, signal: AbortSignal) {
+const send = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** On the iPhone the app does everything itself. In a browser it asks the Python server. */
+export const onDevice = Capacitor.isNativePlatform() || import.meta.env.VITE_ON_DEVICE === "1";
+let engine: Promise<Engine> | null = null;
+const local = () => (engine ??= import("./engine").then(({ Engine }) => new Engine()));
+
+export async function getListings(filters: Filters, near: Point | null, signal: AbortSignal) {
+  if (onDevice) {
+    const result = await (await local()).getListings(filters, near);
+    signal.throwIfAborted();
+    return result;
+  }
   const params = toQuery(filters);
   if (near) {
     params.set("lat", String(near.lat));
@@ -138,11 +158,30 @@ export function getListings(filters: Filters, near: Point | null, signal: AbortS
   return request<{ total: number; listings: Listing[] }>(`/api/listings?${params}`, { signal });
 }
 
-export const getMeta = () => request<Meta>("/api/meta");
-export const startRefresh = () => request("/api/refresh", { method: "POST" });
-export const setMark = (id: string, status: Status, note: string) =>
-  request(`/api/marks/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status, note }),
-  });
+export const getMeta = async (): Promise<Meta> =>
+  onDevice ? (await local()).getMeta() : request("/api/meta");
+
+export const startRefresh = async (): Promise<unknown> =>
+  onDevice ? (await local()).startRefresh() : request("/api/refresh", { method: "POST" });
+
+/** On the phone, refresh when the data is from yesterday. The server does this by itself. */
+export const refreshIfOld = async () => (onDevice ? (await local()).refreshIfOld() : false);
+
+export const setMark = async (id: string, status: Status, note: string): Promise<unknown> =>
+  onDevice
+    ? (await local()).setMark(id, status, note)
+    : request(`/api/marks/${encodeURIComponent(id)}`, send("PUT", { status, note }));
+
+export const getAgents = async (): Promise<Agent[]> =>
+  onDevice ? (await local()).agents.list() : request("/api/agents");
+
+export const putAgent = async (id: string, agent: AgentInput): Promise<unknown> =>
+  onDevice ? (await local()).agents.put(id, agent) : request(`/api/agents/${id}`, send("PUT", agent));
+
+export const deleteAgent = async (id: string): Promise<unknown> =>
+  onDevice ? (await local()).agents.remove(id) : request(`/api/agents/${id}`, { method: "DELETE" });
+
+export const askAgent = async (id: string, messages: Message[]): Promise<string> =>
+  onDevice
+    ? (await local()).agents.chat(id, messages)
+    : (await request<{ reply: string }>(`/api/agents/${id}/chat`, send("POST", { messages }))).reply;
