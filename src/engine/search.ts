@@ -40,9 +40,10 @@ const FEATURES: Record<string, RegExp> = {
   // "Unfurnished" has no word break before "f".
   furnished: /\bfurnished\b/,
 };
-/** Features that a post says it lacks. Every home has parking on the street, so that does not count either. `plain` writes it as "st". */
-const WITHOUT = /\b(no|not|without) ((off|on)[- ]?(st|site) |garage |private |in[- ]?unit |in[- ]home )*(parking|garage|laundry|washer|w\/d|dishwasher|balcony|patio|backyard|furnished)\b|\b(off[- ])?st parking\b/g;
-const offered = (text: string) => text.replace(WITHOUT, (found) => (found.startsWith("off") ? found : ""));
+/** Features that a post says it lacks. Every home has parking on the street, so that does not count either. */
+const WITHOUT = /\b(or )?(no|not|without) ((off|on)[- ]?(st|street|site) |garage |private |assigned |dedicated |in[- ]?unit |in[- ]home )*(parking|garage|laundry|washer|w\/d|dishwasher|balcony|patio|backyard|furnished)\b|\b(off[- ])?street parking\b/gi;
+/** "Off-street parking" and "with or without parking" stay. */
+const offered = (text: string) => text.replace(WITHOUT, (found) => (/^o(ff|r )/i.test(found) ? found : ""));
 
 /** The best copy, with its gaps filled from the others. Sorts `members` best first. */
 function merged(members: Row[]): Row {
@@ -167,15 +168,14 @@ function matches(home: Listing, f: Filters): boolean {
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {
-    const text = plain([home.title, home.address, home.neighborhood, home.description, ...home.amenities]
-      .filter(Boolean)
-      .join(", "));
-    const has = f.feature.length ? offered(text) : "";
+    const all = [home.title, home.address, home.neighborhood, home.description, ...home.amenities].filter(Boolean).join(", ");
+    const text = plain(all);
+    const has = f.feature.length ? plain(offered(all)) : ""; // in this order, because "Folsom St parking" is not on the street
     if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(has)))) return false;
     // Punctuation separates words, as in "Mission, laundry"
     const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
-    const says = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
-    if (!words.every(says)) return false;
+    const found = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
+    if (!words.every(found)) return false;
   }
   return true;
 }

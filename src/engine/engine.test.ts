@@ -204,7 +204,7 @@ test("a feature that a post says it lacks does not count", async () => {
     ["The flat is not furnished.", "furnished", false], ["Fully furnished.", "furnished", true], ["Spot furnished", "furnished", true],
     ["Sorry, no parking.", "parking", false], ["Easy street parking", "parking", false], ["No off-street parking", "parking", false],
     ["Off street parking for $200", "parking", true], ["Garage, or street parking", "parking", true],
-    ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["Laundry in unit, no dishwasher", "laundry", true], ["Laundry in unit, no dishwasher", "dishwasher", false],
+    ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["With or without parking", "parking", true], ["Folsom St parking included", "parking", true], ["No assigned parking", "parking", false], ["Laundry in unit, no dishwasher", "laundry", true], ["Laundry in unit, no dishwasher", "dishwasher", false],
   ];
   for (const [text, feature, expected] of cases) expect([text, feature, await says(text, feature)]).toEqual([text, feature, expected]);
 });
