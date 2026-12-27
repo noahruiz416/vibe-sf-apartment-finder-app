@@ -37,7 +37,8 @@ function placeOf(text: string, neighborhoods: string[]): string {
 }
 
 export function readPost(text: string, neighborhoods: string[]): Post {
-  const url = /https?:\/\/[^\s<>"]+/.exec(text)?.[0] ?? "";
+  // Punctuation after a link belongs to the sentence, or to Reddit's [text](link)
+  const url = /https?:\/\/[^\s<>"]+/.exec(text)?.[0].replace(/[.,;:!?\])]+$/, "") ?? "";
   const words = text.replace(/https?:\/\/[^\s<>"]+/g, "").trim();
   return {
     url,
