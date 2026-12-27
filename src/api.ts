@@ -11,6 +11,7 @@ async function call(method: string, args: unknown[]) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(args),
+    keepalive: method === "setMark", // a note is saved as the page closes, which would cancel the request
   }).catch(() => { throw new Error("Vibe isn't running on this computer. Start it with npm start"); });
   const { result, error } = await response.json().catch(() => ({ error: "Vibe's server isn't answering" }));
   if (error) throw new Error(error);
