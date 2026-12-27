@@ -42,6 +42,9 @@ const MEASURE = /^([./]\d|,\d{3}\b|\+| ?%| ?-?(am|pm|mos?|months?|weeks?|wks?|ye
 /** The same for small numbers only: "May 1 - 2 large bedrooms" counts, but "Dec 20 - 27 room in the Mission" does not. */
 const PART = /^ ?-?([a-z]+ ){0,2}(bed|bd|br\b|ba\b|bath|room|stor(y|ies)|level|unit|parking|housemate|(car|pet|cat|dog)s?\b)/i;
 
+/** What comes before dates for seeing the home, as in "Open house Sat and Sun, Jan 3 - 4". */
+const VISIT = /\b(open house|showing|viewing|tour)s?([\s,:&(–-]|\b(on|from|this|and|(mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b)*$/i;
+
 /** True for stays under four weeks, such as "December 17 - 24", "7 nights only" or "3-week sublet". */
 export function shortStay(text: string): boolean {
   if (/\b([1-9]|1\d|2[0-7]) (nights?|days) only\b|\b(one|two|three|[1-3])[ -]weeks? (holiday |summer |winter )?(sublet|sublease|stay|rental)\b/i.test(text)) return true;
@@ -51,10 +54,11 @@ export function shortStay(text: string): boolean {
     const rest = text.slice(index! + found.length);
     return Boolean(month) || !(MEASURE.test(rest) || (Number(day) <= 6 && PART.test(rest)));
   };
+  const isStay = ({ index }: RegExpMatchArray) => !VISIT.test(text.slice(0, index));
   const ranges = [
-    ...[...text.matchAll(MONTH_FIRST)].filter(isDate).map(([, m1, d1, m2, d2]) => nights(index(m1), d1, index(m2 ?? m1), d2)),
-    ...[...text.matchAll(DAY_FIRST)].map(([, d1, m1, d2, m2]) => nights(index(m1 ?? m2), d1, index(m2), d2)),
-    ...[...text.matchAll(NUMBERS)].map(([, m1, d1, m2, d2]) => nights(Number(m1), d1, Number(m2), d2)),
+    ...[...text.matchAll(MONTH_FIRST)].filter(isStay).filter(isDate).map(([, m1, d1, m2, d2]) => nights(index(m1), d1, index(m2 ?? m1), d2)),
+    ...[...text.matchAll(DAY_FIRST)].filter(isStay).map(([, d1, m1, d2, m2]) => nights(index(m1 ?? m2), d1, index(m2), d2)),
+    ...[...text.matchAll(NUMBERS)].filter(isStay).map(([, m1, d1, m2, d2]) => nights(Number(m1), d1, Number(m2), d2)),
   ];
   return ranges.some((n) => n > 0 && n < 28);
 }
