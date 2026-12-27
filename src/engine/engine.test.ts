@@ -263,9 +263,52 @@ test("a feature that a post says it lacks does not count", async () => {
     ["The flat is not furnished.", "furnished", false], ["Fully furnished.", "furnished", true], ["Spot furnished", "furnished", true],
     ["Sorry, no parking.", "parking", false], ["Easy street parking", "parking", false], ["No off-street parking", "parking", false],
     ["Off street parking for $200", "parking", true], ["Garage, or street parking", "parking", true],
-    ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["With or without parking", "parking", true], ["Folsom St parking included", "parking", true], ["No assigned parking", "parking", false], ["Laundry in unit, no dishwasher", "laundry", true], ["Laundry in unit, no dishwasher", "dishwasher", false],
+    ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["With or without parking", "parking", true], ["Folsom St parking included", "parking", true], ["No assigned parking", "parking", false],
+    ["Parking not included.", "parking", false], ["Parking is not available", "parking", false], ["Off-street parking isn't included in the rent.", "parking", false], ["Rent does not include parking.", "parking", false], ["Parking: none", "parking", false],
+    ["Parking not included, but available for $200", "parking", true], ["Parking not included in rent ($200/mo)", "parking", true], ["Pets not included in rent, parking is", "parking", true], ["Parking included, water not included", "parking", true], ["No parking available", "parking", false], ["Parking not included, available May 1", "parking", false], ["Parking not included but easy street parking", "parking", false], ["Parking not included, available for $200", "parking", true],
+    ["In-unit laundry not available", "laundry", false], ["Washer/dryer in unit not included", "laundry", false], ["Utilities not included, laundry in unit", "laundry", true], ["Laundry not in unit", "laundry", false],
+    ["Furnished: no", "furnished", false], ["The room isn't furnished", "furnished", false], ["Furnished, utilities not included", "furnished", true], ["Laundry in unit, no dishwasher", "laundry", true], ["Laundry in unit, no dishwasher", "dishwasher", false],
   ];
   for (const [text, feature, expected] of cases) expect([text, feature, await says(text, feature)]).toEqual([text, feature, expected]);
+});
+
+test("a site that refuses gets no more requests in that search, and the others go on", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  /** Which requests each site gets when `first` refuses the one that ends with `at`. */
+  const search = async (at: string, status = 429) => {
+    const asked: string[] = [];
+    let again = false;
+    let made = 0;
+    const client = new Client(0, async (url, options) => {
+      if (!url.includes(".test/")) return openData(url, options);
+      asked.push(url.slice(8));
+      return { status: again && url === `https://first.test/${at}` ? status : 200, url, text: PAGE };
+    });
+    const site = (name: string): Source => ({
+      name, label: name,
+      fetch: (c) => paginate(c, (n) => `https://${name}.test/page${n}`, 2, () => ({
+        ...emptyResult(),
+        listings: [make(name, `${++made}`, { title: `${name} ${made}`, price_min: 3000 + made, url: `https://${name}.test/home${made}` }), ...(again ? [] : [make(name, "gone", { title: "Gone", price_min: 2000, url: `https://${name}.test/gone` })])],
+      })),
+      flagged: async (c, url) => { await c.text(url); return null; },
+      details: async (c, url) => { await c.text(url); return {}; },
+    });
+    const engine = new Engine(memory(), [site("first"), site("second")], () => client);
+    await engine.refresh();
+    again = true;
+    asked.length = 0;
+    await engine.refresh();
+    const mine = asked.filter((url) => url.startsWith("first"));
+    expect(asked.filter((url) => /^second.test\/home/.test(url)).length).toBeGreaterThan(0);
+    const { ok, message, count } = (await engine.getMeta()).sources[0];
+    return { last: mine.at(-1), refusals: mine.filter((url) => url.endsWith(`/${at}`)).length, ok, count: count > 0, message };
+  };
+  for (const at of ["page2", "gone"])
+    for (const status of at === "page2" ? [401, 403, 429] : [403])
+      expect(await search(at, status)).toEqual({ last: `first.test/${at}`, refusals: 1, ok: true, count: true, message: expect.stringContaining(`first.test refused the request (HTTP ${status})`) });
+  // Any other failure of a page does not end the search
+  expect((await search("page2", 404)).last).not.toBe("first.test/page2");
+  vi.restoreAllMocks();
 });
 
 test("a failing later page keeps earlier ones", async () => {

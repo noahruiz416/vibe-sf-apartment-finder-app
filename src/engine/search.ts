@@ -40,10 +40,19 @@ const FEATURES: Record<string, RegExp> = {
   // "Unfurnished" has no word break before "f".
   furnished: /\bfurnished\b/,
 };
+const THING = "(?:parking|garage|laundry|washer(?: ?/ ?| and | & )dryer|washer|w/d|dishwasher|balcony|patio|backyard|furnished)";
+const SORT = "(?:(?:off|on)[- ]?(?:st|street|site) |garage |private |assigned |dedicated |in[- ]?unit |in[- ]home )*";
+/** "Not included, but available for $200" is still an offer. */
+const FOR_A_FEE = "(?!(?: in (?:the )?(?:rent|price))?[ ,;:(-]*(?:(?:but|however)[ ,]*(?:it is |can be )?(?:available|added)|available (?:for (?!move)|at |separately|on request)|extra|optional|\\$\\d))";
 /** Features that a post says it lacks. Every home has parking on the street, so that does not count either. */
-const WITHOUT = /\b(or )?(no|not|without) ((off|on)[- ]?(st|street|site) |garage |private |assigned |dedicated |in[- ]?unit |in[- ]home )*(parking|garage|laundry|washer|w\/d|dishwasher|balcony|patio|backyard|furnished)\b|\b(off[- ])?street parking\b/gi;
+const WITHOUT = new RegExp([
+  `\\b(?:does not|doesn['’]?t|not) includ(?:e|ing) ${SORT}${THING}\\b${FOR_A_FEE}`,
+  `\\b${SORT}${THING}(?: in[- ]?unit| spaces?| spots?)?(?:: ?(?:no|none|not included|not available)\\b|(?: is| are)? not (?:included|available|provided|offered)\\b| (?:is|are)n['’]?t (?:included|available|provided|offered)\\b)${FOR_A_FEE}`,
+  `\\b(?:or )?(?:no|not|without|isn['’]?t) ${SORT}${THING}\\b`,
+  "\\b(?:off[- ])?street parking\\b",
+].join("|"), "gi");
 /** "Off-street parking" and "with or without parking" stay. */
-const offered = (text: string) => text.replace(WITHOUT, (found) => (/^o(ff|r )/i.test(found) ? found : ""));
+const offered = (text: string) => text.replace(WITHOUT, (found) => (/^(or |off[- ]street parking$)/i.test(found) ? found : ""));
 
 /** The best copy, with its gaps filled from the others. Sorts `members` best first. */
 function merged(members: Row[]): Row {
