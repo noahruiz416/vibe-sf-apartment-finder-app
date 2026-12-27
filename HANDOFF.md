@@ -19,8 +19,7 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 1. Review `claude/sharp-maxwell-ig09au` and open a pull request, which also compiles the iPhone app.
 2. The owner publishes the first release.
 3. Ask the owner whether `tmp-simulator-check` can be deleted. It appears to be a temporary branch for running the app in a simulator, and it has one commit that is not in `main`.
-4. Decide what "stops if the site refuses" in the README means for HTTP 429. The client in `http.ts` waits 4 and then 16 seconds and tries twice more, while 401 and 403 end the search at once.
-5. Decide whether a refresh may start again every 10 minutes when more than half of the sites failed. The web app does this so that a lost connection recovers quickly, but it also applies when the sites refuse.
+4. Decide whether listings may still be opened after the same site refused a page of its results. Vibe keeps the earlier pages and then starts to open individual listings, which it stops at the first refusal.
 
 ## Good to know
 
@@ -33,6 +32,8 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 - Roomies works only in the iPhone app, because the site refuses requests from the web app.
 
 ## Log
+
+**2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Reviewed the audit below and corrected what it left. The README says that Vibe stops when a site refuses, but HTTP 429 was tried three times and the web app started a refresh every 10 minutes if more than half of the sites refused. Both are fixed, while lost connections are still tried again soon. The short-stay check read "Jan 1 - 6 mo lease" and "May 1 - 2nd floor" as short stays and had stopped recognizing "Dec 20 - Jan 2 room", and the parking filter dropped "with or without parking". A regular expression that iOS before 16.4 cannot parse was also replaced. `npm test` (67 tests) and `npm run build` passed. In Chromium, photos, map tiles, saves and the agent chat worked in the production build and the dev server, pages of other origins and a rebound host name could not change data, and 630 random steps through the sheets and the browser history found no fault. The live tests were not run, because no request or parsing code of a source changed, and the iPhone build was not run.
 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Audited the engine, the server and the interface, and fixed what could be reproduced. Engine: titles such as "Available May 1 - 2 bedroom" were read as short stays, weekly prices and short stays lowered the typical rent, "not furnished" and "no parking" matched their filters, homes opened during a refresh skipped the one-second pause, and listing text could close the block that marks it as untrusted for agents. Web app: photo hosts received the search in the referrer, errors were hidden behind an open listing, and a note was lost if the page closed right after typing. `npm test` (63 tests), `npm run build` and a Playwright check on phone and desktop sizes with fictional listings passed. The live tests were not run, because no source changed, and the iPhone build was not run.
 
