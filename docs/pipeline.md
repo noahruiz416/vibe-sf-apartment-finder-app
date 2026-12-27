@@ -27,6 +27,10 @@ All sites are queried in parallel. Each site receives one request at a time, wit
 The slowest site therefore determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
 or a site whose listings are opened individually.
 
+A request that a site refuses (HTTP 401, 403 or 429) is not repeated, and the site is asked again only when the next
+refresh is due. Requests that fail for another reason, such as a lost connection, are tried three times. If more than half
+of the sites fail for such a reason, the web app starts another refresh within 10 minutes.
+
 Each site has its own file, which converts its pages into a common structure, `Raw` in
 [`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not
 affect the others. Craigslist posts that do not offer a home, such as parking spaces, offices and requests for housing, are

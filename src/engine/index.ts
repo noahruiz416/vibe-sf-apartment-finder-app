@@ -65,7 +65,7 @@ export class Engine {
       this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
     }
     const last_refresh = this.sources.map((s) => (state.runs[s.name]?.ok ? state.runs[s.name].finished_at : "")).sort().at(-1) || null;
-    // When most sites failed, the connection was probably bad, so another attempt is allowed immediately.
+    // When most sites failed, you may try again immediately.
     const failed = this.sources.filter((s) => state.runs[s.name]?.ok === false).length;
     const age = last_refresh && failed <= this.sources.length / 2 ? Date.now() - Date.parse(last_refresh) : Infinity;
     return { ...this.view!, last_refresh, age };
@@ -193,11 +193,15 @@ export class Engine {
     this.begin();
   }
 
-  /** Refreshes when it is a new day or 6 hours have passed. */
+  /** Refreshes when it is a new day, 6 hours have passed, or most sites could not be reached the last time. */
   async refreshIfOld() {
-    const { last_refresh, age } = await this.load();
-    const today = last_refresh && new Date(last_refresh).toDateString() === new Date().toDateString();
-    if (!this.running && (!today || age >= REFRESH_AFTER)) this.begin();
+    const { state } = await this.load();
+    // A refusal counts as an answer, because asking again soon would ignore it. A lost connection does not.
+    const answers = this.sources.map((s) => state.runs[s.name]).filter(Boolean).map((run) => run.refused_at ?? (run.ok ? run.finished_at : ""));
+    const last = answers.filter(Boolean).sort().at(-1);
+    const today = last && new Date(last).toDateString() === new Date().toDateString();
+    const lost = answers.filter((at) => !at).length > this.sources.length / 2;
+    if (!this.running && (!today || lost || Date.now() - Date.parse(last) >= REFRESH_AFTER)) this.begin();
   }
 
   private begin() {

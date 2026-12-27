@@ -7,7 +7,7 @@ import { asText } from "../share";
 import { Buildings } from "./buildings";
 import { Neighborhoods } from "./geo";
 import { askCity, geocode, locate } from "./geocode";
-import { Client, type Transport } from "./http";
+import { Client, HttpError, type Transport } from "./http";
 import { Engine } from "./index";
 import { bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
@@ -82,6 +82,65 @@ test("refreshes on a new day but not twice in a row", async () => {
   await engine.refreshIfOld();
   expect((await engine.getMeta()).refreshing).toBe(true);
   vi.useRealTimers();
+});
+
+test("a site that refuses is not asked again, but one that is down is", async () => {
+  const asked = async (status: number) => {
+    let times = 0;
+    const client = new Client(0, async (url) => { times++; return { status, url, text: "" }; });
+    await expect(client.text("https://x.test/")).rejects.toThrow(`HTTP ${status}`);
+    return times;
+  };
+  for (const status of [401, 403, 429]) expect([status, await asked(status)]).toEqual([status, 1]);
+  expect(await asked(503)).toBe(3);
+});
+
+test("sites that refuse are left alone until the next refresh is due, but a lost connection is not", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 2, 8, 0) });
+  const lost = () => { throw new Error("offline"); };
+  const no = () => { throw new HttpError(403, "x.test"); };
+  const home = (name: string) => [make(name, "1")];
+  /** Whether the check that follows 10 minutes after a refresh starts another one, and the one after 6 hours. */
+  const again = async (outcomes: ((name: string) => Raw[])[], before: ((name: string) => Raw[])[] | null) => {
+    vi.setSystemTime(new Date(2030, 0, 2, 8, 0));
+    let now = before ?? outcomes;
+    const storage = memory();
+    const engine = engineWith(outcomes.map((_, i) => source(`s${i}`, () => now[i](`s${i}`))), storage);
+    await engine.refresh().catch(() => {});
+    if (before) {
+      now = outcomes;
+      vi.setSystemTime(new Date(2030, 0, 2, 14, 30));
+      await engine.refresh().catch(() => {});
+    }
+    const last = Date.now();
+    const starts = async (minutes: number) => {
+      vi.setSystemTime(last + minutes * 60_000);
+      const next = engineWith(outcomes.map((_, i) => source(`s${i}`, () => home(`s${i}`))), storage); // as after a restart
+      await next.refreshIfOld();
+      return (await next.getMeta()).refreshing;
+    };
+    return [await starts(10), await starts(361)];
+  };
+  for (const before of [null, [home, home, home]]) {
+    expect(await again([home, no, no], before)).toEqual([false, true]);
+    expect(await again([no, no, no], before)).toEqual([false, true]);
+    expect((await again([home, lost, lost], before))[0]).toBe(true);
+    expect((await again([lost, lost, lost], before))[0]).toBe(true);
+  }
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test("when every site refuses, the listings and the time of the last update stay", async () => {
+  let refuse = false;
+  const engine = engineWith([{ name: "a", label: "", fetch: async () => { if (refuse) throw new HttpError(429, "x.test"); return { ...emptyResult(), listings: [make("a", "1")] }; } }]);
+  await engine.refresh();
+  const before = (await engine.getMeta()).last_refresh;
+  refuse = true;
+  await expect(engine.refresh()).rejects.toThrow("refused");
+  expect((await engine.getMeta()).last_refresh).toBe(before);
+  expect(await engine.getListings(EMPTY, null)).toHaveLength(1);
 });
 
 test("new homes are the ones that arrive after a source's first import", async () => {
@@ -547,6 +606,7 @@ test("a failed refresh says so and does not make you wait to try again", async (
 
 test("property managers all failing is a failure, not an empty result", async () => {
   await expect(appfolio.fetch(new Client(0, async () => { throw new Error("offline"); }))).rejects.toThrow("offline");
+  await expect(appfolio.fetch(new Client(0, async (url) => ({ status: 403, url, text: "" })))).rejects.toThrow(HttpError);
 }, 20_000);
 
 test("agents keep their key when the address gains a slash, and pass on what went wrong", async () => {

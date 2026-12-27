@@ -3,7 +3,7 @@ import { collect } from "./collect";
 import { enrich } from "./enrich";
 import { type LatLng, Neighborhoods, PointGrid } from "./geo";
 import { locate } from "./geocode";
-import type { Client } from "./http";
+import { type Client, refused } from "./http";
 import { type Details, fill, historyOf, type Row, type Trend } from "./model";
 import { OpenData } from "./opendata";
 import { evidence, type Marks, spread, spreadMarks } from "./search";
@@ -24,6 +24,8 @@ export interface Run {
   message: string;
   /** The first of the failures in a row, if the last run failed. */
   failing_since?: string;
+  /** Set if the site refused, unless it has answered since. */
+  refused_at?: string;
 }
 export interface State {
   rows: Row[];
@@ -71,8 +73,22 @@ export async function refresh(
     data.buildings(),
     collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done),
   ]);
-  // If nothing answered we are offline. Change nothing, so opening the app tries again.
-  if (results.every((r) => r instanceof Error)) throw new Error("Couldn't reach any site. Check your internet connection");
+  if (results.every((r) => r instanceof Error)) {
+    // If nothing answered we are offline. Change nothing, so opening the app tries again.
+    if (results.filter(refused).length < results.length / 2) throw new Error("Couldn't reach any site. Check your internet connection");
+    // A refusal is an answer. Remember only that, so that the next search waits its turn.
+    await inTurn(async () => {
+      const { state } = await load();
+      const refused_at = new Date().toISOString();
+      const runs = { ...state.runs };
+      results.forEach((error, i) => {
+        const { name } = sources[i];
+        if (refused(error)) runs[name] = { ...(runs[name] ?? { finished_at: refused_at, ok: false, found: 0, message: message(error) }), refused_at };
+      });
+      await storage.write("state", { ...state, runs });
+    });
+    throw new Error("The sites refused the search, so Vibe will wait before the next one");
+  }
   if (shapes instanceof Error) throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes");
 
   // 2. Place
@@ -100,7 +116,7 @@ export async function refresh(
         const last = runs[name];
         const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
         expire(rows, name, failing_since, now);
-        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since };
+        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...(refused(error) && { refused_at: finished_at }) };
       }
     });
     for (const id of Object.keys(fates)) if (rows.has(id)) rows.set(id, { ...rows.get(id)!, active: false });
