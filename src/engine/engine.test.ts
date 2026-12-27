@@ -587,6 +587,16 @@ test("coming back after a week, one bad search removes nothing", () => {
   expect([...rows.values()].filter((r) => r.active)).toHaveLength(1);
 });
 
+test("a home without coordinates takes the place of its other copy", async () => {
+  const engine = engineWith([
+    source("appfolio", () => [make("appfolio", "1", { lat: null, lng: null })]),
+    source("rentable", () => [make("rentable", "1")]),
+  ]);
+  await engine.refresh();
+  const homes = await engine.getListings({ ...EMPTY, neighborhood: ["Testville"] }, { lat: 37.75, lng: -122.42 });
+  expect(homes.map((h) => [h.id, h.offers.length, h.lat, h.bart_name, h.miles])).toEqual([["appfolio:1", 2, 37.75, "24th St Mission", 0]]);
+});
+
 test("two units in one building are two homes", async () => {
   const unit = (id: string, address: string, source = "appfolio") => make(source, id, { address: `${address}, San Francisco`, title: "Remodeled one bedroom" });
   const engine = engineWith([

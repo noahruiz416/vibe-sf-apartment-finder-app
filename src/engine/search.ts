@@ -28,7 +28,9 @@ const PREFERENCE = [
   "dahlia", "appfolio", "rentsfnow", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
   "craigslist", "added", "rentcast",
 ];
-const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations"] as const;
+const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations", "neighborhood"] as const;
+/** These describe one point, so they are taken together. */
+const PLACE = ["lat", "lng", "neighborhood", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct"] as const;
 const FEATURES: Record<string, RegExp> = {
   laundry:
     /in[- ]?unit (laundry|washer|w\/?d)|(laundry|washer.{0,12}dryer|w\/d) in[- ]?(the )?unit|in[- ]home (laundry|washer)/,
@@ -50,6 +52,8 @@ function merged(members: Row[]): Row {
   const home: Row = { ...members[0], history: historyOf(members[0]) };
   for (const other of members.slice(1))
     for (const key of FILL) if ((home[key] ?? null) === null) Object.assign(home, { [key]: other[key] });
+  const placed = home.lat === null && members.find((m) => m.lat !== null);
+  if (placed) for (const key of PLACE) Object.assign(home, { [key]: placed[key] });
   for (const key of FILL) home[key] ??= null; // it may be older than the newest fields
   home.amenities = [...new Set(members.flatMap((m) => m.amenities))];
   return monthly(home);
