@@ -19,8 +19,9 @@ export const notHome = (title: string, beds: number | null) =>
 /** How many months' worth of `price` make up a month, if the text says that it covers a week or a night. */
 export function perMonth(price: number, text: string): { times: number; unit: string } | null {
   const amount = `\\$? ?${price < 1000 ? price : `${Math.floor(price / 1000)},?${String(price % 1000).padStart(3, "0")}`}(?:\\.00)?(?: ?(?:\\+|plus) ?tax)?`;
+  // No lookbehind: iOS before 16.4 cannot parse it
   const says = (unit: string, often: string) =>
-    new RegExp(`(?<![\\d,])${amount} ?(?:/|per |a |each |every )? ?(?:${unit}|${often})\\b|\\b${often}\\b[^\\d.]{0,30}${amount}(?!\\d)`, "i").test(text);
+    new RegExp(`(?:^|[^\\d,])${amount} ?(?:/|per |a |each |every )? ?(?:${unit}|${often})\\b|\\b${often}\\b[^\\d.]{0,30}${amount}(?!\\d)`, "i").test(text);
   // Anything higher is a monthly rent
   if (price < 1500 && says("(?:week|wk)", "weekly")) return { times: 52 / 12, unit: "week" };
   if (price < 500 && says("(?:night|day)", "(?:nightly|daily)")) return { times: 365 / 12, unit: "night" };
@@ -32,19 +33,26 @@ const MONTH = `(${MONTHS})[a-z]*\\.?`;
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
 const YEAR = "(?:,? ?20\\d\\d)?";
 const TO = "\\s*(?:-|–|—|to|til|till|until|through|thru)\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? )?";
-/** What makes the second number something other than a date, as in "Available May 1 - 2 bedroom" or "June 1 - 2.5 baths". */
-const COUNTED = "(?![./]\\d|,\\d{3}\\b)(?! ?-?(?:am|pm|months?|people|bed|bd|br\\b|ba|room|year|yr|sq|block|minute|hour|car\\b|stor))";
-const MONTH_FIRST = new RegExp(`\\b${MONTH} ?${DAY}${YEAR}${TO}(?:${MONTH} ?)?${DAY}\\b${COUNTED}`, "gi");
+const MONTH_FIRST = new RegExp(`\\b${MONTH} ?${DAY}${YEAR}${TO}(?:${MONTH} ?)?${DAY}\\b`, "gi");
 const NUMBERS = new RegExp(`\\b(1[0-2]|[1-9])/(\\d{1,2})${TO}(1[0-2]|[1-9])/(\\d{1,2})\\b(?! ?(?:off|month))`, "gi");
 const DAY_FIRST = new RegExp(`\\b${DAY}(?: of)?(?: ${MONTH})?${YEAR}${TO}${DAY}(?: of)? ${MONTH}`, "gi");
+
+/** What follows a number that is not a date, as in "Available May 1 - 2nd floor", "June 1 - 2.5 baths" or "Jan 1 - 6 mo lease". */
+const MEASURE = /^([./]\d|,\d{3}\b|\+| ?%| ?-?(am|pm|mos?|months?|weeks?|wks?|years?|yrs?|mins?|minutes?|hours?|hrs?|blocks?|sq|sqft|square|ft|foot|feet|floors?|fl|people)\b)/i;
+/** The same for small numbers only: "May 1 - 2 large bedrooms" counts, but "Dec 20 - 27 room in the Mission" does not. */
+const PART = /^ ?-?([a-z]+ ){0,2}(bed|bd|br\b|ba\b|bath|room|stor(y|ies)|level|unit|parking|housemate|(car|pet|cat|dog)s?\b)/i;
 
 /** True for stays under four weeks, such as "December 17 - 24", "7 nights only" or "3-week sublet". */
 export function shortStay(text: string): boolean {
   if (/\b([1-9]|1\d|2[0-7]) (nights?|days) only\b|\b(one|two|three|[1-3])[ -]weeks? (holiday |summer |winter )?(sublet|sublease|stay|rental)\b/i.test(text)) return true;
   const index = (month: string) => MONTHS.split("|").indexOf(month.slice(0, 3).toLowerCase());
   const nights = (m1: number, d1: string, m2: number, d2: string) => ((m2 - m1 + 12) % 12) * 30.4 + Number(d2) - Number(d1);
+  const isDate = ({ 0: found, 3: month, 4: day, index }: RegExpMatchArray) => {
+    const rest = text.slice(index! + found.length);
+    return Boolean(month) || !(MEASURE.test(rest) || (Number(day) <= 6 && PART.test(rest)));
+  };
   const ranges = [
-    ...[...text.matchAll(MONTH_FIRST)].map(([, m1, d1, m2, d2]) => nights(index(m1), d1, index(m2 ?? m1), d2)),
+    ...[...text.matchAll(MONTH_FIRST)].filter(isDate).map(([, m1, d1, m2, d2]) => nights(index(m1), d1, index(m2 ?? m1), d2)),
     ...[...text.matchAll(DAY_FIRST)].map(([, d1, m1, d2, m2]) => nights(index(m1 ?? m2), d1, index(m2), d2)),
     ...[...text.matchAll(NUMBERS)].map(([, m1, d1, m2, d2]) => nights(Number(m1), d1, Number(m2), d2)),
   ];
