@@ -169,25 +169,27 @@ export function App() {
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
   const picked = listings?.find((l) => l.id === selected);
-  const layered = Boolean(open || sharing || showFilters || settings || (adding !== null && meta));
-  // The browser's Back button closes the top sheet instead of leaving Vibe
+  const sheets = [open, sharing, showFilters, settings, adding !== null && meta].filter(Boolean).length;
+  // The browser's Back button closes the top sheet instead of leaving Vibe. Each sheet adds its own entry when it opens,
+  // because browsers skip entries that were not added by a press or a key.
   useEffect(() => {
     if (onDevice) return;
-    if (layered && !history.state?.sheet) history.pushState({ sheet: true }, "");
-    if (!layered && history.state?.sheet) history.back();
-  }, [layered]);
+    const entries = history.state?.sheets ?? 0;
+    for (let n = entries + 1; n <= sheets; n++) history.pushState({ sheets: n }, "");
+    if (entries > sheets) history.go(sheets - entries);
+  }, [sheets]);
   useEffect(() => {
-    const back = () => {
-      const sheets = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
+    const moved = () => {
+      const shown = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
+      const entries = history.state?.sheets ?? 0;
       const query = localStorage.getItem(FILTERS_KEY); // the filters may have changed since
       history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
-      if (history.state?.sheet) return sheets.length ? undefined : history.back();
-      (document.activeElement as HTMLElement | null)?.blur(); // saves a note
-      sheets.at(-1)?.close();
-      if (sheets.length > 1) history.pushState({ sheet: true }, "");
+      if (entries > shown.length) return history.go(shown.length - entries); // Forward does not reopen a sheet
+      if (entries < shown.length) (document.activeElement as HTMLElement | null)?.blur(); // saves a note
+      shown.slice(entries).reverse().forEach((sheet) => sheet.close());
     };
-    addEventListener("popstate", back);
-    return () => removeEventListener("popstate", back);
+    addEventListener("popstate", moved);
+    return () => removeEventListener("popstate", moved);
   }, []);
 
   // Without filters there are always homes, so an empty list is still loading.
