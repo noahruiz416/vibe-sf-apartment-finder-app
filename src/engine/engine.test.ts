@@ -390,6 +390,9 @@ test("shares the facts, and your notes only if you say so", async () => {
   const homes = await engine.getListings({ ...EMPTY, view: "saved" }, null);
   expect(asText(homes, false)).toBe("$3,000/month · 1 bed\n1 Main Street, Testville\nhttps://example.com/1");
   expect(asText(homes, true)).toContain("Note: ask about noise");
+  // SpareRoom, and posts you add, may only name the neighborhood
+  expect(asText([{ ...homes[0], address: "Testville, San Francisco, CA" }], false)).toContain("1 bed\nTestville\nhttps");
+  expect(asText([{ ...homes[0], address: "San Francisco, CA" }], false)).toContain("1 bed\nTestville\nhttps");
 });
 
 test("merges Craigslist reposts under new headlines, but not different homes", async () => {

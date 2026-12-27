@@ -28,6 +28,10 @@ export function size(l: Listing): string {
   return parts.join(" · ");
 }
 
+/** Street and neighborhood. Some listings give a neighborhood as their address, which is not worth saying twice. */
+export const place = (l: Listing) =>
+  [...new Set([l.address?.split(",")[0].trim(), l.neighborhood].filter((part) => part && !/^san francisco$/i.test(part)))].join(", ");
+
 export function ago(iso: string): string {
   const minutes = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000);
   if (minutes < 1) return "just now";
