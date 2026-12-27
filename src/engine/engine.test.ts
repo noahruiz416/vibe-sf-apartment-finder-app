@@ -6,7 +6,7 @@ import { Agents } from "./agents";
 import { asText } from "../share";
 import { Buildings } from "./buildings";
 import { Neighborhoods } from "./geo";
-import { askCity, geocode } from "./geocode";
+import { askCity, geocode, locate } from "./geocode";
 import { Client, type Transport } from "./http";
 import { Engine } from "./index";
 import { bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
@@ -461,6 +461,20 @@ test("the city's address book finds what the Census misses, without mixing up 3r
   expect([...found]).toEqual([["5 3rd Avenue, San Francisco", [37.8, -122.4]], ["8 Saint Test, San Francisco", [37.7, -122.4]], ["9 Broadway Street", [37.7, -122.4]]]);
   expect(asked).toContain("address_number=5 and starts_with('03RD AVE', street_name)");
   expect(asked.match(/'/g)).toHaveLength(8);
+});
+
+test("many addresses are looked up in parts when the Census is down", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const client = new Client(0, async (url) => {
+    if (!url.includes("3mea-di5p")) return { status: 400, url, text: "" };
+    if (url.length > 15_000) return { status: 414, url, text: "" };
+    const numbers = [...new URL(url).searchParams.get("$where")!.matchAll(/address_number=(\d+)/g)].map((m) => m[1]);
+    return { status: 200, url, text: JSON.stringify(numbers.map((address_number) => ({ address_number, street_name: "TEST", street_type: "ST", latitude: "37.7", longitude: "-122.4" }))) };
+  });
+  const homes = Array.from({ length: 250 }, (_, i) => make("a", `${i}`, { address: `${i + 1} Test St, San Francisco`, lat: null, lng: null }));
+  await locate(client, homes, {});
+  expect(homes.filter((h) => h.lat === 37.7)).toHaveLength(250);
+  vi.restoreAllMocks();
 });
 
 test("a site that breaks keeps its good listings, until it has been broken for days", async () => {
