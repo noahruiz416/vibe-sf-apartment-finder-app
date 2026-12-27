@@ -31,8 +31,10 @@ const MONTH = `(${MONTHS})[a-z]*\\.?`;
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
 const YEAR = "(?:,? ?20\\d\\d)?";
 const TO = "\\s*(?:-|–|—|to|til|till|until|through|thru)\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? )?";
-const MONTH_FIRST = new RegExp(`\\b${MONTH} ?${DAY}${YEAR}${TO}(?:${MONTH} ?)?${DAY}\\b(?! ?(?:am|pm|months?|people))`, "gi");
-const NUMBERS = new RegExp(`\\b(1[0-2]|[1-9])/(\\d{1,2})${TO}(1[0-2]|[1-9])/(\\d{1,2})\\b`, "gi");
+/** What makes the second number something other than a date, as in "Available May 1 - 2 bedroom" or "June 1 - 2.5 baths". */
+const COUNTED = "(?![./]\\d|,\\d{3}\\b)(?! ?-?(?:am|pm|months?|people|bed|bd|br\\b|ba|room|year|yr|sq|block|minute|hour|car\\b|stor))";
+const MONTH_FIRST = new RegExp(`\\b${MONTH} ?${DAY}${YEAR}${TO}(?:${MONTH} ?)?${DAY}\\b${COUNTED}`, "gi");
+const NUMBERS = new RegExp(`\\b(1[0-2]|[1-9])/(\\d{1,2})${TO}(1[0-2]|[1-9])/(\\d{1,2})\\b(?! ?(?:off|month))`, "gi");
 const DAY_FIRST = new RegExp(`\\b${DAY}(?: of)?(?: ${MONTH})?${YEAR}${TO}${DAY}(?: of)? ${MONTH}`, "gi");
 
 /** True for stays under four weeks, such as "December 17 - 24", "7 nights only" or "3-week sublet". */
