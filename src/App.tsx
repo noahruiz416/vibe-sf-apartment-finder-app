@@ -13,6 +13,7 @@ import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
 import { ShareDialog } from "./ShareDialog";
 import { SettingsDialog } from "./SettingsDialog";
+import { Toast } from "./Toast";
 import { Trends } from "./Trends";
 
 const PAGE = 40;
@@ -132,7 +133,10 @@ export function App() {
     setHid(status === "hidden" ? l : null);
     // Update the display immediately. Reloading restores it if saving fails.
     setListings((all) => all && all.map((x) => (x.id === l.id ? { ...x, status, mark_note: note } : x)));
-    api.setMark(l.id, status, note).then(loadMeta).catch(fail).finally(reload);
+    api.setMark(l.id, status, note).then(loadMeta).catch((e) => {
+      setOpen((o) => (o?.id === l.id ? { ...o, status: l.status, mark_note: l.mark_note } : o));
+      fail(e);
+    }).finally(reload);
   };
   const review = (l: Listing, fake: boolean | null) =>
     api.review(l.id, fake).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
@@ -294,14 +298,14 @@ export function App() {
       </main>
 
       {error && (
-        <div className="toast" role="alert">
+        <Toast role="alert">
           {error} <button onClick={() => setError(null)}>OK</button>
-        </div>
+        </Toast>
       )}
       {hid && !error && (
-        <div className="toast" role="status">
+        <Toast role="status">
           Hidden <button onClick={() => mark(hid, hid.status, hid.mark_note)}>Undo</button>
-        </div>
+        </Toast>
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
