@@ -58,6 +58,7 @@ export const goodPrice = (l: Listing) => l.vs_median !== null && l.vs_median < -
 /** The comparison in a few words, or null when there is nothing worth saying. */
 export function verdict(l: Listing): { tone: "good" | "warn" | "muted"; text: string } | null {
   if (l.fake >= LIKELY_FAKE) return { tone: "warn", text: l.review ? "You marked this fake" : `Might be fake (${percent(l.fake)})` };
+  if (l.short) return { tone: "muted", text: "Short stay" };
   if (l.vs_median === null) return null;
   const off = Math.round(Math.abs(l.vs_median) * 100);
   if (off < 3) return { tone: "muted", text: "Typical price" };

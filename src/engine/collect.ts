@@ -77,13 +77,16 @@ async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, miss
   return fates;
 }
 
-/** Opens the listings nobody has opened yet: saved ones first, then suspiciously cheap ones, then the newest. */
+/** Rents below this are usually per week or for a short stay, which only the full text explains. */
+const UNLIKELY_RENT = 700;
+
+/** Opens the listings nobody has opened yet: saved ones first, then those with an unlikely or suspiciously low rent, then the newest. */
 async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], { details, saved }: Known) {
   const learned: Details = {};
   const rents = new Map<number | null, number[]>();
   for (const l of listings) if (l.price_min) rents.set(l.beds_min, [...(rents.get(l.beds_min) ?? []), l.price_min]);
   const middle = new Map([...rents].map(([beds, all]) => [beds, all.sort((a, b) => a - b)[all.length >> 1]]));
-  const urgency = (l: Raw) => (saved.has(l.id) ? 2 : l.price_min && l.price_min < 0.6 * middle.get(l.beds_min)! ? 1 : 0);
+  const urgency = (l: Raw) => (saved.has(l.id) ? 3 : l.price_min && l.price_min < UNLIKELY_RENT ? 2 : l.price_min && l.price_min < 0.6 * middle.get(l.beds_min)! ? 1 : 0);
   const waiting = listings
     .filter((l) => !(l.id in details))
     .sort((a, b) => urgency(b) - urgency(a) || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));

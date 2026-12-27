@@ -1,4 +1,5 @@
 /** Merges duplicates into one home, then filters and sorts. */
+import { perMonth, shortStay } from "./terms";
 import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
@@ -48,7 +49,26 @@ function merged(members: Row[]): Row {
     for (const key of FILL) if ((home[key] ?? null) === null) Object.assign(home, { [key]: other[key] });
   for (const key of FILL) home[key] ??= null; // it may be older than the newest fields
   home.amenities = [...new Set(members.flatMap((m) => m.amenities))];
-  return home;
+  return monthly(home);
+}
+
+const isShort = (home: Row) => home.kind !== "affordable" && shortStay(`${home.title} ${(home.description ?? "").slice(0, 300)}`);
+
+/** Converts weekly and nightly prices to a monthly rent, so that all rents can be compared. */
+function monthly(home: Row): Row {
+  if (isShort(home)) return { ...home, vs_median: null };
+  const per = home.price_min && home.kind !== "affordable" && perMonth(home.price_min, `${home.title} ${home.description ?? ""}`);
+  if (!per) return home;
+  const convert = (price: number) => Math.round(price * per.times);
+  const price_min = convert(home.price_min!);
+  return {
+    ...home,
+    price_min,
+    price_max: home.price_max && convert(home.price_max),
+    history: home.history.map((h) => ({ ...h, price: convert(h.price) })),
+    vs_median: home.median_price && price_min / home.median_price - 1,
+    note: [`The post asks $${home.price_min} per ${per.unit}. The rent shown is the monthly equivalent.`, home.note].filter(Boolean).join(" "),
+  };
 }
 
 interface Context {
@@ -77,6 +97,7 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
     fake: review ? Number(review.fake) : fake,
     reasons,
     review: review ? (review.fake ? "fake" : "real") : null,
+    short: isShort(home),
     miles: null,
     status: mark?.status ?? null,
     mark_note: mark?.note ?? "",
@@ -154,7 +175,7 @@ function matches(home: Listing, f: Filters): boolean {
 }
 
 export function search(homes: Listing[], filters: Filters, near: Point | null): Listing[] {
-  const found = homes
+  let found = homes
     .filter((h) => matches(h, filters))
     .map((h) =>
       near && h.lat !== null
@@ -163,7 +184,8 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     );
   const value: Record<string, (h: Listing) => number | null> = {
     newest: (h) => (h.posted_at ? -new Date(h.posted_at).getTime() : null),
-    price: (h) => h.price_min,
+    // Likely fakes and short stays come last, or they would fill the top of the list
+    price: (h) => (h.fake >= LIKELY_FAKE || h.short ? null : h.price_min),
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
     // A rent under half the typical level usually indicates a room, a teaser price or a scam.
     value: (h) => (h.fake >= LIKELY_FAKE || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
@@ -172,5 +194,7 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
   const key = value[filters.sort] ?? value.newest;
+  // Saved and hidden homes are always all shown
+  if (filters.sort === "drop" && (filters.view === "all" || filters.view === "new")) found = found.filter((h) => key(h) !== null);
   return found.sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || (value.newest(a) ?? Infinity) - (value.newest(b) ?? Infinity) || 0);
 }

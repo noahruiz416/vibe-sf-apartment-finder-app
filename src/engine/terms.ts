@@ -1,0 +1,49 @@
+/** Reads the terms of a post: whether it offers a home at all, for how long, and what its price covers. */
+
+/** These count only if the title does not mention a home as well. */
+const PLACES = [
+  /^\W*(monthly |garage |covered |secure |private |indoor )*(parking|garage|storage)\b/i,
+  /\b(therapy|medical|dental|private|shared|creative) office\b|\b(office|retail|commercial|warehouse|salon) (space|suite|sublet|sublease|for (rent|lease))\b/i,
+];
+const HOME = /\b(\d ?)?(bed(room)?s?|bd|br|ba|studio|apartment|apt|flat|condo|loft|rooms?|house)\b/i;
+const PEOPLE = [
+  /\b(looking|searching) for (a )?(housing|place|room|apartment|home)\b|\b(seeking|seeks|iso|in search of)\b.*\b(home|house|housing|apartment|place|room) (for|to) rent\b/i,
+  /\b(live.?in (aide|cantonese|caregiver|nanny)|ihss|work exchange|caregiver support)\b/i,
+];
+
+/** Parking, offices, live-in jobs, and people who are looking for a home themselves. */
+export const notHome = (title: string, beds: number | null) =>
+  PEOPLE.some((p) => p.test(title)) || (!beds && !HOME.test(title) && PLACES.some((p) => p.test(title)));
+
+/** How many months' worth of `price` make up a month, if the text says that it covers a week or a night. */
+export function perMonth(price: number, text: string): { times: number; unit: string } | null {
+  const amount = `\\$? ?${price < 1000 ? price : `${Math.floor(price / 1000)},?${String(price % 1000).padStart(3, "0")}`}(?:\\.00)?(?: ?(?:\\+|plus) ?tax)?`;
+  const says = (unit: string, often: string) =>
+    new RegExp(`(?<![\\d,])${amount} ?(?:/|per |a |each |every )? ?(?:${unit}|${often})\\b|\\b${often}\\b[^\\d.]{0,30}${amount}(?!\\d)`, "i").test(text);
+  // Anything higher is a monthly rent
+  if (price < 1500 && says("(?:week|wk)", "weekly")) return { times: 52 / 12, unit: "week" };
+  if (price < 500 && says("(?:night|day)", "(?:nightly|daily)")) return { times: 365 / 12, unit: "night" };
+  return null;
+}
+
+const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+const MONTH = `(${MONTHS})[a-z]*\\.?`;
+const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
+const YEAR = "(?:,? ?20\\d\\d)?";
+const TO = "\\s*(?:-|–|—|to|til|till|until|through|thru)\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? )?";
+const MONTH_FIRST = new RegExp(`\\b${MONTH} ?${DAY}${YEAR}${TO}(?:${MONTH} ?)?${DAY}\\b(?! ?(?:am|pm|months?|people))`, "gi");
+const NUMBERS = new RegExp(`\\b(1[0-2]|[1-9])/(\\d{1,2})${TO}(1[0-2]|[1-9])/(\\d{1,2})\\b`, "gi");
+const DAY_FIRST = new RegExp(`\\b${DAY}(?: of)?(?: ${MONTH})?${YEAR}${TO}${DAY}(?: of)? ${MONTH}`, "gi");
+
+/** True for stays under four weeks, such as "December 17 - 24", "7 nights only" or "3-week sublet". */
+export function shortStay(text: string): boolean {
+  if (/\b([1-9]|1\d|2[0-7]) (nights?|days) only\b|\b(one|two|three|[1-3])[ -]weeks? (holiday |summer |winter )?(sublet|sublease|stay|rental)\b/i.test(text)) return true;
+  const index = (month: string) => MONTHS.split("|").indexOf(month.slice(0, 3).toLowerCase());
+  const nights = (m1: number, d1: string, m2: number, d2: string) => ((m2 - m1 + 12) % 12) * 30.4 + Number(d2) - Number(d1);
+  const ranges = [
+    ...[...text.matchAll(MONTH_FIRST)].map(([, m1, d1, m2, d2]) => nights(index(m1), d1, index(m2 ?? m1), d2)),
+    ...[...text.matchAll(DAY_FIRST)].map(([, d1, m1, d2, m2]) => nights(index(m1 ?? m2), d1, index(m2), d2)),
+    ...[...text.matchAll(NUMBERS)].map(([, m1, d1, m2, d2]) => nights(Number(m1), d1, Number(m2), d2)),
+  ];
+  return ranges.some((n) => n > 0 && n < 28);
+}

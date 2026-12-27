@@ -1,5 +1,6 @@
 /** Craigslist, via the JSON its own search page loads. */
 import { type Client, HttpError, withParams } from "../http";
+import { notHome } from "../terms";
 import { bedsIn, clean, type Kind, listing, type Raw, toInt } from "../model";
 import { collect, emptyResult, type Json, parseHtml, type Result, textOf } from "./base";
 
@@ -26,6 +27,7 @@ export function parse(item: Json[], decode: Json, kind: Kind) {
   const hood = place.split(":")[2]; // location : description : neighborhood
   const image = tags.get(4)?.[0]?.split(":")[1];
   const [beds, sqft] = tags.get(5) ?? [];
+  if (notHome(title, beds || null)) return null;
   return listing({
     source: "craigslist",
     external_id: String(decode.minPostingId + item[0]),

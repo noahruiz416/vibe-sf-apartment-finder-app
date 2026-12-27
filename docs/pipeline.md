@@ -29,10 +29,11 @@ or a site whose listings are opened individually.
 
 Each site has its own file, which converts its pages into a common structure, `Raw` in
 [`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not
-affect the others.
+affect the others. Craigslist posts that do not offer a home, such as parking spaces, offices and requests for housing, are
+excluded.
 
 Search results omit some information. For Craigslist and RentSFNow, Vibe also opens individual listings for up to 30
-seconds per site. Saved listings are opened first, followed by unusually cheap listings and then the most recent ones. The
+seconds per site. Saved listings are opened first, followed by unusually cheap listings, starting with rents under $700, and then the most recent ones. The
 remaining listings are opened when you view them. No listing is opened more than once.
 
 When a Craigslist post disappears, Vibe requests its page to determine whether it was flagged or was deleted by its
@@ -117,7 +118,8 @@ is written in full before it replaces the previous version, so an interruption c
 [`search.ts`](../src/engine/search.ts), [`trust.ts`](../src/engine/trust.ts), [`index.ts`](../src/engine/index.ts)
 
 Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used,
-and missing information is taken from the other copies. The fake listing model then evaluates the home, and your filters
+and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent
+([`terms.ts`](../src/engine/terms.ts)). The fake listing model then evaluates the home, and your filters
 and sort order are applied.
 
 The results of this step are not stored. A new review therefore affects every estimate immediately, without a refresh.

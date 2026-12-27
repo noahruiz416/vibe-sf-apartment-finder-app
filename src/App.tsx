@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddDialog } from "./AddDialog";
 import { AgentPanel } from "./AgentPanel";
 import type { Agent } from "./agents";
-import { api, fromQuery, SORTS, toQuery } from "./api";
+import { api, fromQuery, onDevice, SORTS, toQuery } from "./api";
 import { Detail } from "./Detail";
 import { EMPTY, type Filters, type Listing, type Meta, type Point, type Status } from "./engine/model";
 import { FilterSheet } from "./Filters";
@@ -68,7 +68,7 @@ export function App() {
 
   useEffect(() => {
     const query = toQuery(filters).toString();
-    history.replaceState(null, "", query ? `?${query}` : location.pathname);
+    history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
     localStorage.setItem(FILTERS_KEY, query);
     setShown(PAGE);
   }, [filters]);
@@ -165,8 +165,29 @@ export function App() {
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
   const picked = listings?.find((l) => l.id === selected);
+  const layered = Boolean(open || sharing || showFilters || settings || (adding !== null && meta));
+  // The browser's Back button closes the top sheet instead of leaving Vibe
+  useEffect(() => {
+    if (onDevice) return;
+    if (layered && !history.state?.sheet) history.pushState({ sheet: true }, "");
+    if (!layered && history.state?.sheet) history.back();
+  }, [layered]);
+  useEffect(() => {
+    const back = () => {
+      const sheets = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
+      const query = localStorage.getItem(FILTERS_KEY); // the filters may have changed since
+      history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
+      if (history.state?.sheet) return sheets.length ? undefined : history.back();
+      (document.activeElement as HTMLElement | null)?.blur(); // saves a note
+      sheets.at(-1)?.close();
+      if (sheets.length > 1) history.pushState({ sheet: true }, "");
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+
   // Without filters there are always homes, so an empty list is still loading.
-  const nothing = filters.q && meta?.last_refresh ? ["No matches", `Nothing here mentions “${filters.q}”.`] : keeping || (meta?.last_refresh && (active || filters.q || filters.view === "new")) ? NOTHING[filters.view]
+  const nothing = filters.sort === "drop" && !keeping && meta?.last_refresh ? ["No price drops", "None of these homes has become cheaper since Vibe first found it."] : filters.q && meta?.last_refresh ? ["No matches", `Nothing here mentions “${filters.q}”.`] : keeping || (meta?.last_refresh && (active || filters.q || filters.view === "new")) ? NOTHING[filters.view]
     : refreshing || meta?.last_refresh ? ["Finding homes", "The first search takes about a minute. Keep Vibe open."] : ["No homes yet", "Press Refresh to look for some."];
 
   const tabs = [

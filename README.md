@@ -78,11 +78,14 @@ the time of the last update. The **New** view lists homes that appeared in the l
 ## Price history
 
 Vibe records every price that a listing has had. The listing's history shows when it was found, when its price
-changed and when it was removed, for each site on which it appeared. Sorting by **Biggest drop** places the
-largest reductions first.
+changed and when it was removed, for each site on which it appeared. Sorting by **Biggest drop** shows only
+homes whose rent has decreased, with the largest reductions first.
 
 The **Trends** page shows the typical rent for each home size by day, together with price changes among your saved
 listings. It includes only the days on which Vibe collected listings, so scheduling daily updates is recommended.
+
+Prices per week or per night are converted to a monthly rent, and the listing states the original price. Stays of less than
+four weeks are labeled **Short stay**. Sorting by **Lowest price** places these stays and likely fakes after all other homes.
 
 ## Fake listings
 

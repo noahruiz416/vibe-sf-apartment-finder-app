@@ -17,6 +17,7 @@ export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () 
   const chosen = homes.length === 1 ? homes : homes.filter((l) => !skipped.includes(l.id));
   const text = asText(chosen, notes);
   const email = `mailto:?subject=${encodeURIComponent(subject(chosen))}&body=${encodeURIComponent(text)}`;
+  const long = email.length > 2000; // more than some mail apps accept, such as Outlook
   const toggle = (id: string) => setSkipped((all) => (all.includes(id) ? all.filter((s) => s !== id) : [...all, id]));
   useEffect(() => setMessage(""), [text]);
   const copy = () => navigator.clipboard.writeText(text).then(() => setMessage("Copied"), () => setMessage("Couldn't copy. Select the text above instead."));
@@ -46,6 +47,7 @@ export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () 
       <section>
         <h3>Message</h3>
         <pre className="message">{text || "Pick at least one home."}</pre>
+        {long && !canShare && <p className="hint">This may be too long for your mail app. If the email opens empty, use Copy instead.</p>}
       </section>
       <section>
         <div className="rows actions">

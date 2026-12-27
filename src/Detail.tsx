@@ -81,6 +81,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
         {!l.active && <p className="warn">No longer listed. Last seen {day(l.last_seen)}.</p>}
       </section>
 
+      {l.short && <p className="callout plain">This is a stay of less than four weeks. The price may cover the whole stay.</p>}
       {compared && <p className={goodPrice(l) ? "callout good" : "callout plain"}>{compared}</p>}
 
       <section>

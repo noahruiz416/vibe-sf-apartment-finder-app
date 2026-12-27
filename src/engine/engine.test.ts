@@ -606,3 +606,23 @@ test("one page of repeats in the middle does not end a search, two do", async ()
   expect(found.listings.map((l) => l.id)).toEqual(["a:1", "a:2", "a:3"]);
   expect(asked).toEqual([1, 2, 3, 4, 5]);
 });
+
+test("weekly prices become monthly, short stays and likely fakes sort last, and only real drops count as drops", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1) });
+  let rent = 3000;
+  const engine = engineWith([source("craigslist", () => [
+    make("craigslist", "week", { title: "Room for rent", description: "Only $300/week", price_min: 300, kind: "room" }),
+    make("craigslist", "stay", { title: "Studio, December 17 - 24", price_min: 200, kind: "sublet", address: null }),
+    make("craigslist", "flat", { title: "Sunny flat", price_min: rent, address: "9 Elm St, San Francisco" }),
+  ])]);
+  await engine.refresh();
+  const by = (sort: string) => engine.getListings({ ...EMPTY, sort }, null);
+  expect((await by("price")).map((h) => [h.id.slice(11), h.price_min, h.short])).toEqual([["week", 1300, false], ["flat", 3000, false], ["stay", 200, true]]);
+  expect((await by("price"))[0].note).toContain("$300 per week");
+  expect(await by("drop")).toEqual([]);
+  rent = 2800;
+  vi.setSystemTime(Date.now() + 86_400_000);
+  await engine.refresh();
+  expect((await by("drop")).map((h) => h.id)).toEqual(["craigslist:flat"]);
+  vi.useRealTimers();
+});

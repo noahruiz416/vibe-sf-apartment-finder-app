@@ -75,6 +75,8 @@ export interface Listing extends Row {
   fake: number;
   reasons: { text: string; bad: boolean }[];
   review: "real" | "fake" | null;
+  /** Offered for less than four weeks, so its price is not a monthly rent. */
+  short: boolean;
   miles: number | null;
   status: Status;
   mark_note: string;

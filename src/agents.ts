@@ -23,7 +23,7 @@ export const MAX_LISTINGS = 20;
 export function describe(l: Listing, full: boolean): string {
   const facts = [
     l.kind === "affordable" ? "income-restricted" : l.kind,
-    `${price(l)}/mo`,
+    l.short ? `${price(l)} for a short stay of less than four weeks` : `${price(l)}/mo`,
     size(l),
     l.address ?? l.neighborhood,
     l.address && l.neighborhood,

@@ -1,0 +1,34 @@
+import { expect, test } from "vitest";
+import { notHome, perMonth, shortStay } from "./terms";
+
+test("recognizes posts that do not offer a home", () => {
+  for (const title of ["Monthly Parking in SoMa – Free EV Charging Included", "Garage Parking + FREE EV Charging", "Spacious Therapy Office Sublet Available",
+    "40F physician looking for housing", "Family Seeking North Side Home for Rent", "Live‑In Aide & IHSS health care provider"])
+    expect([title, notHome(title, null)]).toEqual([title, true]);
+  for (const title of ["Brightly lit garage unit", "Modern Studios-Roof Deck, Bike Storage (INCL)", "Parking included! Apartment with views", "Garage parking and large 2 br flat",
+    "Outer Richmond Community House Seeking Housemates", "Room looking for SFSU students", "Private 1BR with office", "Room in live/work warehouse space", "MISSION STUDIO WITH OFFICE SPACE", "SF Co-op House looking for 1 new member"])
+    expect([title, notHome(title, null)]).toEqual([title, false]);
+  expect(notHome("Sunny flat, private office", 2)).toBe(false);
+});
+
+test("reads what a price covers", () => {
+  const unit = (price: number, text: string) => perMonth(price, text)?.unit ?? null;
+  expect(unit(270, "Shared bath available for 270/week")).toBe("week");
+  expect(unit(600, "Room on a weekly ($600) basis plus $600 security")).toBe("week");
+  expect(unit(1200, "$1,200 per week")).toBe("week");
+  expect(unit(279, "RATES: - $279+tax per week for 1 person")).toBe("week");
+  expect(unit(325, "Daily rooms from $70 and up and weekly rooms for rent for $325 and up")).toBe("week");
+  expect(unit(2400, "Weekly cleaning included for $2,400")).toBeNull();
+  expect(unit(95, "Full 1b/1b |$95/night")).toBe("night");
+  expect(unit(1900, "Studio, $1900 a month. Weekly cleaning, open 7 days")).toBeNull();
+  expect(unit(1900, "$1900/month or $600/week")).toBeNull();
+  expect(unit(700, "$2,700 weekly")).toBeNull();
+});
+
+test("recognizes stays under four weeks", () => {
+  for (const text of ["December 17 - 24 (7 nights only)", "Sublet – December 20 to January 3", "Cottage 23-28 Dec 2026", "from Wed, 23 Dec 2026 until Mon, 28 Dec 2026",
+    "Available 17th of December until 2nd of January", "Dec 29-Jan 6", "3-week holiday sublet", "Room in Sunset -1/22-2/1"])
+    expect([text, shortStay(text)]).toEqual([text, true]);
+  for (const text of ["Jan10 to Feb10", "Feb 1-Mar 3", "Available January 1", "mid-May-early July (5/14-7/3)", "TMLP 12-mo. lease", "Open house Dec 28 to see it", "1 WEEK FREE", "Dec 21 - Jan 21"])
+    expect([text, shortStay(text)]).toEqual([text, false]);
+});

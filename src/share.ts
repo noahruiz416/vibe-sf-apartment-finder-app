@@ -8,7 +8,7 @@ export function asText(homes: Listing[], notes: boolean): string {
     .map((l) => {
       const place = [l.address?.split(",")[0], l.neighborhood].filter(Boolean).join(", ");
       return [
-        [`${price(l)}/month`, size(l)].filter(Boolean).join(" · "),
+        [l.short ? `${price(l)} for a short stay` : `${price(l)}/month`, size(l)].filter(Boolean).join(" · "),
         place || l.title,
         l.fake < LIKELY_FAKE ? comparison(l) : "Careful: this one might be fake",
         !l.active && "No longer listed",
