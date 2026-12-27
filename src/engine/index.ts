@@ -91,6 +91,7 @@ export class Engine {
         label,
         count: active.filter((r) => r.source === name).length,
         ok: state.runs[name]?.ok ?? null,
+        refused: Boolean(state.runs[name]?.refused_at),
         message: state.runs[name]?.message ?? "",
       })),
     };

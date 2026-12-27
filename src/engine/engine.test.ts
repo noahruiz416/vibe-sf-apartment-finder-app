@@ -300,12 +300,12 @@ test("a site that refuses gets no more requests in that search, and the others g
     await engine.refresh();
     const mine = asked.filter((url) => url.startsWith("first"));
     expect(asked.filter((url) => /^second.test\/home/.test(url)).length).toBeGreaterThan(0);
-    const { ok, message, count } = (await engine.getMeta()).sources[0];
-    return { last: mine.at(-1), refusals: mine.filter((url) => url.endsWith(`/${at}`)).length, ok, count: count > 0, message };
+    const { ok, refused, message, count } = (await engine.getMeta()).sources[0];
+    return { last: mine.at(-1), refusals: mine.filter((url) => url.endsWith(`/${at}`)).length, ok, refused, count: count > 0, message };
   };
   for (const at of ["page2", "gone"])
     for (const status of at === "page2" ? [401, 403, 429] : [403])
-      expect(await search(at, status)).toEqual({ last: `first.test/${at}`, refusals: 1, ok: true, count: true, message: expect.stringContaining(`first.test refused the request (HTTP ${status})`) });
+      expect(await search(at, status)).toEqual({ last: `first.test/${at}`, refusals: 1, ok: true, refused: true, count: true, message: expect.stringContaining(`first.test refused the request (HTTP ${status})`) });
   // Any other failure of a page does not end the search
   expect((await search("page2", 404)).last).not.toBe("first.test/page2");
   vi.restoreAllMocks();

@@ -106,17 +106,18 @@ export async function refresh(
     const runs = { ...state.runs };
     results.forEach((result: Result | Error, i) => {
       const { name } = sources[i];
+      const no = (result instanceof Error ? refused(result) : result.refused) && { refused_at: finished_at };
       try {
         if (result instanceof Error) throw result;
         const found = inCity(result.listings, hoods);
         const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
         store(rows, name, found, result.complete, now);
-        runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; ") };
+        runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; "), ...no };
       } catch (error) {
         const last = runs[name];
         const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
         expire(rows, name, failing_since, now);
-        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...(refused(error) && { refused_at: finished_at }) };
+        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...no };
       }
     });
     for (const id of Object.keys(fates)) if (rows.has(id)) rows.set(id, { ...rows.get(id)!, active: false });

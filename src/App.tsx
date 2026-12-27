@@ -164,6 +164,7 @@ export function App() {
 
   const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
+  const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
   const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
   const segments = keeping ? ([["saved", "Saved"], ["hidden", "Hidden"]] as const) : ([["all", "All"], ["new", "New"]] as const);
   const found = listings?.length ?? 0;
@@ -264,6 +265,9 @@ export function App() {
           )}
           {failed.length > 0 && !refreshing && !meta?.problem && (
             <p className="banner">Couldn't update {failed.map((s) => s.label).join(", ")}.{failed.some((s) => s.count) && " Those listings are from an earlier refresh."}</p>
+          )}
+          {stopped.length > 0 && !refreshing && !meta?.problem && (
+            <p className="banner">{stopped.map((s) => s.label).join(", ")} refused further requests, so some listings or details may be missing.</p>
           )}
           {listings?.length === 0 && (
             <div className="empty">
