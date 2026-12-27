@@ -24,7 +24,7 @@ each time the interface requests listings.
 [`collect.ts`](../src/engine/collect.ts), [`sources/`](../src/engine/sources)
 
 All sites are queried in parallel. Each site receives one request at a time, with a pause of one second between requests.
-The slowest site therefore determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
+Because of this, the slowest site determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
 or a site whose listings are opened individually.
 
 A request that a site refuses (HTTP 401, 403 or 429) is not repeated, and the site is asked again only when the next
@@ -128,7 +128,7 @@ and missing information is taken from the other copies. Weekly and nightly price
 ([`terms.ts`](../src/engine/terms.ts)). The fake listing model then evaluates the home, and your filters
 and sort order are applied.
 
-The results of this step are not stored. A new review therefore affects every estimate immediately, without a refresh.
+The results of this step are not stored. Because of this, a new review affects every estimate immediately, without a refresh.
 
 ## Example
 

@@ -22,7 +22,7 @@ Vibe includes the first 20 listings in the current results, together with your n
 sent to the address that you entered.
 
 The listings are written by unknown third parties, so the prompt instructs the agent to ignore any instructions they
-contain. This reduces the risk but does not eliminate it. Exercise caution with agents that can send messages or run
+contain. However, this only reduces the risk and does not eliminate it. Because of this, be careful with agents that can send messages or run
 commands.
 
 To reach an agent on a Mac from the iPhone app:
