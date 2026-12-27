@@ -32,6 +32,8 @@ const ADDED = { name: "added", label: "Added by you" };
 
 export class Engine {
   private agents: Agents;
+  /** One for everything, because the pause between requests to a site only holds within a client. */
+  private client: Client;
   private view: (Saved & { homes: Listing[] }) | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
@@ -43,10 +45,11 @@ export class Engine {
   constructor(
     private storage: Storage = deviceStorage,
     private sources: Source[] = SOURCES,
-    private makeClient: () => Client = () => new Client(),
+    makeClient: () => Client = () => new Client(),
     private afterRefresh = async () => {},
   ) {
     this.agents = new Agents(storage);
+    this.client = makeClient();
   }
 
   /** Reads through storage every time, because a scheduled job may have written new listings. */
@@ -98,7 +101,7 @@ export class Engine {
     const { homes, details } = await this.load();
     const home = homes.find((h) => h.offers.some((o) => o.id === id));
     if (!home) return null;
-    const client = this.makeClient();
+    const { client } = this;
     const learned: Details = {};
     for (const offer of home.offers) {
       const source = this.sources.find((s) => s.name === offer.source);
@@ -214,7 +217,7 @@ export class Engine {
   }
 
   async refresh(sources = this.sources) {
-    return refresh(this.makeClient(), this.storage, sources, () => this.load(), this.inTurn, () => this.checked++);
+    return refresh(this.client, this.storage, sources, () => this.load(), this.inTurn, () => this.checked++);
   }
 }
 

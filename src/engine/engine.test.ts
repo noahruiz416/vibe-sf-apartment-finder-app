@@ -344,6 +344,23 @@ test("looks closer at a home when you open it", async () => {
   expect(await engine.lookCloser("nothing")).toBeNull();
 });
 
+test("opening homes during a refresh still leaves a pause between requests to a site", async () => {
+  const asked: number[] = [];
+  const slow: Transport = async (url, options) => {
+    if (url.startsWith("https://example.com")) asked.push(Date.now());
+    return url.startsWith("https://example.com") ? { status: 200, url, text: PAGE } : openData(url, options);
+  };
+  const open = async (client: Client, url: string) => parsePost(await client.text(url));
+  const found = ["1", "2", "3"].map((id) => make("craigslist", id, { address: null, lat: 37.75 + Number(id) / 100, url: `https://example.com/${id}` }));
+  const site: Source = { ...source("craigslist", () => found), details: open };
+  const storage = memory();
+  await engineWith([source("craigslist", () => found)], storage).refresh();
+  const engine = new Engine(storage, [site], () => new Client(60, slow));
+  await Promise.all([engine.refresh(), ...found.map((l) => engine.lookCloser(l.id))]);
+  expect(asked.length).toBeGreaterThan(3);
+  expect(Math.min(...asked.slice(1).map((at, i) => at - asked[i]))).toBeGreaterThanOrEqual(55);
+});
+
 test("reads RentSFNow's search results", () => {
   const { listings } = rentsfnow.parsePage(`<div class="searchListingContainer"><a href="/apartments/rental/12-main-3"></a><h3>Testville</h3><h2>12 Main #3</h2>
     <div class="show-for-print"><img src="https://example.com/a(1).jpg"></div><p class="apartment-info">2 Beds \\\\ 1 Bath \\\\ &#36;3,995</p><ul class="apartment-features"><li class="cat"></li></ul></div>`);
