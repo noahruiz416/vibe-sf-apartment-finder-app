@@ -51,7 +51,7 @@ export function ListingCard({ listing: l, onOpen, onSave }: Props) {
           {l.status && l.mark_note && <span className="muted note">“{l.mark_note}”</span>}
         </span>
       </button>
-      <button className="heart" aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save"} onClick={onSave}>
+      <button className="heart" aria-pressed={saved} aria-label={`Save ${l.title}`} onClick={onSave}>
         <Heart />
       </button>
     </article>

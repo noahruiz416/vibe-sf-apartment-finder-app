@@ -58,7 +58,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
       onClose={onClose}
       action={
         <>
-        <button className="icon heart" aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save"}
+        <button className="icon heart" aria-pressed={saved} aria-label="Save"
           onClick={() => onMark(saved ? null : "saved", note)}>
           <Heart />
         </button>
