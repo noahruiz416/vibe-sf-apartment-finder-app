@@ -12,7 +12,7 @@ The iPhone app and the web app are on `main`, and CI passed on commit `9d36656`.
 
 | Task | Branch | Who | Where it stands |
 | --- | --- | --- | --- |
-| None | | | |
+| Audit of the engine, the server and the interface | `claude/sharp-maxwell-ig09au` | Claude Code | Started 2026-12-27 |
 
 ## Next
 
