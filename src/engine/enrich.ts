@@ -3,6 +3,7 @@ import type { Buildings } from "./buildings";
 import { groupDuplicates } from "./duplicates";
 import { BART, meters, type PointGrid } from "./geo";
 import type { Row } from "./model";
+import { monthlyRent } from "./terms";
 
 const INCIDENT_RADIUS = 400;
 const MIN_SAMPLE = 8; // fewest comparable listings for a median worth showing
@@ -42,8 +43,9 @@ function comparePrices(rows: Row[]) {
   const prices = new Map<string, number[]>();
   const counted = new Set<string>();
   const add = (key: string, price: number) => prices.set(key, [...(prices.get(key) ?? []), price]);
+  const rents = new Map(rows.map((row) => [row, monthlyRent(row)]));
   const keyOf = (row: Row) => {
-    if (row.kind === "affordable" || !row.price_min) return null;
+    if (row.kind === "affordable" || !rents.get(row)) return null;
     const beds = row.beds_min === row.beds_max ? row.beds_min : null;
     return beds === null && row.kind !== "room" ? null : `${row.kind} ${beds}`;
   };
@@ -52,8 +54,8 @@ function comparePrices(rows: Row[]) {
     // The same home on several sites should count once.
     if (!key || counted.has(`${row.group_id} ${key}`)) continue;
     counted.add(`${row.group_id} ${key}`);
-    add(key, row.price_min!);
-    add(`${key} ${row.neighborhood}`, row.price_min!);
+    add(key, rents.get(row)!);
+    add(`${key} ${row.neighborhood}`, rents.get(row)!);
   }
   const medians = new Map([...prices].filter(([, p]) => p.length >= MIN_SAMPLE).map(([k, p]) => [k, median(p)]));
   for (const row of rows) {
@@ -62,7 +64,7 @@ function comparePrices(rows: Row[]) {
     const typical = key ? (local ?? medians.get(key)) : undefined;
     row.median_price = typical ?? null;
     row.median_scope = typical === undefined ? null : local ? row.neighborhood : "San Francisco";
-    row.vs_median = typical === undefined ? null : Math.round((row.price_min! / typical - 1) * 1000) / 1000;
+    row.vs_median = typical === undefined ? null : Math.round((rents.get(row)! / typical - 1) * 1000) / 1000;
   }
   return medians;
 }

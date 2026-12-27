@@ -1,4 +1,5 @@
 /** Reads the terms of a post: whether it offers a home at all, for how long, and what its price covers. */
+import type { Row } from "./model";
 
 /** These count only if the title does not mention a home as well. */
 const PLACES = [
@@ -49,3 +50,12 @@ export function shortStay(text: string): boolean {
   ];
   return ranges.some((n) => n > 0 && n < 28);
 }
+
+type Terms = Pick<Row, "kind" | "title" | "description" | "price_min">;
+export const isShort = (home: Terms) => home.kind !== "affordable" && shortStay(`${home.title} ${(home.description ?? "").slice(0, 300)}`);
+/** How to convert the price to a monthly rent, or null if it is one already. */
+export const conversion = (home: Terms) =>
+  home.price_min && home.kind !== "affordable" ? perMonth(home.price_min, `${home.title} ${home.description ?? ""}`) : null;
+/** A rent that can be compared with others. Null for short stays, whose price may cover the whole stay. */
+export const monthlyRent = (home: Terms) =>
+  !home.price_min || isShort(home) ? null : Math.round(home.price_min * (conversion(home)?.times ?? 1));

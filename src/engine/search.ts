@@ -1,5 +1,5 @@
 /** Merges duplicates into one home, then filters and sorts. */
-import { perMonth, shortStay } from "./terms";
+import { conversion, isShort } from "./terms";
 import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
@@ -55,12 +55,10 @@ function merged(members: Row[]): Row {
   return monthly(home);
 }
 
-const isShort = (home: Row) => home.kind !== "affordable" && shortStay(`${home.title} ${(home.description ?? "").slice(0, 300)}`);
-
 /** Converts weekly and nightly prices to a monthly rent, so that all rents can be compared. */
 function monthly(home: Row): Row {
   if (isShort(home)) return { ...home, vs_median: null };
-  const per = home.price_min && home.kind !== "affordable" && perMonth(home.price_min, `${home.title} ${home.description ?? ""}`);
+  const per = conversion(home);
   if (!per) return home;
   const convert = (price: number) => Math.round(price * per.times);
   const price_min = convert(home.price_min!);

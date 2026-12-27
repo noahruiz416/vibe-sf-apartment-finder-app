@@ -178,6 +178,22 @@ test("filters by rent, size and features", async () => {
   expect(await ids({ sort: "price" })).toEqual(["2", "1"]);
 });
 
+test("weekly prices and short stays do not lower the typical rent", async () => {
+  const room = (id: string, price_min: number, title: string) => make("craigslist", id, { price_min, title: `${title} ${id}`, kind: "room", beds_min: null, address: null, lat: 37.75 + Number(id) / 1000 });
+  const engine = engineWith([source("craigslist", () => [
+    ...Array.from({ length: 8 }, (_, i) => room(`${i}`, 1400, "Room")),
+    ...Array.from({ length: 6 }, (_, i) => room(`${10 + i}`, 300, "Room, $300/week, number")),
+    ...Array.from({ length: 6 }, (_, i) => room(`${20 + i}`, 500, "Dec 17 - 24 holiday sublet")),
+  ])]);
+  await engine.refresh();
+  const homes = await engine.getListings(EMPTY, null);
+  const get = (id: string) => homes.find((h) => h.id === `craigslist:${id}`)!;
+  expect(get("1")).toMatchObject({ median_price: 1400, vs_median: 0 });
+  expect(get("10")).toMatchObject({ price_min: 1300, median_price: 1400 });
+  expect(get("10").vs_median).toBeCloseTo(-0.071, 2);
+  expect(get("20")).toMatchObject({ short: true, vs_median: null });
+});
+
 test("a feature that a post says it lacks does not count", async () => {
   const says = async (description: string, feature: string) => {
     const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { description })])]);

@@ -93,6 +93,8 @@ causes less harm than a home that has been hidden by mistake.
 
 Finally, each rent is compared with the median for homes of the same type and size in the neighborhood. If fewer than 8
 comparable homes are available, the median for the city is used. A home that appears on several sites is counted once.
+Weekly and nightly prices are converted to a monthly rent before the comparison, and stays of less than four weeks are
+left out, because their price may cover the whole stay ([`terms.ts`](../src/engine/terms.ts)).
 
 ## 5. Save
 
