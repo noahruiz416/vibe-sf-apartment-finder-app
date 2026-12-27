@@ -35,9 +35,12 @@ const FEATURES: Record<string, RegExp> = {
   parking: /\b(parking|garage|carport)\b/,
   dishwasher: /\bdish ?washer\b/,
   outdoor: /\b(balcony|patio|private deck|backyard|terrace)\b/,
-  // No lookbehind: iOS before 16.4 cannot parse it. "Unfurnished" has no word break before "f".
-  furnished: /(^|[^t]|[^o]t|[^n]ot) ?\bfurnished\b/,
+  // "Unfurnished" has no word break before "f".
+  furnished: /\bfurnished\b/,
 };
+/** Features that a post says it lacks. Every home has parking on the street, so that does not count either. `plain` writes it as "st". */
+const WITHOUT = /\b(no|not|without) ((off|on)[- ]?(st|site) |garage |private |in[- ]?unit |in[- ]home )*(parking|garage|laundry|washer|w\/d|dishwasher|balcony|patio|backyard|furnished)\b|\b(off[- ])?st parking\b/g;
+const offered = (text: string) => text.replace(WITHOUT, (found) => (found.startsWith("off") ? found : ""));
 
 /** The best copy, with its gaps filled from the others. Sorts `members` best first. */
 function merged(members: Row[]): Row {
@@ -165,7 +168,8 @@ function matches(home: Listing, f: Filters): boolean {
     const text = plain([home.title, home.address, home.neighborhood, home.description, ...home.amenities]
       .filter(Boolean)
       .join(", "));
-    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(text)))) return false;
+    const has = f.feature.length ? offered(text) : "";
+    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(has)))) return false;
     // Punctuation separates words, as in "Mission, laundry"
     const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
     const says = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);

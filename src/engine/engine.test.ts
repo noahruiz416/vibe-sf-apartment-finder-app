@@ -178,6 +178,21 @@ test("filters by rent, size and features", async () => {
   expect(await ids({ sort: "price" })).toEqual(["2", "1"]);
 });
 
+test("a feature that a post says it lacks does not count", async () => {
+  const says = async (description: string, feature: string) => {
+    const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { description })])]);
+    await engine.refresh();
+    return (await engine.getListings({ ...EMPTY, feature: [feature] }, null)).length === 1;
+  };
+  const cases: [string, string, boolean][] = [
+    ["The flat is not furnished.", "furnished", false], ["Fully furnished.", "furnished", true], ["Spot furnished", "furnished", true],
+    ["Sorry, no parking.", "parking", false], ["Easy street parking", "parking", false], ["No off-street parking", "parking", false],
+    ["Off street parking for $200", "parking", true], ["Garage, or street parking", "parking", true],
+    ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["Laundry in unit, no dishwasher", "laundry", true], ["Laundry in unit, no dishwasher", "dishwasher", false],
+  ];
+  for (const [text, feature, expected] of cases) expect([text, feature, await says(text, feature)]).toEqual([text, feature, expected]);
+});
+
 test("a failing later page keeps earlier ones", async () => {
   const client = new Client(0, async (url) => ({ status: url.endsWith("2") ? 403 : 200, url, text: "" }));
   const result = await paginate(client, (n) => `https://x.test/${n}`, 5, () => ({ ...emptyResult(), listings: [make("a", "1")] }));
