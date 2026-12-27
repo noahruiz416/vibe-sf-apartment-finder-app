@@ -19,8 +19,6 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 1. Review `claude/sharp-maxwell-ig09au` and open a pull request, which also compiles the iPhone app.
 2. The owner publishes the first release.
 3. Ask the owner whether `tmp-simulator-check` can be deleted. It appears to be a temporary branch for running the app in a simulator, and it has one commit that is not in `main`.
-4. Decide whether listings may still be opened after the same site refused a page of its results. Vibe keeps the earlier pages and then starts to open individual listings, which it stops at the first refusal.
-
 ## Good to know
 
 - The iPhone app and the web app store their data separately and do not synchronize.
@@ -32,6 +30,8 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 - Roomies works only in the iPhone app, because the site refuses requests from the web app.
 
 ## Log
+
+**2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Closed three gaps that the review left open. After a site refuses any request with HTTP 401, 403 or 429, it now gets no more requests in that search, since Vibe previously went on to open its listings. The results found before the refusal are kept and the refusal is shown with the source in Settings. Additionally, "Open house Jan 3 - 4" no longer counts as a short stay, and "parking not included" no longer matches the parking filter. The same applies to laundry and "furnished: no". However, "not included, but available for $200" still matches, because the feature is offered. `npm test` (68 tests) and `npm run build` passed. The live tests and the iPhone build were not run.
 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Added WRITING_STYLE.md and a line in AGENTS.md that asks agents to follow it, since the owner wants all text in the repository to read in their own voice. After this, a few sentences in the README, the docs and this file were reworded without changing any facts. Most of the text already fit the guide and was left as it is. `npm test` (67 tests) and `npm run build` passed.
 

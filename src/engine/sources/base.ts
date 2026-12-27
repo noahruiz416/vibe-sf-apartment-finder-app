@@ -1,4 +1,4 @@
-import { type Client, HttpError } from "../http";
+import { type Client, HttpError, refused } from "../http";
 import { type Input, listing, type Raw } from "../model";
 
 export interface Result {
@@ -6,6 +6,8 @@ export interface Result {
   /** True when this is everything the source has, so anything missing has been taken down. */
   complete: boolean;
   warnings: string[];
+  /** True when the site refused a later page. It gets no more requests in this search. */
+  refused?: boolean;
 }
 export interface Source {
   name: string;
@@ -78,6 +80,7 @@ export async function paginate(
       if (page === 1) throw error;
       if (error instanceof HttpError && error.status === 404) return result; // past the last page
       result.complete = false;
+      result.refused = refused(error);
       result.warnings.push(`stopped at page ${page}: ${message(error)}`);
       return result;
     }

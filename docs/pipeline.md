@@ -27,8 +27,9 @@ All sites are queried in parallel. Each site receives one request at a time, wit
 Because of this, the slowest site determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
 or a site whose listings are opened individually.
 
-A request that a site refuses (HTTP 401, 403 or 429) is not repeated, and the site is asked again only when the next
-refresh is due. Requests that fail for another reason, such as a lost connection, are tried three times. If more than half
+A request that a site refuses (HTTP 401, 403 or 429) is not repeated. After a refusal, Vibe sends that site no more
+requests in the same search, which includes opening its listings. The results found before the refusal are kept, and the
+site is asked again only when the next refresh is due. However, a listing that you open yourself is still requested once. Requests that fail for another reason, such as a lost connection, are tried three times. If more than half
 of the sites fail for such a reason, the web app starts another refresh within 10 minutes.
 
 Each site has its own file, which converts its pages into a common structure, `Raw` in
