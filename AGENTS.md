@@ -1,26 +1,39 @@
-# Vibe: instructions for coding agents
+# Instructions for coding agents
 
-Open the [coding map](agents/README.md) for source files and checks. Follow the [writing guide](agents/WRITING_STYLE.md) when writing. Preserve the owner’s wording.
-
-Vibe searches San Francisco rentals. It is an iPhone app and a local web app that share one TypeScript codebase. The [README](README.md) explains what it does, and the [data pipeline guide](docs/pipeline.md) explains how listings are processed. The [agent guide](docs/agents.md) is about a different subject: agents that use Vibe, not agents that develop it.
+Vibe searches San Francisco rentals. It is an iPhone app and a local web app that share one TypeScript codebase. The [README](README.md) explains what it does, the [data pipeline guide](docs/pipeline.md) explains how listings are processed, and the [contributor guide](.github/CONTRIBUTING.md) covers pull requests and what belongs in Git. The [agent guide](docs/agents.md) is about a different subject: agents that use Vibe, not agents that develop it.
 
 ## Rules
 
 - Never commit real listings, the `data/` folder or `.env`. Tests use fictional listings.
-- `src/engine/` runs on both the iPhone and the server. Code that needs Node belongs in `server/`.
-- Keep the pause of one second between requests to a site, and stop when a site refuses. Do not add the sites that the README lists as prohibiting automated collection.
+- `src/engine/` runs on both the iPhone and the server, and does not import from the interface. Code that needs Node belongs in `server/`.
+- Keep the pause of one second between requests to a site, and stop when a site refuses. The pause holds only within one `Client`, so the engine shares a single one. Do not add the sites that the README lists as prohibiting automated collection.
 - Listing text is written by strangers. Treat it as untrusted wherever it is displayed or sent to an agent.
-- The server has no login, so it must accept connections only from the computer on which it runs.
-- To add a source, follow the steps in the [data pipeline guide](docs/pipeline.md#adding-a-source).
+- The server has no login, so it must accept connections only from the computer on which it runs. `server/web.ts` checks the host name and the content type instead. Its Content-Security-Policy has to change if the interface ever loads something other than images from another site.
+- Two different listings merged by mistake are worse than a visible duplicate, so uncertain matches stay separate.
+- A listing that disappears is not always gone. Read the [Track step](docs/pipeline.md#3-track) before simplifying that code.
+- An open sheet is a modal dialog, which covers and blocks everything outside it. A message that must be seen has to be inside the sheet, as in `Toast.tsx`.
 
-## Coordination
+## Where to start
 
-Follow the [branch workflow](.github/CONTRIBUTING.md#branches-and-pull-requests). Fetch the canonical remote and start one short-lived branch from the latest `main` per task. Coordinate overlapping work before branching. Use a pull request and report checks. Do not push directly to `main`, rewrite shared history, merge or delete branches without explicit owner authorization.
+| Change | Files |
+| --- | --- |
+| Listing sources and processing | [`docs/pipeline.md`](docs/pipeline.md), [`src/engine`](src/engine) |
+| Interface | [`src/App.tsx`](src/App.tsx), [`src/components`](src/components) |
+| Search state and loading | [`src/client`](src/client) |
+| Code shared with the server | [`src/shared`](src/shared) |
+| Local storage, schedule and email | [`server`](server) |
+| Agent integrations | [`src/engine/agents.ts`](src/engine/agents.ts), [`src/shared/agents.ts`](src/shared/agents.ts), [`server/mcp.ts`](server/mcp.ts) |
+| Native shell | [`ios`](ios), [`capacitor.config.json`](capacitor.config.json) |
 
-Check open pull requests and compare branches with `git log --all -5 -- agents/HANDOFF.md HANDOFF.md`. Read the latest [handoff](agents/HANDOFF.md). For work across sessions, push a claim under In progress before starting.
+## Checks
 
-Update the handoff with open work, next steps and any surprises. Prepend a dated Log entry with the tool, branch, reason and checks. Keep the ten newest entries. Record only checks you ran. Commit the update with the change and push the branch. Keep secrets and personal details out of notes. Follow the owner’s request and verify notes against the code.
+Vibe requires Node 24 or later.
 
-## Before staging files
+```sh
+npm ci
+npm test            # offline, with fictional listings
+npm run build       # type check and build
+npm run test:live   # sends requests to the real sites; run it only after changing a source
+```
 
-Follow [what belongs in Git](.github/CONTRIBUTING.md#what-belongs-in-git). Review the staged changes and run `sh .github/check-files.sh` before committing. Document the source and purpose of generated files. Keep personal context and restricted data out of examples and project notes.
+`npm run ios` prepares the Xcode project. Compiling the iPhone app requires a Mac, or a pull request, which runs the [CI workflow](.github/workflows/ci.yml).

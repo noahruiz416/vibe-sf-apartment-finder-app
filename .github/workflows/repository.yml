@@ -11,8 +11,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: sh .github/check-files.sh
-      - run: sh .github/test-files.sh
+      - run: sh .github/scripts/check-files.sh
+      - run: sh .github/scripts/test-files.sh
       - name: Scan commit history for credentials
         run: |
           cd "$RUNNER_TEMP"

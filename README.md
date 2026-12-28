@@ -238,12 +238,12 @@ npm run dev         # reloads after each edit; requires `npm start` in another t
 
 - `src/engine/` collects, stores and searches listings. The iPhone app and the server share this code. The
   [data pipeline guide](docs/pipeline.md) describes it and explains how to add a source.
-- `src/` contains the interface.
+- `src/components/` contains the interface, and `src/client/` contains its search state and its connection to the engine.
+- `src/shared/` contains code that the interface and the server both use, such as how a listing is worded in a message.
 - `server/` contains the features specific to a computer: the web server, the daily schedule, email and MCP.
 - `ios/` contains the Xcode project.
 
 The tests use fictional listings. Please do not commit real ones.
-
 
 ## Contributing and reuse
 

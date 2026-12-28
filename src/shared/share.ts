@@ -1,6 +1,6 @@
 /** Listings as plain text, which pastes well into any message or email. */
-import type { Listing } from "./engine/model";
-import { LIKELY_FAKE } from "./engine/trust";
+import type { Listing } from "../engine/model";
+import { LIKELY_FAKE } from "../engine/trust";
 import { comparison, place, price, size } from "./format";
 
 export function asText(homes: Listing[], notes: boolean): string {

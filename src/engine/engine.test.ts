@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /** All listings here are invented. */
 import { expect, test, vi } from "vitest";
-import { type Agent, conversation } from "../agents";
-import { Agents } from "./agents";
-import { asText } from "../share";
+import { conversation } from "../shared/agents";
+import { type Agent, Agents } from "./agents";
+import { asText } from "../shared/share";
 import { Buildings } from "./buildings";
 import { Neighborhoods } from "./geo";
 import { askCity, geocode, locate } from "./geocode";
 import { Client, HttpError, type Transport } from "./http";
-import { Engine } from "./index";
+import { Engine } from ".";
 import { bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";

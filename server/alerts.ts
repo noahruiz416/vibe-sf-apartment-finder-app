@@ -1,13 +1,13 @@
 /** Emails you homes worth a look after each refresh, from your own Gmail account to itself. */
 import { createTransport } from "nodemailer";
-import type { Alert, AlertApi } from "../src/alerts";
-import { summary } from "../src/alerts";
+import type { Alert, AlertApi } from "../src/shared/alerts";
+import { summary } from "../src/shared/alerts";
 import type { Engine } from "../src/engine";
 import { EMPTY, type Listing } from "../src/engine/model";
 import { LIKELY_FAKE } from "../src/engine/trust";
 import type { Storage } from "../src/engine/storage";
 import { oneAtATime } from "../src/engine/queue";
-import { comparison, distance, dollars, place, price, size } from "../src/format";
+import { comparison, distance, dollars, place, price, size } from "../src/shared/format";
 
 interface Saved extends Alert {
   password: string;

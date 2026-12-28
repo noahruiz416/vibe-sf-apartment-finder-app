@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { ALERT_METHODS } from "../src/alerts";
+import { ALERT_METHODS } from "../src/shared/alerts";
 import { Engine, METHODS } from "../src/engine";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";

@@ -2,9 +2,9 @@ import { Share } from "@capacitor/share";
 import { Copy, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
-import type { Listing } from "./engine/model";
-import { price, size } from "./format";
-import { asText, subject } from "./share";
+import type { Listing } from "../engine/model";
+import { price, size } from "../shared/format";
+import { asText, subject } from "../shared/share";
 
 /** Pick homes, then send them with whatever you already use. Vibe never sends anything itself. */
 export function ShareDialog({ homes, onClose }: { homes: Listing[]; onClose: () => void }) {

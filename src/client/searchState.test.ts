@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { fromQuery, listingFilters, toQuery } from "./searchState";
-import { EMPTY } from "./engine/model";
+import { EMPTY } from "../engine/model";
 
 test("filters survive a trip through the address bar, and nonsense is ignored", () => {
   const filters = { ...EMPTY, q: "a & b", beds: ["1", "2"], pets: true, view: "saved" as const, sort: "price" };

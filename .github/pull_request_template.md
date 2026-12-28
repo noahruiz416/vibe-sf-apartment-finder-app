@@ -13,4 +13,4 @@ Did you use fictional listings and keep live requests separate from the offline 
 ## Files included
 
 - [ ] I reviewed the diff for credentials, personal state, restricted data and live deployment settings.
-- [ ] I ran `sh .github/check-files.sh` and documented the source, reproduction steps and purpose of any generated files in the contributor guide.
+- [ ] I ran `sh .github/scripts/check-files.sh` and documented the source, reproduction steps and purpose of any generated files in the contributor guide.

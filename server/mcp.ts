@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { describe } from "../src/agents";
+import { describe } from "../src/shared/agents";
 import type { Engine } from "../src/engine";
 import { EMPTY } from "../src/engine/model";
 

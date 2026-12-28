@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
-import type { Filters, Meta } from "./engine/model";
+import type { Filters, Meta } from "../engine/model";
 
 type Options = readonly (readonly [value: string, label: string])[];
 type ListKey = "beds" | "kind" | "neighborhood" | "source" | "feature";

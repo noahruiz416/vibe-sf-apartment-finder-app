@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
-import { api } from "./api";
-import { EMPTY, type Listing, type Trend } from "./engine/model";
-import { day, dollars, price } from "./format";
+import { api } from "../client/api";
+import { EMPTY, type Listing, type Trend } from "../engine/model";
+import { day, dollars, price } from "../shared/format";
 import { Photo } from "./ListingCard";
 
 const SIZES = ["Studio", "1 bed", "2 bed", "3 bed"];

@@ -1,5 +1,5 @@
-import type { Listing } from "./engine/model";
-import { LIKELY_FAKE } from "./engine/trust";
+import type { Listing } from "../engine/model";
+import { LIKELY_FAKE } from "../engine/trust";
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
