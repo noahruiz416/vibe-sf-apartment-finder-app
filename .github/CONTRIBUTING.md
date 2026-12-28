@@ -16,7 +16,7 @@ The tests use fictional listings and need no API key. The web app can contact li
 
 ## Prepare a change
 
-Start a branch from `main` and keep the change focused on one problem. Include a regression test for a fix. In the pull request, explain how to reproduce the result and list checks you could not run.
+Include a regression test for a fix. In the pull request, explain how to reproduce the result and list checks you could not run.
 
 Keep shared logic in `src/engine/` and Node code in `server/`. For a matching change, add fictional examples of both a duplicate and two distinct apartments in the same building.
 
@@ -27,6 +27,22 @@ Before proposing a collector, check the [source terms](../README.md#terms-of-use
 The repository has no project license yet. The owner is reviewing rights before granting reuse. Check with the owner before submitting code for distribution. Include the source and license of any third-party material.
 
 Review website terms and API conditions separately from the code. Keep real listings, photos, descriptions and historical exports out of fixtures and screenshots. Document the source of any new example material.
+
+## Branches and pull requests
+
+We use [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow). Keep `main` ready to release. Send changes through pull requests and never force-push to `main`. Use one short-lived branch per change, including fixes and documentation. There is no routine `develop` step.
+
+1. Check open issues and pull requests for overlapping work. With write access, clone the repository as `origin`. Otherwise fork it, clone your fork as `origin` and add the original repository as `upstream`.
+2. Start with a clean checkout. Run `git fetch --prune origin` and `git switch --no-track -c fix/short-description origin/main`. For a fork, substitute `upstream` for `origin` in both commands. Choose a name that describes the change. After committing, push with `git push -u origin HEAD` and open a pull request against the original repository’s `main`.
+3. Keep the diff small. Open a draft for early feedback. If the change depends on another pull request, name it and target its branch until it merges. Then retarget to `main`, review the diff again and rerun checks. Merge the latest base into a shared branch to resolve conflicts. Never rewrite shared history.
+4. Explain the change, tests and limitations. Review the complete diff and wait for applicable checks to pass. A solo maintainer can merge after self-review. With a team, get approval from another maintainer and resolve review comments first. Review fork changes without exposing secrets or granting untrusted code write access.
+5. A maintainer merges using the repository’s configured method. Prefer a merge commit for a series of useful commits or dependent branches. Squash a single change with temporary commits when appropriate. Tag releases on `main`. Keep a maintenance branch only for a supported older version.
+
+### After merge
+
+Confirm GitHub shows **Merged** and that the branch tip has no later work or dependent pull requests. Delete the finished topic branch on GitHub if it is yours to remove. Leave forks, protected branches and active release lines alone. Closing a pull request alone does not establish a merge.
+
+Run `git switch main`, `git fetch --prune origin` and `git merge --ff-only origin/main`. With a fork, fetch both remotes and fast-forward to `upstream/main`. Use `git branch -d <topic>` for the local copy. After a squash or rebase, Git may refuse. Verify the merged diff and check for unpublished work before considering removal. Start the next change from the updated base.
 
 ## What belongs in Git
 
