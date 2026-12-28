@@ -40,7 +40,15 @@ const FEATURES: Record<string, RegExp> = {
   // "Unfurnished" has no word break before "f".
   furnished: /\bfurnished\b/,
 };
-const THING = "(?:parking|garage|laundry|washer(?: ?/ ?| and | & )dryer|washer|w/d|dishwasher|balcony|patio|backyard|furnished)";
+// Negation must recognize every spelling the feature filters accept.
+// Laundry also needs bare terms for phrases such as "no in-unit laundry".
+const THING = `(?:${[
+  FEATURES.parking.source,
+  FEATURES.dishwasher.source,
+  FEATURES.outdoor.source,
+  FEATURES.furnished.source,
+  "laundry|washer(?: ?/ ?| and | & )dryer|washer|w/d",
+].join("|")})`;
 const SORT = "(?:(?:off|on)[- ]?(?:st|street|site) |garage |private |assigned |dedicated |in[- ]?unit |in[- ]home )*";
 /** "Not included, but available for $200" is still an offer. */
 const FOR_A_FEE = "(?!(?: in (?:the )?(?:rent|price))?[ ,;:(-]*(?:(?:but|however)[ ,]*(?:it is |can be )?(?:available|added)|available (?:for (?!move)|at |separately|on request)|extra|optional|\\$\\d))";
@@ -180,7 +188,7 @@ function matches(home: Listing, f: Filters): boolean {
     const all = [home.title, home.address, home.neighborhood, home.description, ...home.amenities].filter(Boolean).join(", ");
     const text = plain(all);
     const has = f.feature.length ? plain(offered(all)) : ""; // in this order, because "Folsom St parking" is not on the street
-    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(has)))) return false;
+    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : Object.hasOwn(FEATURES, name) && FEATURES[name].test(has)))) return false;
     // Punctuation separates words, as in "Mission, laundry"
     const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
     const found = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
@@ -208,7 +216,7 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     distance: (h) => h.miles,
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
-  const key = value[filters.sort] ?? value.newest;
+  const key = Object.hasOwn(value, filters.sort) ? value[filters.sort] : value.newest;
   // Saved and hidden homes are always all shown
   if (filters.sort === "drop" && (filters.view === "all" || filters.view === "new")) found = found.filter((h) => key(h) !== null);
   return found.sort((a, b) => (key(a) ?? Infinity) - (key(b) ?? Infinity) || (value.newest(a) ?? Infinity) - (value.newest(b) ?? Infinity) || 0);

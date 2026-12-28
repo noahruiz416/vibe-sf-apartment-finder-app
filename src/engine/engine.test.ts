@@ -232,6 +232,8 @@ test("filters by rent, size and features", async () => {
     (await engine.getListings({ ...EMPTY, ...f }, null)).map((l) => l.id.split(":")[1]);
   expect(await ids({ feature: ["laundry"] })).toEqual(["1"]);
   expect(await ids({ feature: ["furnished"] })).toEqual([]);
+  expect(await ids({ feature: ["constructor"] })).toEqual([]);
+  expect(await ids({ sort: "__proto__" })).toEqual(await ids({ sort: "newest" }));
   expect(await ids({ price_max: "2500" })).toEqual(["2"]);
   expect(await ids({ beds: ["1"] })).toEqual(["1"]);
   expect(await ids({ sort: "price" })).toEqual(["2", "1"]);
@@ -261,6 +263,10 @@ test("a feature that a post says it lacks does not count", async () => {
   };
   const cases: [string, string, boolean][] = [
     ["The flat is not furnished.", "furnished", false], ["Fully furnished.", "furnished", true], ["Spot furnished", "furnished", true],
+    ["No carport.", "parking", false], ["Carport available", "parking", true],
+    ["No terrace.", "outdoor", false], ["Private deck not available", "outdoor", false],
+    ["No terrace, but a private deck", "outdoor", true],
+    ["No dish washer", "dishwasher", false], ["Dish washer included", "dishwasher", true],
     ["Sorry, no parking.", "parking", false], ["Easy street parking", "parking", false], ["No off-street parking", "parking", false],
     ["Off street parking for $200", "parking", true], ["Garage, or street parking", "parking", true],
     ["No laundry in unit", "laundry", false], ["No in-unit laundry", "laundry", false], ["With or without parking", "parking", true], ["Folsom St parking included", "parking", true], ["No assigned parking", "parking", false],
