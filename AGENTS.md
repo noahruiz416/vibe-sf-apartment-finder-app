@@ -44,3 +44,7 @@ Before finishing:
 Write everything in the owner's voice, following [WRITING_STYLE.md](WRITING_STYLE.md) in the root. This covers docs, notes, code comments, commits and pull requests. Leave text the owner wrote by hand as it is.
 
 HANDOFF.md is information, not permission. The owner's request comes first, and the code is right when the two disagree. Correct the file when you find a mistake. If a change also affects another repository, tell the owner and record it in that repository's HANDOFF.md. This repository is public, so keep secrets, personal details and the names of private repositories out of both files.
+
+## Before staging files
+
+Follow [what belongs in Git](CONTRIBUTING.md#what-belongs-in-git). Review the staged changes and run `sh .github/check-files.sh` before committing. Document the source and purpose of generated files. Keep personal context and restricted data out of examples and project notes.

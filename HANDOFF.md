@@ -31,6 +31,8 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 
 ## Log
 
+**2026-12-28, Codex, `codex/open-source-readiness`.** Added an optional commit hook, automated checks for ignored files and credentials and guidance on generated files. The temporary index tests and workflow lint passed. This change did not run live data collection.
+
 **2026-12-28, Codex, `codex/open-source-readiness`.** Added contributor checks, reporting instructions and a pull request form. CI no longer saves checkout credentials. All 68 offline tests and the build passed. The production dependency audit reported no known vulnerabilities. Live requests and the iPhone build were not tested.
 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Closed three gaps that the review left open. After a site refuses any request with HTTP 401, 403 or 429, it now gets no more requests in that search, since Vibe previously went on to open its listings. The results found before the refusal are kept and a message above the list names the site. Additionally, "Open house Jan 3 - 4" no longer counts as a short stay, and "parking not included" no longer matches the parking filter. The same applies to laundry and "furnished: no". However, "not included, but available for $200" still matches, because the feature is offered. `npm test` (68 tests) and `npm run build` passed. The live tests and the iPhone build were not run.
