@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { apiPort } from "./port";
 import { type Method, webServer } from "./web";
 
 const root = mkdtempSync(join(tmpdir(), "vibe-"));
@@ -59,4 +60,13 @@ test("serves the interface and nothing around it, and only its own scripts may r
   expect(page.headers["content-security-policy"]).toMatch(/script-src 'self';.*frame-ancestors 'none'/);
   for (const path of ["/../.env", "/%2e%2e/.env", "/..%2f.env", "/.%2e/.env", "/..\\.env", "/api/constructor"])
     expect(await send(path)).toMatchObject({ status: 404 });
+});
+
+test("the local API and development proxy share a numeric port", () => {
+  expect(apiPort(undefined)).toBe(8000);
+  expect(apiPort("")).toBe(8000);
+  expect(apiPort("8123")).toBe(8123);
+  for (const invalid of ["0", "-1", "1.5", "65536", "invalid"]) {
+    expect(() => apiPort(invalid)).toThrow("VIBE_PORT");
+  }
 });

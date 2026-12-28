@@ -9,6 +9,7 @@ import { Engine, METHODS } from "../src/engine";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
 import { serveMcp } from "./mcp";
+import { apiPort } from "./port";
 import { rentcast } from "./rentcast";
 import { lastingNode, parseTime, setDaily } from "./schedule";
 import { fileStorage } from "./storage";
@@ -25,7 +26,7 @@ try {
 }
 globalThis.DOMParser = new JSDOM().window.DOMParser; // the sources parse HTML with it
 
-const PORT = Number(process.env.VIBE_PORT) || 8000;
+const PORT = apiPort(process.env.VIBE_PORT);
 const data = resolve(ROOT, (process.env.VIBE_DATA_DIR || "data").replace(/^~(?=\/|$)/, homedir()));
 const key = process.env.RENTCAST_API_KEY;
 // Roomies answers the iPhone app but refuses Node with a bot check, which we respect.

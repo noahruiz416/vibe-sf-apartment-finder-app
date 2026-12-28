@@ -20,8 +20,14 @@ test("saved and hidden homes ignore search restrictions without losing them", ()
 
 test("only an active refresh shows the first search message", () => {
   expect(emptyMessage(EMPTY, 0, false, true)[0]).toBe("Finding homes");
+  expect(emptyMessage({ ...EMPTY, q: "sunny" }, 0, false, true)[0]).toBe("Finding homes");
   expect(emptyMessage(EMPTY, 0, true, false)[0]).toBe("No homes found");
   expect(emptyMessage(EMPTY, 0, false, false)[0]).toBe("No homes yet");
   expect(emptyMessage(EMPTY, 1, true, false)[0]).toBe("No matches");
   expect(emptyMessage({ ...EMPTY, view: "saved" }, 0, true, false)[0]).toBe("No saved homes");
+});
+
+test("a search can hide locally saved homes even before any site refreshes", () => {
+  const filters = { ...EMPTY, view: "saved" as const, q: "sunny" };
+  expect(emptyMessage(filters, 0, false, false)).toEqual(["No matches", "Nothing here mentions “sunny”."]);
 });

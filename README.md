@@ -16,9 +16,11 @@ Vibe groups posts for the same home into one listing. Compare nearby rents, chec
 
 ## Quick Start
 
-With **Node.js 24 or later**, run these commands from the repository root.
+Install **Node.js 24 or later**. If you already have a checkout, start at `npm ci` in the repository root.
 
 ```sh
+git clone https://github.com/noahruiz416/vibe-sf-apartment-finder-app.git
+cd vibe-sf-apartment-finder-app
 npm ci
 npm start
 ```
@@ -26,6 +28,18 @@ npm start
 Open [localhost:8000](http://localhost:8000). The first refresh contacts rental sites and takes about a minute.
 No API key is required. The server has no login, so keep it on loopback. To change the port, data folder,
 mail server or optional RentCast key, copy [`.env.example`](.env.example) to `.env`.
+
+### Try a local listing
+
+Even if the rental sites are unavailable, select **+** (Add a listing) and paste this fictional example.
+
+```text
+Sunny sample apartment
+$2600 1 bedroom
+https://example.com/apt1
+```
+
+Check the rent and bedroom count, then select **Save**. Vibe clears the text search and opens **Saved**. Reload to confirm the listing stays on this computer. To remove the example, open it and delete the listing.
 
 For iPhone, follow the [Xcode setup guide](docs/user-guide.md#iphone-app). Once installed, the app runs independently.
 
@@ -46,6 +60,8 @@ npm run build
 ```
 
 To iterate on the interface, leave `npm start` running and run `npm run dev` in another terminal.
+Open the local URL printed by Vite. Both processes use `VIBE_PORT` for the API. If port 8000 is busy,
+set `VIBE_PORT=8001` in the root `.env` and restart both processes. If you use a shell variable, set it in both terminals.
 Run `npm run test:live` only for source changes when requests to the real sites are permitted.
 
 ## Where to make a change
