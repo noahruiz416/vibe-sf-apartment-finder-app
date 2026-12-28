@@ -125,7 +125,7 @@ export class Engine {
     await this.storage.write("marks", changed);
   });
 
-  /** Teaches the fake detector and returns the home as it looks now. Null takes the review back. */
+  /** Labels a home for the scam classifier and returns it as it looks now. Null removes the label. */
   review = (id: string, fake: boolean | null): Promise<Listing> => this.inTurn(async () => {
     const { state, reviews } = await this.load();
     const { changed, copies, group } = without(reviews, state.rows, id);

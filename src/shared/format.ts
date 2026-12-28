@@ -1,5 +1,5 @@
 import type { Listing } from "../engine/model";
-import { LIKELY_FAKE } from "../engine/trust";
+import { LIKELY_SCAM } from "../engine/trust";
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
@@ -53,15 +53,15 @@ export function comparison(l: Listing): string | null {
   return `${percent}% ${l.vs_median < 0 ? "below" : "above"} ${where}`;
 }
 
-/** Never 0% or 100%: the model is guessing. */
-export const percent = (chance: number) => `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`;
+/** Never 0% or 100%, because the model only gives an estimate. */
+export const percent = (probability: number) => `${Math.min(99, Math.max(1, Math.round(probability * 100)))}%`;
 
 /** Cheaper is good news, up to the point where it needs an explanation. */
-export const goodPrice = (l: Listing) => l.vs_median !== null && l.vs_median < -0.03 && l.vs_median > -0.5 && l.fake < LIKELY_FAKE;
+export const goodPrice = (l: Listing) => l.vs_median !== null && l.vs_median < -0.03 && l.vs_median > -0.5 && l.scam < LIKELY_SCAM;
 
 /** The comparison in a few words, or null when there is nothing worth saying. */
 export function verdict(l: Listing): { tone: "good" | "warn" | "muted"; text: string } | null {
-  if (l.fake >= LIKELY_FAKE) return { tone: "warn", text: l.review ? "You marked this fake" : `Might be fake (${percent(l.fake)})` };
+  if (l.scam >= LIKELY_SCAM) return { tone: "warn", text: l.review ? "You marked this a scam" : `Possible scam (${percent(l.scam)})` };
   if (l.short) return { tone: "muted", text: "Short stay" };
   if (l.vs_median === null) return null;
   const off = Math.round(Math.abs(l.vs_median) * 100);

@@ -88,21 +88,21 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onC
       <AlertForm filters={filters} />
 
       <section>
-        <h3>Fake detector</h3>
+        <h3>Scam classifier</h3>
         {report && report.tested > 0 ? (
           <>
             <p>
-              Learned from {report.reviews} {report.reviews === 1 ? "answer" : "answers"} of yours
+              Trained on {report.reviews} {report.reviews === 1 ? "review" : "reviews"} of yours
               and {report.outcomes} old Craigslist {report.outcomes === 1 ? "post" : "posts"}, {report.flagged} of them flagged for removal.
             </p>
             <div className="rows">
-              <div>Correct before learning <span>{report.before} of {report.tested}</span></div>
-              <div>Correct now <span>{report.after} of {report.tested}</span></div>
+              <div>Correct before training <span>{report.before} of {report.tested}</span></div>
+              <div>Correct after training <span>{report.after} of {report.tested}</span></div>
             </div>
-            <p className="hint">Each one is tested on a model that hasn't seen it. {report.tested < 20 && "Under about 20, these numbers jump around."}</p>
+            <p className="hint">Leave-one-out: each one is tested on a model trained without it. {report.tested < 20 && "With fewer than about 20, these numbers are unreliable."}</p>
           </>
         ) : (
-          <p>Vibe guesses which listings are fake. It learns when you tell it, and when Craigslist removes a post.</p>
+          <p>Vibe estimates the probability that a listing is a scam. It is trained on your reviews and on what happens to old Craigslist posts.</p>
         )}
         <div><button onClick={onReview}>Review suspicious listings</button></div>
       </section>

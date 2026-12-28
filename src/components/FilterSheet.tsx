@@ -89,7 +89,7 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
       <section>
         <div className="rows">
           {flag("pets", "Pets allowed")}
-          {flag("hide_fake", "Hide likely fakes")}
+          {flag("hide_fake", "Hide likely scams")}
           {choice("Posted", "max_age_days", AGES)}
           {choice("Size", "sqft_min", SIZES)}
           {choice("Baths", "baths_min", BATHS)}

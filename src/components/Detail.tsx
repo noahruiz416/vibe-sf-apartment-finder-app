@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
 import type { Listing, Status } from "../engine/model";
-import { LIKELY_FAKE } from "../engine/trust";
+import { LIKELY_SCAM } from "../engine/trust";
 import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, timeline } from "../shared/format";
 import { Photo, Price } from "./ListingCard";
 
@@ -13,7 +13,7 @@ interface Props {
   labels: Record<string, string>;
   onMark: (status: Status, note: string) => void;
   /** Null takes the answer back. */
-  onReview: (fake: boolean | null) => void;
+  onReview: (scam: boolean | null) => void;
   /** Deletes a listing you added. */
   onRemove: () => void;
   onShare: () => void;
@@ -41,7 +41,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
   const site = (o: Listing["offers"][number]) =>
     o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
-  const doubtful = l.fake >= LIKELY_FAKE;
+  const doubtful = l.scam >= LIKELY_SCAM;
   const facts: [string, ReactNode][] = [
     ["Type", KIND[l.kind]],
     ["To your place", l.miles !== null && `${l.miles} mi`],
@@ -84,19 +84,19 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
       {compared && <p className={goodPrice(l) ? "callout good" : "callout plain"}>{compared}</p>}
 
       <section>
-        <h3>Is it real?</h3>
+        <h3>Is it a scam?</h3>
         <div className="rows trust">
           <div className={doubtful ? "warn" : ""}>
-            <b>{l.review ? `You said it's ${l.review}` : doubtful ? `${percent(l.fake)} likely to be fake` : `${percent(1 - l.fake)} likely to be real`}</b>
+            <b>{l.review ? l.review === "scam" ? "You marked this a scam" : "You marked this legitimate" : doubtful ? `${percent(l.scam)} likely to be a scam` : `${percent(1 - l.scam)} likely to be legitimate`}</b>
           </div>
           {l.reasons.map((r) => <div key={r.text}>{r.text} {r.bad ? <CircleAlert className="warn" /> : <Check className="good" />}</div>)}
         </div>
         {doubtful && <p className="hint">See it in person before you pay anything.</p>}
         <div className="pair">
-          <button aria-pressed={l.review === "real"} onClick={() => onReview(l.review === "real" ? null : false)}>It's real</button>
-          <button aria-pressed={l.review === "fake"} onClick={() => onReview(l.review === "fake" ? null : true)}>It's fake</button>
+          <button aria-pressed={l.review === "legitimate"} onClick={() => onReview(l.review === "legitimate" ? null : false)}>Legitimate</button>
+          <button aria-pressed={l.review === "scam"} onClick={() => onReview(l.review === "scam" ? null : true)}>Scam</button>
         </div>
-        <p className="hint">{!l.review ? "This is a guess. Your answer makes the next one better." : l.review === "fake" && !saved ? "Vibe learned from this and moved it to Hidden." : "Vibe learned from this."}</p>
+        <p className="hint">{!l.review ? "This is an estimate. Your review trains the model." : l.review === "scam" && !saved ? "Added to the training data and moved to Hidden." : "Added to the training data."}</p>
       </section>
 
       {saved && (

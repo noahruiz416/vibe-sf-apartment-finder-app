@@ -1,6 +1,6 @@
 /** Listings as plain text, which pastes well into any message or email. */
 import type { Listing } from "../engine/model";
-import { LIKELY_FAKE } from "../engine/trust";
+import { LIKELY_SCAM } from "../engine/trust";
 import { comparison, place, price, size } from "./format";
 
 export function asText(homes: Listing[], notes: boolean): string {
@@ -9,7 +9,7 @@ export function asText(homes: Listing[], notes: boolean): string {
       return [
         [l.short ? `${price(l)} for a short stay` : `${price(l)}/month`, size(l)].filter(Boolean).join(" · "),
         place(l) || l.title,
-        l.fake < LIKELY_FAKE ? comparison(l) : "Careful: this one might be fake",
+        l.scam < LIKELY_SCAM ? comparison(l) : "Caution: this listing may be a scam",
         !l.active && "No longer listed",
         notes && l.mark_note && `Note: ${l.mark_note}`,
         l.url,

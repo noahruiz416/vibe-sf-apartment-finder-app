@@ -85,14 +85,17 @@ The **Trends** page shows the typical rent for each home size by day, together w
 listings. It includes only the days on which Vibe collected listings, so scheduling daily updates is recommended.
 
 Prices per week or per night are converted to a monthly rent, and the listing states the original price. Stays of less than
-four weeks are labeled **Short stay**. Sorting by **Lowest price** places these stays and likely fakes after all other homes.
+four weeks are labeled **Short stay**. Sorting by **Lowest price** places these stays and likely scams after all other homes.
 
-## Fake listings
+## Scam detection
 
-Each listing includes an estimate of how likely it is to be genuine, with the reasons for that estimate. To review
-doubtful listings first, sort by **Most suspicious**. To exclude them, enable **Hide likely fakes** in the filters.
+Vibe estimates the probability that each listing is a scam, meaning a fraudulent post for a home that does not exist
+or that its author has no right to rent. The listing shows the features that contributed most to the estimate. To review
+doubtful listings first, sort by **Most suspicious**. To exclude those at 50% or above, enable **Hide likely scams** in
+the filters.
 
-The initial estimate is based on common characteristics of rental scams:
+The classifier is a logistic regression. Its weights start from hand-set values, based on common characteristics of
+rental scams:
 
 - a rent far below the typical level, with no explanation in the post
 - a rent far below the price that other sites show for the same building
@@ -102,16 +105,18 @@ The initial estimate is based on common characteristics of rental scams:
 However, Vibe cannot inspect an apartment or verify its ownership. Because of this, always view a home in person before
 paying.
 
-The model is retrained on your device from two sources. The first is your own reviews, which you submit by pressing
-**It's real** or **It's fake** once you know the answer. About six reviews are needed to change its assessment of a
-type of listing, so a single mistake has little effect. Listings that you mark as fake move to **Hidden**, and
-unusually cheap posts that reuse their text receive a higher estimate.
+The model is retrained on your device with labels from two sources. The first is your own reviews, which you submit by
+pressing **Legitimate** or **Scam** once you know the answer. The hand-set weights act as a Gaussian prior, so about six
+reviews are needed to change the assessment of a type of listing, and a single wrong label has little effect. Listings
+that you label as scams move to **Hidden**, and unusually cheap posts that reuse their text receive a higher estimate.
 
 The second source is Craigslist. When a post disappears, Vibe checks whether it was flagged or was deleted by its
-author. This information carries less weight than your reviews, because users flag spam as well as scams.
+author. This is a noisier label with a sample weight of 0.3, because users flag spam as well as scams.
 
-The Settings page reports how accurate the model is before and after training. Training is not shared between
-the iPhone app and the web app.
+The Settings page reports how many of up to 100 labeled listings the model classifies correctly, before and after
+training. The second figure uses leave-one-out cross-validation, so each listing is tested on a model that was trained
+without it. The probabilities have not been calibrated against a separate set of labeled listings. Training is not
+shared between the iPhone app and the web app.
 
 ## Rent control and building records
 
@@ -138,7 +143,7 @@ conditions:
 - It matches your search.
 - It is new, or its rent has decreased.
 - Its rent is no higher than is typical for its size and area.
-- It is probably genuine, according to the [estimate described above](#fake-listings).
+- Its [estimated scam probability](#scam-detection) is below 50%.
 
 To enable alerts:
 

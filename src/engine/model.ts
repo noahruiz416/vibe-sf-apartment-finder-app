@@ -71,10 +71,10 @@ export interface Listing extends Row {
   previous_price: number | null;
   /** Appeared in the last 24 hours. */
   is_new: boolean;
-  /** The chance it is fake, from 0 to 1. Certain once you have reviewed it. */
-  fake: number;
+  /** The estimated probability that it is a scam. 0 or 1 once you have reviewed it. */
+  scam: number;
   reasons: { text: string; bad: boolean }[];
-  review: "real" | "fake" | null;
+  review: "legitimate" | "scam" | null;
   /** Offered for less than four weeks, so its price is not a monthly rent. */
   short: boolean;
   miles: number | null;
@@ -126,7 +126,7 @@ export const EMPTY = {
   sqft_min: "",
   max_age_days: "",
   feature: [] as string[],
-  hide_fake: false,
+  hide_fake: false,       // hides likely scams; saved searches use this name
   pets: false,
   view: "all" as "all" | "new" | "saved" | "hidden",
   sort: "newest",

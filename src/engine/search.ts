@@ -3,7 +3,7 @@ import { conversion, isShort } from "./terms";
 import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
-import { type Clues, distinct, investigate, judge, LIKELY_FAKE, type Review, type Reviews, signals, train } from "./trust";
+import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, signals, train } from "./trust";
 
 type Mark = { status: Status; note: string };
 export type Marks = Record<string, Mark>;
@@ -103,15 +103,15 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
   if (!home.posted_at && arrived) home.posted_at = first;
   const mark = strongest(members.map((m) => marks[m.id]).filter(Boolean));
   const review = members.map((m) => reviews[m.id]).find(Boolean);
-  const { fake, reasons } = judge(weights, signals(home, members, clues));
+  const { scam, reasons } = classify(weights, signals(home, members, clues));
   return {
     ...home,
     active: members.some((m) => m.active),
     // An old post can be found late, when the search improves. It is not new.
     is_new: arrived && Date.now() - Date.parse(first) < DAY && Date.now() - Date.parse(home.posted_at ?? first) < 3 * DAY,
-    fake: review ? Number(review.fake) : fake,
+    scam: review ? Number(review.fake) : scam,
     reasons,
-    review: review ? (review.fake ? "fake" : "real") : null,
+    review: review ? (review.fake ? "scam" : "legitimate") : null,
     short: isShort(home),
     miles: null,
     status: mark?.status ?? null,
@@ -153,8 +153,8 @@ export function evidence(rows: Row[], group: string, clues: Clues): Omit<Review,
 const plain = (text: string) => text.toLowerCase().replace(/['’]/g, "").replace(/\bstreet\b/g, "st").replace(/\bavenue\b/g, "ave");
 
 function matches(home: Listing, f: Filters): boolean {
-  // Calling something fake also hides it.
-  const hidden = home.status === "hidden" || (home.review === "fake" && home.status !== "saved");
+  // Labeling something a scam also hides it.
+  const hidden = home.status === "hidden" || (home.review === "scam" && home.status !== "saved");
   if (f.view === "hidden" ? !hidden : f.view === "saved" ? home.status !== "saved" : hidden || !home.active) return false;
   if (f.view === "new" && !home.is_new) return false;
   if (f.kind.length && !f.kind.includes(home.kind)) return false;
@@ -171,7 +171,7 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.pets && home.pets !== true) return false;
   if (f.bart_max_m && (home.bart_m === null || home.bart_m > Number(f.bart_max_m))) return false;
   if (f.sqft_min && (home.sqft ?? 0) < Number(f.sqft_min)) return false;
-  if (f.hide_fake && home.fake >= LIKELY_FAKE) return false;
+  if (f.hide_fake && home.scam >= LIKELY_SCAM) return false;
   if (f.max_age_days) {
     const oldest = Date.now() - Number(f.max_age_days) * 86_400_000;
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
@@ -199,12 +199,12 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     );
   const value: Record<string, (h: Listing) => number | null> = {
     newest: (h) => (h.posted_at ? -new Date(h.posted_at).getTime() : null),
-    // Likely fakes and short stays come last, or they would fill the top of the list
-    price: (h) => (h.fake >= LIKELY_FAKE || h.short ? null : h.price_min),
+    // Likely scams and short stays come last, or they would fill the top of the list
+    price: (h) => (h.scam >= LIKELY_SCAM || h.short ? null : h.price_min),
     price_desc: (h) => (h.price_min === null ? null : -h.price_min),
     // A rent under half the typical level usually indicates a room, a teaser price or a scam.
-    value: (h) => (h.fake >= LIKELY_FAKE || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
-    suspicious: (h) => -h.fake,
+    value: (h) => (h.scam >= LIKELY_SCAM || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
+    suspicious: (h) => -h.scam,
     distance: (h) => h.miles,
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
