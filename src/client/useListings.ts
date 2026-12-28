@@ -21,10 +21,11 @@ function replaceQuery(query: string | null) {
   history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
 }
 
-export function useListings(fail: (error: Error) => void) {
+export function useListings() {
   const [near, setNear] = useState(savedNear);
   const [filters, setFilters] = useState(() => savedFilters(near));
   const [listings, setListings] = useState<Listing[] | null>(null);
+  const [listingError, setListingError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const keeping = filters.view === "saved" || filters.view === "hidden";
   const update = (patch: Partial<Filters>) => {
@@ -56,19 +57,19 @@ export function useListings(fail: (error: Error) => void) {
     let stale = false;
     const timer = setTimeout(() => {
       api.getListings(listingFilters(filters), near)
-        .then((found) => { if (!stale) setListings(found); })
-        .catch((error) => { if (!stale) fail(error); });
+        .then((found) => { if (!stale) { setListings(found); setListingError(null); } })
+        .catch((error) => { if (!stale) setListingError(error.message); });
     }, 200);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [filters, near, version, fail]);
+  }, [filters, near, version]);
 
   function markListing(id: string, status: Status, note: string) {
     setListings((all) => all && all.map((home) =>
       home.id === id ? { ...home, status, mark_note: note } : home));
   }
 
-  return { filters, update, near, setNear, clearPlace, listings, markListing, keeping, reload, version };
+  return { filters, update, near, setNear, clearPlace, listings, listingError, markListing, keeping, reload, version };
 }

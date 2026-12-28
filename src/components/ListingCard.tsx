@@ -37,6 +37,7 @@ interface Props {
 export function ListingCard({ listing: l, onOpen, onSave }: Props) {
   const said = verdict(l);
   const saved = l.status === "saved";
+  const dimensions = size(l);
   const place = [l.neighborhood, l.miles !== null && `${l.miles} mi away`].filter(Boolean).join(" · ");
   return (
     <article className="card">
@@ -45,8 +46,8 @@ export function ListingCard({ listing: l, onOpen, onSave }: Props) {
         {!l.active ? <span className="badge">No longer listed</span> : l.is_new && <span className="badge">New</span>}
         <span className="body">
           <Price listing={l} />
-          <span>{size(l) || l.title}</span>
-          {place && <span className="muted">{place}</span>}
+          <span>{dimensions || l.title}</span>
+          {(place || dimensions) && <span className="muted">{place || l.title}</span>}
           {said && <span className={said.tone}>{said.text}</span>}
           {l.status && l.mark_note && <span className="muted note">“{l.mark_note}”</span>}
         </span>

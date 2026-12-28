@@ -5,7 +5,7 @@ import { AddDialog } from "./components/AddDialog";
 import { AgentPanel } from "./components/AgentPanel";
 import type { Agent } from "./engine/agents";
 import { api, onDevice } from "./client/api";
-import { SORTS, toQuery } from "./client/searchState";
+import { emptyMessage, SORTS, toQuery } from "./client/searchState";
 import { sharedPost, useListings } from "./client/useListings";
 import { Detail } from "./components/Detail";
 import { EMPTY, type Listing, type Meta, type Status } from "./engine/model";
@@ -19,13 +19,6 @@ import { Toast } from "./components/Toast";
 import { Trends } from "./components/Trends";
 
 const PAGE = 40;
-const NOTHING = {
-  all: ["No matches", "Try a higher maximum or fewer filters."],
-  new: ["Nothing new", "No homes appeared in the last 24 hours."],
-  saved: ["No saved homes", "Tap the heart on a home to keep it here."],
-  hidden: ["Nothing hidden", "Homes you hide go here."],
-};
-
 type Page = "list" | "map" | "trends" | "ask";
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
@@ -47,7 +40,7 @@ export function App() {
 
   const list = useRef<HTMLElement>(null);
   const fail = useCallback((e: Error) => setError(e.message), []);
-  const { filters, update, near, setNear, clearPlace, listings, markListing, keeping, reload, version } = useListings(fail);
+  const { filters, update, near, setNear, clearPlace, listings, listingError, markListing, keeping, reload, version } = useListings();
   const loadMeta = useCallback(() => api.getMeta().then(setMeta).catch(fail), [fail]);
   const loadAgents = useCallback(() => api.getAgents().then(setAgents).catch(fail), [fail]);
 
@@ -146,9 +139,7 @@ export function App() {
     return () => removeEventListener("popstate", moved);
   }, []);
 
-  // Without filters there are always homes, so an empty list is still loading.
-  const nothing = filters.sort === "drop" && !keeping && meta?.last_refresh ? ["No price drops", "None of these homes has become cheaper since Vibe first found it."] : filters.q && meta?.last_refresh ? ["No matches", `Nothing here mentions “${filters.q}”.`] : keeping || (meta?.last_refresh && (active || filters.q || filters.view === "new")) ? NOTHING[filters.view]
-    : refreshing || meta?.last_refresh ? ["Finding homes", "The first search takes about a minute. Keep Vibe open."] : ["No homes yet", "Press Refresh to look for some."];
+  const nothing = emptyMessage(filters, active, !!meta?.last_refresh, refreshing);
 
   const tabs = [
     ["Homes", House, page === "list" && !keeping, () => go("list", keeping ? "all" : filters.view)],
@@ -222,7 +213,14 @@ export function App() {
           {stopped.length > 0 && !refreshing && !meta?.problem && (
             <p className="banner">{stopped.map((s) => s.label).join(", ")} refused further requests, so some listings or details may be missing.</p>
           )}
-          {listings?.length === 0 && (
+          {listingError && (
+            <p className="banner" role="alert">{listingError}. <button className="link" onClick={() => {
+              reload();
+              loadMeta();
+              loadAgents();
+            }}>Retry</button></p>
+          )}
+          {!listingError && listings?.length === 0 && (
             <div className="empty">
               {keeping ? <Heart /> : <House />}
               <h2>{nothing[0]}</h2>
