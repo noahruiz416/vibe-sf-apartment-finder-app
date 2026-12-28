@@ -20,7 +20,7 @@ Start a branch from `main` and keep the change focused on one problem. Include a
 
 Keep shared logic in `src/engine/` and Node code in `server/`. For a matching change, add fictional examples of both a duplicate and two distinct apartments in the same building.
 
-Before proposing a collector, check the [source terms](README.md#terms-of-use) and the [pipeline guide](docs/pipeline.md#adding-a-source). Document the permitted access method, request limits and review date. Leave sources that prohibit automation on manual import. Preserve the shared request delay and stop on refusal. Only run live tests when a source changed and the requests are permitted.
+Before proposing a collector, check the [source terms](../README.md#terms-of-use) and the [pipeline guide](../docs/pipeline.md#adding-a-source). Document the permitted access method, request limits and review date. Leave sources that prohibit automation on manual import. Preserve the shared request delay and stop on refusal. Only run live tests when a source changed and the requests are permitted.
 
 ## Code and data rights
 
