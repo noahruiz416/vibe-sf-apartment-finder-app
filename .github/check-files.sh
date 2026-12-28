@@ -11,6 +11,6 @@ blocked=$(git --work-tree="$rules" ls-files --cached --ignored --exclude-per-dir
 if [ -n "$blocked" ]; then
     echo "These tracked paths match repository ignore rules:" >&2
     printf '%s\n' "$blocked" >&2
-    echo "Review the index and CONTRIBUTING.md before committing." >&2
+    echo "Review the index and .github/CONTRIBUTING.md before committing." >&2
     exit 1
 fi
