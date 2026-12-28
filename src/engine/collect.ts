@@ -1,6 +1,6 @@
 /** Asks every site what it has, all at once. */
 import { Neighborhoods } from "./geo";
-import { type Client, HttpError } from "./http";
+import { type Client, HttpError, refused } from "./http";
 import type { Details, Raw, Row } from "./model";
 import { type Json, message, type Result, type Source } from "./sources/base";
 import { inCity } from "./track";
@@ -33,14 +33,21 @@ export async function collect(
   const fates: Record<string, boolean> = {};
   const visit = async (source: Source): Promise<Result> => {
     const result = await source.fetch(client);
-    if (source.flagged) {
+    /** After a refusal, the site is left alone and you are told why. What was found before it stays. */
+    const stop = (doing: string) => (error: unknown) => {
+      console.warn(`stopped ${doing}:`, message(error));
+      if (!refused(error)) return;
+      result.refused = true;
+      result.warnings.push(`stopped ${doing}: ${message(error)}`);
+    };
+    if (source.flagged && !result.refused) {
       const found = new Set(result.listings.map((l) => l.id));
       const missing = known.rows.filter((r) => r.source === source.name && r.active && !found.has(r.id));
-      Object.assign(fates, await ask(client, source.flagged, missing));
+      Object.assign(fates, await ask(client, source.flagged, missing, stop("checking old listings")));
     }
-    if (source.details) {
+    if (source.details && !result.refused) {
       const local = inCity(result.listings, new Neighborhoods(await geojson));
-      Object.assign(learned, await read(client, source.details, local, known));
+      Object.assign(learned, await read(client, source.details, local, known, stop("opening listings")));
     }
     return result;
   };
@@ -61,7 +68,7 @@ export function taken(error: unknown): Partial<Row> {
 }
 
 /** Asks a site why listings disappeared. Ones that are still up, just missing from the search, are left out. */
-async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, missing: Row[]) {
+async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, missing: Row[], stop: (error: unknown) => void) {
   const fates: Record<string, boolean> = {};
   const end = Date.now() + CHECK_FOR;
   for (const { id, url } of missing) {
@@ -70,7 +77,7 @@ async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, miss
       const fate = await flagged(client, url);
       if (fate !== null) fates[id] = fate;
     } catch (error) {
-      console.warn("stopped checking old listings:", message(error));
+      stop(error);
       break;
     }
   }
@@ -81,7 +88,7 @@ async function ask(client: Client, flagged: NonNullable<Source["flagged"]>, miss
 const UNLIKELY_RENT = 700;
 
 /** Opens the listings nobody has opened yet: saved ones first, then those with an unlikely or suspiciously low rent, then the newest. */
-async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], { details, saved }: Known) {
+async function read(client: Client, open: NonNullable<Source["details"]>, listings: Raw[], { details, saved }: Known, stop: (error: unknown) => void) {
   const learned: Details = {};
   const rents = new Map<number | null, number[]>();
   for (const l of listings) if (l.price_min) rents.set(l.beds_min, [...(rents.get(l.beds_min) ?? []), l.price_min]);
@@ -96,7 +103,7 @@ async function read(client: Client, open: NonNullable<Source["details"]>, listin
     try {
       learned[id] = await open(client, url).catch(taken);
     } catch (error) {
-      console.warn("stopped opening listings:", message(error));
+      stop(error);
       break;
     }
   }

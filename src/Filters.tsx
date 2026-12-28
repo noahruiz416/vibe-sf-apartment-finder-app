@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
 import type { Filters, Meta } from "./engine/model";
 
@@ -26,6 +26,7 @@ interface Props {
 }
 
 export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }: Props) {
+  const [initial] = useState(filters); // what is unfolded at first. Following later changes would fold a list that is in use.
   const toggle = (key: ListKey, value: string) =>
     onChange({
       [key]: filters[key].includes(value) ? filters[key].filter((v) => v !== value) : [...filters[key], value],
@@ -59,7 +60,7 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
     </label>
   );
   const folded = (title: string, key: ListKey, content: ReactNode) => (
-    <details className="fold" open={filters[key].length > 0 || undefined}>
+    <details className="fold" open={initial[key].length > 0 || undefined}>
       <summary>{title} <span>{filters[key].length || "All"}</span></summary>
       {content}
     </details>

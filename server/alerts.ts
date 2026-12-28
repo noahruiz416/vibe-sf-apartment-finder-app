@@ -7,7 +7,7 @@ import { EMPTY, type Listing } from "../src/engine/model";
 import { LIKELY_FAKE } from "../src/engine/trust";
 import type { Storage } from "../src/engine/storage";
 import { oneAtATime } from "../src/engine/queue";
-import { comparison, distance, dollars, price, size } from "../src/format";
+import { comparison, distance, dollars, place, price, size } from "../src/format";
 
 interface Saved extends Alert {
   password: string;
@@ -65,9 +65,8 @@ function changes(saved: Listing[], before: NonNullable<Saved["watched"]>): Chang
 
 export function compose(homes: Listing[], search: string, changed: Change[] = []) {
   const line = (l: Listing) => {
-    const place = [l.address?.split(",")[0], l.neighborhood].filter(Boolean).join(", ");
     const was = l.previous_price && l.previous_price > l.price_min! ? `was ${dollars(l.previous_price)}` : null;
-    const facts = [size(l), place, comparison(l), l.muni_m !== null && `Muni ${distance(l.muni_m)}`, l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`];
+    const facts = [size(l), place(l), comparison(l), l.muni_m !== null && `Muni ${distance(l.muni_m)}`, l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`];
     return { title: l.title, url: l.url, price: [price(l), was].filter(Boolean).join(", "), facts: facts.filter(Boolean).join(" · ") };
   };
   const lines = homes.slice(0, MOST).map(line);

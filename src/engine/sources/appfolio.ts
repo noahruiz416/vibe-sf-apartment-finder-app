@@ -1,5 +1,5 @@
 /** Local property managers whose vacancies are hosted on AppFolio. */
-import type { Client } from "../http";
+import { type Client, refused } from "../http";
 import { listing, toInt } from "../model";
 import { collect, emptyResult, message, parseHtml, type Result, textOf } from "./base";
 
@@ -60,7 +60,7 @@ function parse(node: Element, manager: string, coords: Map<string, [number, numb
   });
 }
 
-async function one(client: Client, manager: string): Promise<Result> {
+async function one(client: Client, manager: string, errors: unknown[]): Promise<Result> {
   const result = emptyResult();
   try {
     const reply = await client.request(`https://${manager}.appfolio.com/listings`);
@@ -73,6 +73,7 @@ async function one(client: Client, manager: string): Promise<Result> {
     if (!nodes.length && !/no vacancies|no available properties/i.test(reply.text)) throw new Error("page layout changed");
     collect(result, nodes, (node) => parse(node, manager, coords));
   } catch (error) {
+    errors.push(error);
     result.complete = false;
     result.warnings.push(`${manager}: ${message(error)}`);
   }
@@ -80,9 +81,10 @@ async function one(client: Client, manager: string): Promise<Result> {
 }
 
 export async function fetch(client: Client): Promise<Result> {
-  const results = await Promise.all(MANAGERS.map((m) => one(client, m)));
+  const errors: unknown[] = [];
+  const results = await Promise.all(MANAGERS.map((m) => one(client, m, errors)));
   const warnings = results.flatMap((r) => r.warnings);
-  if (results.every((r) => !r.complete && !r.listings.length)) throw new Error(warnings[0]);
+  if (results.every((r) => !r.complete && !r.listings.length)) throw errors.find(refused) ?? new Error(warnings[0]);
   return {
     listings: results.flatMap((r) => r.listings),
     complete: results.every((r) => r.complete),

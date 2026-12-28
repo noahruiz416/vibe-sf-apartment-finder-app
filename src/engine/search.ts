@@ -1,5 +1,5 @@
 /** Merges duplicates into one home, then filters and sorts. */
-import { perMonth, shortStay } from "./terms";
+import { conversion, isShort } from "./terms";
 import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
@@ -28,16 +28,31 @@ const PREFERENCE = [
   "dahlia", "appfolio", "rentsfnow", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
   "craigslist", "added", "rentcast",
 ];
-const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations"] as const;
+const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations", "neighborhood"] as const;
+/** These describe one point, so they are taken together. */
+const PLACE = ["lat", "lng", "neighborhood", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct"] as const;
 const FEATURES: Record<string, RegExp> = {
   laundry:
     /in[- ]?unit (laundry|washer|w\/?d)|(laundry|washer.{0,12}dryer|w\/d) in[- ]?(the )?unit|in[- ]home (laundry|washer)/,
   parking: /\b(parking|garage|carport)\b/,
   dishwasher: /\bdish ?washer\b/,
   outdoor: /\b(balcony|patio|private deck|backyard|terrace)\b/,
-  // No lookbehind: iOS before 16.4 cannot parse it. "Unfurnished" has no word break before "f".
-  furnished: /(^|[^t]|[^o]t|[^n]ot) ?\bfurnished\b/,
+  // "Unfurnished" has no word break before "f".
+  furnished: /\bfurnished\b/,
 };
+const THING = "(?:parking|garage|laundry|washer(?: ?/ ?| and | & )dryer|washer|w/d|dishwasher|balcony|patio|backyard|furnished)";
+const SORT = "(?:(?:off|on)[- ]?(?:st|street|site) |garage |private |assigned |dedicated |in[- ]?unit |in[- ]home )*";
+/** "Not included, but available for $200" is still an offer. */
+const FOR_A_FEE = "(?!(?: in (?:the )?(?:rent|price))?[ ,;:(-]*(?:(?:but|however)[ ,]*(?:it is |can be )?(?:available|added)|available (?:for (?!move)|at |separately|on request)|extra|optional|\\$\\d))";
+/** Features that a post says it lacks. Every home has parking on the street, so that does not count either. */
+const WITHOUT = new RegExp([
+  `\\b(?:does not|doesn['’]?t|not) includ(?:e|ing) ${SORT}${THING}\\b${FOR_A_FEE}`,
+  `\\b${SORT}${THING}(?: in[- ]?unit| spaces?| spots?)?(?:: ?(?:no|none|not included|not available)\\b|(?: is| are)? not (?:included|available|provided|offered)\\b| (?:is|are)n['’]?t (?:included|available|provided|offered)\\b)${FOR_A_FEE}`,
+  `\\b(?:or )?(?:no|not|without|isn['’]?t) ${SORT}${THING}\\b`,
+  "\\b(?:off[- ])?street parking\\b",
+].join("|"), "gi");
+/** "Off-street parking" and "with or without parking" stay. */
+const offered = (text: string) => text.replace(WITHOUT, (found) => (/^(or |off[- ]street parking$)/i.test(found) ? found : ""));
 
 /** The best copy, with its gaps filled from the others. Sorts `members` best first. */
 function merged(members: Row[]): Row {
@@ -47,17 +62,17 @@ function merged(members: Row[]): Row {
   const home: Row = { ...members[0], history: historyOf(members[0]) };
   for (const other of members.slice(1))
     for (const key of FILL) if ((home[key] ?? null) === null) Object.assign(home, { [key]: other[key] });
+  const placed = home.lat === null && members.find((m) => m.lat !== null);
+  if (placed) for (const key of PLACE) Object.assign(home, { [key]: placed[key] });
   for (const key of FILL) home[key] ??= null; // it may be older than the newest fields
   home.amenities = [...new Set(members.flatMap((m) => m.amenities))];
   return monthly(home);
 }
 
-const isShort = (home: Row) => home.kind !== "affordable" && shortStay(`${home.title} ${(home.description ?? "").slice(0, 300)}`);
-
 /** Converts weekly and nightly prices to a monthly rent, so that all rents can be compared. */
 function monthly(home: Row): Row {
   if (isShort(home)) return { ...home, vs_median: null };
-  const per = home.price_min && home.kind !== "affordable" && perMonth(home.price_min, `${home.title} ${home.description ?? ""}`);
+  const per = conversion(home);
   if (!per) return home;
   const convert = (price: number) => Math.round(price * per.times);
   const price_min = convert(home.price_min!);
@@ -162,14 +177,14 @@ function matches(home: Listing, f: Filters): boolean {
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {
-    const text = plain([home.title, home.address, home.neighborhood, home.description, ...home.amenities]
-      .filter(Boolean)
-      .join(", "));
-    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(text)))) return false;
+    const all = [home.title, home.address, home.neighborhood, home.description, ...home.amenities].filter(Boolean).join(", ");
+    const text = plain(all);
+    const has = f.feature.length ? plain(offered(all)) : ""; // in this order, because "Folsom St parking" is not on the street
+    if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : FEATURES[name]?.test(has)))) return false;
     // Punctuation separates words, as in "Mission, laundry"
     const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
-    const says = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
-    if (!words.every(says)) return false;
+    const found = (word: string) => text.includes(word) || (NICKNAMES[word] && home.neighborhood === NICKNAMES[word]);
+    if (!words.every(found)) return false;
   }
   return true;
 }

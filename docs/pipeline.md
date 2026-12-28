@@ -24,8 +24,13 @@ each time the interface requests listings.
 [`collect.ts`](../src/engine/collect.ts), [`sources/`](../src/engine/sources)
 
 All sites are queried in parallel. Each site receives one request at a time, with a pause of one second between requests.
-The slowest site therefore determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
+Because of this, the slowest site determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
 or a site whose listings are opened individually.
+
+A request that a site refuses (HTTP 401, 403 or 429) is not repeated. After a refusal, Vibe sends that site no more
+requests in the same search, which includes opening its listings. The results found before the refusal are kept, and the
+site is asked again only when the next refresh is due. However, a listing that you open yourself is still requested once. Requests that fail for another reason, such as a lost connection, are tried three times. If more than half
+of the sites fail for such a reason, the web app starts another refresh within 10 minutes.
 
 Each site has its own file, which converts its pages into a common structure, `Raw` in
 [`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not
@@ -93,6 +98,8 @@ causes less harm than a home that has been hidden by mistake.
 
 Finally, each rent is compared with the median for homes of the same type and size in the neighborhood. If fewer than 8
 comparable homes are available, the median for the city is used. A home that appears on several sites is counted once.
+Weekly and nightly prices are converted to a monthly rent before the comparison, and stays of less than four weeks are
+left out, because their price may cover the whole stay ([`terms.ts`](../src/engine/terms.ts)).
 
 ## 5. Save
 
@@ -122,7 +129,7 @@ and missing information is taken from the other copies. Weekly and nightly price
 ([`terms.ts`](../src/engine/terms.ts)). The fake listing model then evaluates the home, and your filters
 and sort order are applied.
 
-The results of this step are not stored. A new review therefore affects every estimate immediately, without a refresh.
+The results of this step are not stored. Because of this, a new review affects every estimate immediately, without a refresh.
 
 ## Example
 

@@ -2,7 +2,9 @@
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 
 export const USER_AGENT = "Mozilla/5.0 (compatible; VibeApartmentFinder/0.1)";
-const RETRY = new Set([429, 500, 502, 503, 504]);
+const RETRY = new Set([500, 502, 503, 504]);
+/** The site does not want this request, so repeating it would ignore the answer. */
+const REFUSED = [401, 403, 429];
 
 export interface Reply {
   status: number;
@@ -54,12 +56,13 @@ export class HttpError extends Error {
     public text = "",
   ) {
     super(
-      [401, 403, 429].includes(status)
+      REFUSED.includes(status)
         ? `${host} refused the request (HTTP ${status})`
         : `${host} answered HTTP ${status}`,
     );
   }
 }
+export const refused = (error: unknown) => error instanceof HttpError && REFUSED.includes(error.status);
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 

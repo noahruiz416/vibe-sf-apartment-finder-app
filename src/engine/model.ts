@@ -110,7 +110,7 @@ export interface Meta {
   /** Why the last refresh failed altogether, if it did. */
   problem: string | null;
   neighborhoods: string[];
-  sources: { name: string; label: string; count: number; ok: boolean | null; message: string }[];
+  sources: { name: string; label: string; count: number; ok: boolean | null; /** It refused during the last search, though it may have listed homes first. */ refused: boolean; message: string }[];
 }
 
 export const EMPTY = {

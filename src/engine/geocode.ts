@@ -71,6 +71,9 @@ export async function askCity(client: Client, addresses: string[]): Promise<Map<
   return found;
 }
 
+/** The city answers HTTP 414 when a request is too long, which happens at about 190 addresses. */
+const AT_ONCE = 100;
+
 /** Fill in coordinates for listings that only have a street address. */
 export async function locate(client: Client, listings: Raw[], known: Record<string, LatLng | null>) {
   const waiting = new Map<string, Raw[]>();
@@ -90,12 +93,11 @@ export async function locate(client: Client, listings: Raw[], known: Record<stri
     }
   }
   const unknown = [...waiting.keys()].filter((address) => !known[address]);
-  if (unknown.length) {
-    try {
-      Object.assign(known, Object.fromEntries(await askCity(client, unknown)));
-    } catch (error) {
-      console.warn("the city's address book failed, will retry next time", error);
-    }
+  try {
+    for (let i = 0; i < unknown.length; i += AT_ONCE)
+      Object.assign(known, Object.fromEntries(await askCity(client, unknown.slice(i, i + AT_ONCE))));
+  } catch (error) {
+    console.warn("the city's address book failed, will retry next time", error);
   }
   for (const [address, items] of waiting)
     for (const item of items) [item.lat, item.lng] = known[address] ?? [null, null];

@@ -32,6 +32,8 @@ const ADDED = { name: "added", label: "Added by you" };
 
 export class Engine {
   private agents: Agents;
+  /** One for everything, because the pause between requests to a site only holds within a client. */
+  private client: Client;
   private view: (Saved & { homes: Listing[] }) | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
@@ -43,10 +45,11 @@ export class Engine {
   constructor(
     private storage: Storage = deviceStorage,
     private sources: Source[] = SOURCES,
-    private makeClient: () => Client = () => new Client(),
+    makeClient: () => Client = () => new Client(),
     private afterRefresh = async () => {},
   ) {
     this.agents = new Agents(storage);
+    this.client = makeClient();
   }
 
   /** Reads through storage every time, because a scheduled job may have written new listings. */
@@ -62,7 +65,7 @@ export class Engine {
       this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
     }
     const last_refresh = this.sources.map((s) => (state.runs[s.name]?.ok ? state.runs[s.name].finished_at : "")).sort().at(-1) || null;
-    // When most sites failed, the connection was probably bad, so another attempt is allowed immediately.
+    // When most sites failed, you may try again immediately.
     const failed = this.sources.filter((s) => state.runs[s.name]?.ok === false).length;
     const age = last_refresh && failed <= this.sources.length / 2 ? Date.now() - Date.parse(last_refresh) : Infinity;
     return { ...this.view!, last_refresh, age };
@@ -88,6 +91,7 @@ export class Engine {
         label,
         count: active.filter((r) => r.source === name).length,
         ok: state.runs[name]?.ok ?? null,
+        refused: Boolean(state.runs[name]?.refused_at),
         message: state.runs[name]?.message ?? "",
       })),
     };
@@ -98,7 +102,7 @@ export class Engine {
     const { homes, details } = await this.load();
     const home = homes.find((h) => h.offers.some((o) => o.id === id));
     if (!home) return null;
-    const client = this.makeClient();
+    const { client } = this;
     const learned: Details = {};
     for (const offer of home.offers) {
       const source = this.sources.find((s) => s.name === offer.source);
@@ -190,11 +194,15 @@ export class Engine {
     this.begin();
   }
 
-  /** Refreshes when it is a new day or 6 hours have passed. */
+  /** Refreshes when it is a new day, 6 hours have passed, or most sites could not be reached the last time. */
   async refreshIfOld() {
-    const { last_refresh, age } = await this.load();
-    const today = last_refresh && new Date(last_refresh).toDateString() === new Date().toDateString();
-    if (!this.running && (!today || age >= REFRESH_AFTER)) this.begin();
+    const { state } = await this.load();
+    // A refusal counts as an answer, because asking again soon would ignore it. A lost connection does not.
+    const answers = this.sources.map((s) => state.runs[s.name]).filter(Boolean).map((run) => run.refused_at ?? (run.ok ? run.finished_at : ""));
+    const last = answers.filter(Boolean).sort().at(-1);
+    const today = last && new Date(last).toDateString() === new Date().toDateString();
+    const lost = answers.filter((at) => !at).length > this.sources.length / 2;
+    if (!this.running && (!today || lost || Date.now() - Date.parse(last) >= REFRESH_AFTER)) this.begin();
   }
 
   private begin() {
@@ -214,7 +222,7 @@ export class Engine {
   }
 
   async refresh(sources = this.sources) {
-    return refresh(this.makeClient(), this.storage, sources, () => this.load(), this.inTurn, () => this.checked++);
+    return refresh(this.client, this.storage, sources, () => this.load(), this.inTurn, () => this.checked++);
   }
 }
 

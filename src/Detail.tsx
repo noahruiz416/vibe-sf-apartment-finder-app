@@ -4,7 +4,7 @@ import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "./engine/buildings";
 import type { Listing, Status } from "./engine/model";
 import { LIKELY_FAKE } from "./engine/trust";
-import { ago, comparison, day, distance, dollars, goodPrice, percent, size, timeline } from "./format";
+import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, timeline } from "./format";
 import { Photo, Price } from "./ListingCard";
 
 interface Props {
@@ -42,7 +42,6 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
     o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
   const doubtful = l.fake >= LIKELY_FAKE;
-  const place = [l.address?.split(",")[0], l.neighborhood].filter(Boolean).join(", ");
   const facts: [string, ReactNode][] = [
     ["Type", KIND[l.kind]],
     ["To your place", l.miles !== null && `${l.miles} mi`],
@@ -59,7 +58,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
       onClose={onClose}
       action={
         <>
-        <button className="icon heart" aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save"}
+        <button className="icon heart" aria-pressed={saved} aria-label="Save"
           onClick={() => onMark(saved ? null : "saved", note)}>
           <Heart />
         </button>
@@ -77,7 +76,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
         <Price listing={l} />
         <p>{size(l)}</p>
         <h3>{l.title}</h3>
-        {place && <p className="muted">{place}</p>}
+        {place(l) && <p className="muted">{place(l)}</p>}
         {!l.active && <p className="warn">No longer listed. Last seen {day(l.last_seen)}.</p>}
       </section>
 

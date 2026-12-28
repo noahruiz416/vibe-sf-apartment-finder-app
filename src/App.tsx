@@ -13,6 +13,7 @@ import { ListingCard } from "./ListingCard";
 import { MapView } from "./MapView";
 import { ShareDialog } from "./ShareDialog";
 import { SettingsDialog } from "./SettingsDialog";
+import { Toast } from "./Toast";
 import { Trends } from "./Trends";
 
 const PAGE = 40;
@@ -132,7 +133,10 @@ export function App() {
     setHid(status === "hidden" ? l : null);
     // Update the display immediately. Reloading restores it if saving fails.
     setListings((all) => all && all.map((x) => (x.id === l.id ? { ...x, status, mark_note: note } : x)));
-    api.setMark(l.id, status, note).then(loadMeta).catch(fail).finally(reload);
+    api.setMark(l.id, status, note).then(loadMeta).catch((e) => {
+      setOpen((o) => (o?.id === l.id ? { ...o, status: l.status, mark_note: l.mark_note } : o));
+      fail(e);
+    }).finally(reload);
   };
   const review = (l: Listing, fake: boolean | null) =>
     api.review(l.id, fake).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
@@ -160,30 +164,33 @@ export function App() {
 
   const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
+  const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
   const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
   const segments = keeping ? ([["saved", "Saved"], ["hidden", "Hidden"]] as const) : ([["all", "All"], ["new", "New"]] as const);
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
   const picked = listings?.find((l) => l.id === selected);
-  const layered = Boolean(open || sharing || showFilters || settings || (adding !== null && meta));
-  // The browser's Back button closes the top sheet instead of leaving Vibe
+  const sheets = [open, sharing, showFilters, settings, adding !== null && meta].filter(Boolean).length;
+  // The browser's Back button closes the top sheet instead of leaving Vibe. Each sheet adds its own entry when it opens,
+  // because browsers skip entries that were not added by a press or a key.
   useEffect(() => {
     if (onDevice) return;
-    if (layered && !history.state?.sheet) history.pushState({ sheet: true }, "");
-    if (!layered && history.state?.sheet) history.back();
-  }, [layered]);
+    const entries = history.state?.sheets ?? 0;
+    for (let n = entries + 1; n <= sheets; n++) history.pushState({ sheets: n }, "");
+    if (entries > sheets) history.go(sheets - entries);
+  }, [sheets]);
   useEffect(() => {
-    const back = () => {
-      const sheets = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
+    const moved = () => {
+      const shown = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
+      const entries = history.state?.sheets ?? 0;
       const query = localStorage.getItem(FILTERS_KEY); // the filters may have changed since
       history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
-      if (history.state?.sheet) return sheets.length ? undefined : history.back();
-      (document.activeElement as HTMLElement | null)?.blur(); // saves a note
-      sheets.at(-1)?.close();
-      if (sheets.length > 1) history.pushState({ sheet: true }, "");
+      if (entries > shown.length) return history.go(shown.length - entries); // Forward does not reopen a sheet
+      if (entries < shown.length) (document.activeElement as HTMLElement | null)?.blur(); // saves a note
+      shown.slice(entries).reverse().forEach((sheet) => sheet.close());
     };
-    addEventListener("popstate", back);
-    return () => removeEventListener("popstate", back);
+    addEventListener("popstate", moved);
+    return () => removeEventListener("popstate", moved);
   }, []);
 
   // Without filters there are always homes, so an empty list is still loading.
@@ -259,6 +266,9 @@ export function App() {
           {failed.length > 0 && !refreshing && !meta?.problem && (
             <p className="banner">Couldn't update {failed.map((s) => s.label).join(", ")}.{failed.some((s) => s.count) && " Those listings are from an earlier refresh."}</p>
           )}
+          {stopped.length > 0 && !refreshing && !meta?.problem && (
+            <p className="banner">{stopped.map((s) => s.label).join(", ")} refused further requests, so some listings or details may be missing.</p>
+          )}
           {listings?.length === 0 && (
             <div className="empty">
               {keeping ? <Heart /> : <House />}
@@ -294,14 +304,14 @@ export function App() {
       </main>
 
       {error && (
-        <div className="toast" role="alert">
+        <Toast role="alert">
           {error} <button onClick={() => setError(null)}>OK</button>
-        </div>
+        </Toast>
       )}
       {hid && !error && (
-        <div className="toast" role="status">
+        <Toast role="status">
           Hidden <button onClick={() => mark(hid, hid.status, hid.mark_note)}>Undo</button>
-        </div>
+        </Toast>
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}

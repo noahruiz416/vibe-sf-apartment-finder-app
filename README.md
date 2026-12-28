@@ -69,7 +69,7 @@ and Downloads, because the system can prevent background jobs from reading those
 at the scheduled time, the refresh runs when it wakes. Output is written to `data/refresh.log`. To remove the
 schedule, run `npm run schedule off`.
 
-The iPhone app refreshes when it is first opened each day. It does not depend on background refresh, because iOS
+The iPhone app refreshes when it is first opened each day. It does not depend on background refresh, since iOS
 often does not permit it. A daily reminder can be enabled in Settings.
 
 While open, both versions also refresh every 6 hours. A refresh can be started manually with the button beside
@@ -99,7 +99,8 @@ The initial estimate is based on common characteristics of rental scams:
 - text shared with another unusually cheap post, or left over from an unrelated advertisement
 - a site where anyone can post, the absence of photos, or a request to wire money
 
-Vibe cannot inspect an apartment or verify its ownership. Always view a home in person before paying.
+However, Vibe cannot inspect an apartment or verify its ownership. Because of this, always view a home in person before
+paying.
 
 The model is retrained on your device from two sources. The first is your own reviews, which you submit by pressing
 **It's real** or **It's fake** once you know the answer. About six reviews are needed to change its assessment of a
@@ -114,13 +115,13 @@ the iPhone app and the web app.
 
 ## Rent control and building records
 
-For listings with a street address, Vibe consults the city's building records and shows the year of construction,
+For listings with a street address, Vibe uses the city's building records to show the year of construction,
 the number of homes in the building, and the number of open housing violations. To limit the results to older
 buildings, enable **Likely rent-controlled** in the filters.
 
 A building is described as likely rent-controlled if it contains two or more homes and was built before 1979.
 Exceptions exist, so confirm this with the landlord. The records do not cover houses or condominiums, and listings
-without an address cannot be matched. The filter therefore omits some homes that qualify.
+without an address cannot be matched. Because of this, the filter omits some homes that qualify.
 
 ## Sharing
 
