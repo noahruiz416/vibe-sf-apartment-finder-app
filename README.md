@@ -243,3 +243,10 @@ npm run dev         # reloads after each edit; requires `npm start` in another t
 - `ios/` contains the Xcode project.
 
 The tests use fictional listings. Please do not commit real ones.
+
+
+## Contributing and reuse
+
+The [contributor guide](CONTRIBUTING.md) covers local checks, test data and the review of third-party material. See the [security policy](SECURITY.md) to report a vulnerability privately.
+
+Licensing is pending a rights review. This repository does not yet grant an open-source license. Existing third-party terms still apply.
