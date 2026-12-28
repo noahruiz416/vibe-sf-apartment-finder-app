@@ -2,11 +2,11 @@
 
 The current state of this repository, for the next person or agent. [AGENTS.md](AGENTS.md) explains when to read and update it.
 
-**Updated:** 2026-12-27
+**Updated:** 2026-12-28
 
 ## State
 
-The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`. The branch `claude/sharp-maxwell-ig09au` holds the fixes of an audit and waits for review. The iPhone build and the live tests have not run on it.
+The iPhone and web apps are on `main`, including the audit fixes merged in pull request 2.
 
 ## In progress
 
@@ -16,7 +16,7 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 
 ## Next
 
-1. Review `claude/sharp-maxwell-ig09au` and open a pull request, which also compiles the iPhone app.
+1. Review the source terms and rights to the code before publication. Confirm a private reporting channel.
 2. The owner publishes the first release.
 3. Ask the owner whether `tmp-simulator-check` can be deleted. It appears to be a temporary branch for running the app in a simulator, and it has one commit that is not in `main`.
 ## Good to know
@@ -30,6 +30,8 @@ The iPhone app and the web app are on `main`, and CI passed on commit `dbcc938`.
 - Roomies works only in the iPhone app, because the site refuses requests from the web app.
 
 ## Log
+
+**2026-12-28, Codex, `codex/open-source-readiness`.** Added contributor checks, reporting instructions and a pull request form. CI no longer saves checkout credentials. All 68 offline tests and the build passed. The production dependency audit reported no known vulnerabilities. Live requests and the iPhone build were not tested.
 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Closed three gaps that the review left open. After a site refuses any request with HTTP 401, 403 or 429, it now gets no more requests in that search, since Vibe previously went on to open its listings. The results found before the refusal are kept and a message above the list names the site. Additionally, "Open house Jan 3 - 4" no longer counts as a short stay, and "parking not included" no longer matches the parking filter. The same applies to laundry and "furnished: no". However, "not included, but available for $200" still matches, because the feature is offered. `npm test` (68 tests) and `npm run build` passed. The live tests and the iPhone build were not run.
 
