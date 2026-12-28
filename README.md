@@ -1,14 +1,20 @@
-# Vibe · San Francisco apartment finder
+# Vibe
 
-[User guide](docs/user-guide.md) · [Data pipeline](docs/pipeline.md) · [Agent integrations](docs/agents.md) · [Contributing](.github/CONTRIBUTING.md)
+[![Node.js 24+](https://img.shields.io/badge/node-24%2B-0f766e)](package.json)
+[![TypeScript engine](https://img.shields.io/badge/engine-TypeScript-6d28d9)](src/engine)
+[![Web and iPhone](https://img.shields.io/badge/platform-web%20%2B%20iPhone-59636e)](docs/user-guide.md)
 
-Vibe combines rental posts for the same home into one map listing. Compare asking rents with nearby homes,
-check distances to transit, and follow price changes on saved apartments.
+**Find San Francisco apartments and track price changes across rental sites.**
 
-The React interface and TypeScript search engine run on your computer or directly on an iPhone through
-Capacitor. Each installation keeps its own listings, notes and reviews. They do not sync.
+Vibe groups posts for the same home into one listing. Compare nearby rents, check transit distances and save places to revisit. Your computer and iPhone each keep their own history.
 
-## Run locally
+![A refresh tracks rental posts and saves local history. Each search combines that history with filters and reviews to show one result per home.](docs/images/how-it-works.svg)
+
+- [Quick start](#quick-start) · Run the web app or [install on iPhone](docs/user-guide.md#iphone-app).
+- [How it works](#how-it-works) · Follow a listing through the [data pipeline](docs/pipeline.md).
+- [Develop offline](#develop-offline) · Test a change with fictional homes or explore [agent integrations](docs/agents.md).
+
+## Quick Start
 
 With **Node.js 24 or later**, run these commands from the repository root.
 
@@ -22,6 +28,13 @@ No API key is required. The server has no login, so keep it on loopback. To chan
 mail server or optional RentCast key, copy [`.env.example`](.env.example) to `.env`.
 
 For iPhone, follow the [Xcode setup guide](docs/user-guide.md#iphone-app). Once installed, the app runs independently.
+
+## How It Works
+
+1. **Refresh the listings.** [Source adapters](src/engine/sources) convert posts into a shared format. The [refresh process](src/engine/refresh.ts) places them on the map and [tracks](src/engine/track.ts) prices across runs.
+2. **Keep the history local.** [Storage](src/engine/storage.ts) saves JSON in the desktop data folder or the iPhone app’s private storage. The two copies do not sync.
+3. **Display one home.** If two sites list the same apartment, the [engine](src/engine/index.ts) combines their details before applying [search filters](src/engine/search.ts). Changing the rent limit reruns that step without contacting rental sites.
+
 
 ## Develop offline
 
