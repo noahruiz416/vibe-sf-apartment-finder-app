@@ -4,7 +4,7 @@ import type { Alert, AlertApi } from "../src/shared/alerts";
 import { summary } from "../src/shared/alerts";
 import type { Engine } from "../src/engine";
 import { EMPTY, type Listing } from "../src/engine/model";
-import { LIKELY_FAKE } from "../src/engine/trust";
+import { LIKELY_SCAM } from "../src/engine/trust";
 import type { Storage } from "../src/engine/storage";
 import { oneAtATime } from "../src/engine/queue";
 import { comparison, distance, dollars, place, price, size } from "../src/shared/format";
@@ -31,7 +31,7 @@ const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** At or under the typical rent, and probably real. */
-const good = (l: Listing) => l.price_min !== null && l.fake < LIKELY_FAKE && (l.kind === "affordable" || (l.vs_median ?? 1) <= 0);
+const good = (l: Listing) => l.price_min !== null && l.scam < LIKELY_SCAM && (l.kind === "affordable" || (l.vs_median ?? 1) <= 0);
 
 /** New since the last check, or cheaper than it was then. */
 function news(l: Listing, { seen, sites, checked_at }: Saved): boolean {

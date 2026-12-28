@@ -14,7 +14,7 @@ import { investigate, type Reviews } from "./trust";
 
 const DAY = 86_400_000;
 const FORGET_DAYS = 60;
-/** How many removed posts the fake detector remembers. */
+/** How many removed posts are kept as training examples. */
 const OUTCOMES = 500;
 
 export interface Run {
@@ -164,7 +164,7 @@ export async function refresh(
   });
 }
 
-/** Keeps what removed posts looked like, for the fake detector to learn from. */
+/** Keeps the features and outcomes of removed posts, to train the scam classifier. */
 async function remember(storage: Storage, { state: { rows }, reviews, outcomes }: Saved, fates: Record<string, boolean>) {
   if (!Object.keys(fates).length) return;
   const clues = investigate(rows, reviews);

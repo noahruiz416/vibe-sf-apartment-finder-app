@@ -42,7 +42,7 @@ seconds per site. Saved listings are opened first, followed by unusually cheap l
 remaining listings are opened when you view them. No listing is opened more than once.
 
 When a Craigslist post disappears, Vibe requests its page to determine whether it was flagged or was deleted by its
-author. The result is used to [train the fake listing model](../README.md#fake-listings).
+author. The result is used to [train the scam classifier](../README.md#scam-detection).
 
 ## 2. Place
 
@@ -83,7 +83,8 @@ Vibe first adds information from public records: the distance to BART and Muni, 
 meters, and the age, size and open housing violations of the building. The city's data is stored locally for 3 to 90 days,
 depending on how often it changes.
 
-Listings that describe the same home then receive the same `group_id`. They must be of the same type, have the same number
+Listings that describe the same home then receive the same `group_id`. This is rule-based entity resolution, and it favors
+precision over recall. They must be of the same type, have the same number
 of bedrooms, and meet one of the following conditions:
 
 - Both are on sites for larger buildings (Rent.com, Apartment List, Rentable or AvalonBay) and share a street address.
@@ -113,7 +114,7 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `details` | Information from the individual pages of listings |
 | `trends` | The median rents for each day |
 | `marks`, `reviews` | Your saved and hidden homes, notes and reviews |
-| `outcomes` | The fate of earlier Craigslist posts |
+| `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
 | `neighborhoods`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
 
 Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves,
@@ -126,7 +127,7 @@ is written in full before it replaces the previous version, so an interruption c
 
 Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used,
 and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent
-([`terms.ts`](../src/engine/terms.ts)). The fake listing model then evaluates the home, and your filters
+([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters
 and sort order are applied.
 
 The results of this step are not stored. Because of this, a new review affects every estimate immediately, without a refresh.
@@ -172,6 +173,6 @@ The command `npm run test:live` verifies that every site can still be read. It d
 ## Known limitations
 
 - Craigslist has more than 1,600 posts, and a refresh opens about 30 of them. The others are opened only when you view them.
-  This mainly affects the fake listing model, which is more accurate when the full text is available.
+  This mainly affects the scam classifier, which is more accurate when the full text is available.
 - Craigslist authors position their own map markers, often approximately, so distances and neighborhoods can be inaccurate.
 - The iPhone app and the web app run separate pipelines and do not share data.

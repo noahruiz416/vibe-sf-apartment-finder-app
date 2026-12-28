@@ -93,7 +93,7 @@ test("emails only good homes that are new or cheaper, once", async () => {
   again.close();
 });
 
-/** An engine with made-up sites, and alerts that go to a fake mail server. */
+/** An engine with stub sources, and alerts that go to a local test SMTP server. */
 async function setUp(sites: Record<string, () => Raw[]>, url?: string) {
   const box = await mailbox();
   const files = new Map<string, unknown>();

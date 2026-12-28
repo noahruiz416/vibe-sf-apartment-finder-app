@@ -98,8 +98,8 @@ export function App() {
       fail(e);
     }).finally(reload);
   };
-  const review = (l: Listing, fake: boolean | null) =>
-    api.review(l.id, fake).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
+  const review = (l: Listing, scam: boolean | null) =>
+    api.review(l.id, scam).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
   const heart = (l: Listing) => mark(l, l.status === "saved" ? null : "saved", l.mark_note);
   const go = (next: Page, view = filters.view) => {
     setPage(next);
@@ -268,7 +268,7 @@ export function App() {
       )}
       {open && (
         <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
-          onReview={(fake) => review(open, fake)} onRemove={() => api.removePost(open.offers.find((o) => o.source === "added")!.id).then(() => { setOpen(null); reload(); return loadMeta(); }).catch(fail)}
+          onReview={(scam) => review(open, scam)} onRemove={() => api.removePost(open.offers.find((o) => o.source === "added")!.id).then(() => { setOpen(null); reload(); return loadMeta(); }).catch(fail)}
           onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
       )}
       {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}

@@ -18,7 +18,7 @@ import * as rentable from "./sources/rentable";
 import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
 import { store } from "./track";
-import { judge, type Signals, train } from "./trust";
+import { classify, type Signals, train } from "./trust";
 
 const HOODS = {
   features: [{
@@ -386,7 +386,7 @@ test("listing text cannot close the untrusted block", async () => {
   expect(system.content.match(/LISTINGS>>>/g)).toHaveLength(1);
 });
 
-test("the fake detector starts sensible and learns from reviews", async () => {
+test("the scam classifier has a sensible prior and learns from reviews", async () => {
   // Thirty normal homes set the typical rent. The rest ask far less.
   const usual = Array.from({ length: 30 }, (_, i) => make("craigslist", `u${i}`, { price_min: 4000 + i, image: "https://example.com/b.jpg" }));
   const cheap = (id: string, title: string) => make("craigslist", id, { price_min: 1200, title, image: "https://example.com/a.jpg" });
@@ -396,25 +396,25 @@ test("the fake detector starts sensible and learns from reviews", async () => {
   const get = async (id: string, view: "all" | "hidden" = "all") =>
     (await engine.getListings({ ...EMPTY, view }, null)).find((l) => l.id === `craigslist:${id}`);
 
-  expect((await get("scam"))!.fake).toBeGreaterThan(0.5);
-  expect((await get("room"))!.fake).toBeLessThan(0.5);
-  expect((await get("u1"))!.fake).toBeLessThan(0.2);
+  expect((await get("scam"))!.scam).toBeGreaterThan(0.5);
+  expect((await get("room"))!.scam).toBeLessThan(0.5);
+  expect((await get("u1"))!.scam).toBeLessThan(0.2);
 
-  // A review settles that listing, and calling it fake hides it. Taking it back undoes both.
-  expect(await engine.review("craigslist:scam", true)).toMatchObject({ review: "fake" });
+  // A review settles that listing, and labeling it a scam hides it. Taking it back undoes both.
+  expect(await engine.review("craigslist:scam", true)).toMatchObject({ review: "scam" });
   expect(await get("scam")).toBeUndefined();
-  expect(await get("scam", "hidden")).toMatchObject({ review: "fake", fake: 1 });
+  expect(await get("scam", "hidden")).toMatchObject({ review: "scam", scam: 1 });
   await engine.review("craigslist:scam", null);
   expect((await get("scam"))!.review).toBeNull();
 
   // After enough reviews that cheap homes are genuine, it stops doubting the ones it has not been told about.
-  const before = (await get("scam"))!.fake;
+  const before = (await get("scam"))!.scam;
   for (let i = 0; i < 12; i++) {
     await engine.review(`craigslist:c${i}`, false);
-    if (i === 2) expect((await get("scam"))!.fake).toBeGreaterThan(0.5); // a few answers are not enough
+    if (i === 2) expect((await get("scam"))!.scam).toBeGreaterThan(0.5); // a few answers are not enough
   }
-  expect((await get("scam"))!.fake).toBeLessThan(0.5);
-  expect((await get("scam"))!.fake).toBeLessThan(before);
+  expect((await get("scam"))!.scam).toBeLessThan(0.5);
+  expect((await get("scam"))!.scam).toBeLessThan(before);
   expect(await engine.getReport()).toEqual({ reviews: 12, outcomes: 0, flagged: 0, tested: 12, before: 0, after: 12 });
 });
 
@@ -737,16 +737,16 @@ test("adding a link again keeps your note", async () => {
   expect((await engine.getListings({ ...EMPTY, view: "saved" }, null))[0]).toMatchObject({ price_min: 2900, mark_note: "ask about parking" });
 });
 
-test("the fake detector keeps learning when many answers agree", () => {
+test("the scam classifier converges when many labels agree", () => {
   const suspicious = { base: 1, open: 1, cheap: 0.8, pasted: 1, undercut: 1 };
-  const answers = (n: number) => Array.from({ length: n }, () => ({ fake: false, signals: suspicious }));
-  const guess = (n: number) => judge(train(answers(n)), suspicious as Signals).fake;
-  const guesses = [0, 5, 15, 25, 50, 200].map(guess);
-  expect(guesses).toEqual([...guesses].sort((a, b) => b - a));
-  expect(guess(0)).toBeGreaterThan(0.9);
-  expect(guess(25)).toBeLessThan(0.4);
+  const labels = (n: number) => Array.from({ length: n }, () => ({ fake: false, signals: suspicious }));
+  const estimate = (n: number) => classify(train(labels(n)), suspicious as Signals).scam;
+  const estimates = [0, 5, 15, 25, 50, 200].map(estimate);
+  expect(estimates).toEqual([...estimates].sort((a, b) => b - a));
+  expect(estimate(0)).toBeGreaterThan(0.9);
+  expect(estimate(25)).toBeLessThan(0.4);
   const ordinary = { base: 1, open: 1 };
-  expect(judge(train(Array.from({ length: 100 }, () => ({ fake: true, signals: ordinary }))), ordinary as Signals).fake).toBeGreaterThan(0.8);
+  expect(classify(train(Array.from({ length: 100 }, () => ({ fake: true, signals: ordinary }))), ordinary as Signals).scam).toBeGreaterThan(0.8);
 });
 
 test("search ignores how streets are written", async () => {
@@ -785,7 +785,7 @@ test("one page of repeats in the middle does not end a search, two do", async ()
   expect(asked).toEqual([1, 2, 3, 4, 5]);
 });
 
-test("weekly prices become monthly, short stays and likely fakes sort last, and only real drops count as drops", async () => {
+test("weekly prices become monthly, short stays and likely scams sort last, and only real drops count as drops", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1) });
   let rent = 3000;
   const engine = engineWith([source("craigslist", () => [

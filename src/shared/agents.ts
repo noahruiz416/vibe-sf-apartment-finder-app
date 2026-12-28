@@ -14,7 +14,7 @@ export function describe(l: Listing, full: boolean): string {
     l.address ?? l.neighborhood,
     l.address && l.neighborhood,
     comparison(l),
-    l.review ? `the user says it is ${l.review}` : l.fake >= 0.2 && `${Math.round(l.fake * 100)}% chance it is fake: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
+    l.review ? `the user labeled it ${l.review === "scam" ? "a scam" : "legitimate"}` : l.scam >= 0.2 && `${Math.round(l.scam * 100)}% estimated probability of a scam: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
     l.muni_m !== null && `Muni stop ${distance(l.muni_m)}`,
     l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`,
     l.miles !== null && `${l.miles} mi from the user's chosen place`,
