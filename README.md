@@ -8,7 +8,7 @@
 
 Vibe groups posts for the same home into one listing. Compare nearby rents, check transit distances and save places to revisit. Your computer and iPhone each keep their own history.
 
-![A refresh tracks rental posts and saves local history. Each search combines that history with filters and reviews to show one result per home.](docs/images/how-it-works.svg)
+![Vibe’s desktop and iPhone clients use the same TypeScript engine. Each searches its own local listing history to show one result per home.](docs/images/how-it-works.svg)
 
 - [Quick start](#quick-start) · Run the web app or [install on iPhone](docs/user-guide.md#iphone-app).
 - [How it works](#how-it-works) · Follow a listing through the [data pipeline](docs/pipeline.md).
