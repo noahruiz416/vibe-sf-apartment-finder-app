@@ -31,6 +31,8 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 
 ## Log
 
+**2026-12-28, Codex, `codex/refactor`.** Moved filter links and listing requests out of the main component. All 69 offline tests and the client and server builds passed. Live sources and native iOS were not tested.
+
 **2026-12-28, Codex, `codex/organize-docs`.** Moved the contributor guide and security policy into `.github/` to keep the root clear. Checked links and staged files.
 
 **2026-12-28, Codex, `codex/agent-map`.** Grouped the handoff, writing guide and coding map in `agents/` so each task can start with the relevant files. Checked local links and staged files.

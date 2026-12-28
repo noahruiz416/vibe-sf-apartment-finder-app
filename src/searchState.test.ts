@@ -1,0 +1,19 @@
+import { expect, test } from "vitest";
+import { fromQuery, listingFilters, toQuery } from "./searchState";
+import { EMPTY } from "./engine/model";
+
+test("filters survive a trip through the address bar, and nonsense is ignored", () => {
+  const filters = { ...EMPTY, q: "a & b", beds: ["1", "2"], pets: true, view: "saved" as const, sort: "price" };
+  expect(fromQuery(toQuery(filters))).toEqual(filters);
+  expect(toQuery(EMPTY).toString()).toBe("");
+  expect(fromQuery(new URLSearchParams("view=junk&sort=toString&nope=1"))).toEqual(EMPTY);
+});
+
+test("saved and hidden homes ignore search restrictions without losing them", () => {
+  const filters = { ...EMPTY, q: "park", sort: "price", pets: true, beds: ["2"] };
+  for (const view of ["saved", "hidden"] as const) {
+    expect(listingFilters({ ...filters, view })).toEqual({ ...EMPTY, view, sort: "price", q: "park" });
+  }
+  expect(listingFilters(filters)).toEqual(filters);
+  expect(filters.pets).toBe(true);
+});

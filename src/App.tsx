@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddDialog } from "./AddDialog";
 import { AgentPanel } from "./AgentPanel";
 import type { Agent } from "./agents";
-import { api, fromQuery, onDevice, SORTS, toQuery } from "./api";
+import { api, onDevice } from "./api";
+import { SORTS, toQuery } from "./searchState";
+import { sharedPost, useListings } from "./useListings";
 import { Detail } from "./Detail";
-import { EMPTY, type Filters, type Listing, type Meta, type Point, type Status } from "./engine/model";
+import { EMPTY, type Listing, type Meta, type Status } from "./engine/model";
 import { FilterSheet } from "./Filters";
 import { ago } from "./format";
 import { ListingCard } from "./ListingCard";
@@ -24,26 +26,13 @@ const NOTHING = {
   hidden: ["Nothing hidden", "Homes you hide go here."],
 };
 
-const FILTERS_KEY = "vibe.filters";
-const NEAR_KEY = "vibe.near";
-/** Text sent by the bookmarklet (?add=) or the iPhone shortcut (vibe://add?text=). */
-const sharedPost = new URLSearchParams(location.search).get("add");
-/** Filters in a link take precedence. Otherwise the previous filters are restored. */
-const savedFilters = () => fromQuery(new URLSearchParams((sharedPost === null && location.search) || localStorage.getItem(FILTERS_KEY) || ""));
-const savedNear = (): Point | null => JSON.parse(localStorage.getItem(NEAR_KEY) ?? "null");
-
 type Page = "list" | "map" | "trends" | "ask";
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
 export function App() {
   const [page, setPage] = useState<Page>("list");
-  const [filters, setFilters] = useState(savedFilters);
-  const [near, setNear] = useState(savedNear);
-  if (filters.sort === "distance" && !near) setFilters({ ...filters, sort: EMPTY.sort });
-  const [listings, setListings] = useState<Listing[] | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
-  const [version, setVersion] = useState(0); // bump to reload the list
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(null); // on the map
@@ -57,22 +46,10 @@ export function App() {
   const [about, setAbout] = useState<Listing | null>(null);
 
   const list = useRef<HTMLElement>(null);
-  const keeping = filters.view === "saved" || filters.view === "hidden";
-  const update = (patch: Partial<Filters>) => {
-    if (patch.view && patch.view !== filters.view) setListings(null); // one view must not show the homes of another
-    setFilters((f) => ({ ...f, ...patch }));
-  };
-  const reload = () => setVersion((v) => v + 1);
   const fail = useCallback((e: Error) => setError(e.message), []);
+  const { filters, update, near, setNear, clearPlace, listings, markListing, keeping, reload, version } = useListings(fail);
   const loadMeta = useCallback(() => api.getMeta().then(setMeta).catch(fail), [fail]);
   const loadAgents = useCallback(() => api.getAgents().then(setAgents).catch(fail), [fail]);
-
-  useEffect(() => {
-    const query = toQuery(filters).toString();
-    history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
-    localStorage.setItem(FILTERS_KEY, query);
-    setShown(PAGE);
-  }, [filters]);
 
   useEffect(() => {
     const timer = setTimeout(() => setHid(null), 6000);
@@ -85,27 +62,10 @@ export function App() {
   }, [error]);
 
   // Another view, search or order starts at the top. (`void`, because newer browsers return a promise here.)
-  useEffect(() => void list.current?.scrollTo(0, 0), [filters]);
-
-  useEffect(() => localStorage.setItem(NEAR_KEY, JSON.stringify(near)), [near]);
-
   useEffect(() => {
-    let stale = false;
-    const timer = setTimeout(() => {
-      api
-        // Saved and hidden homes are shown regardless of the current filters.
-        .getListings(keeping ? { ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q } : filters, near)
-        .then((found) => {
-          if (stale) return;
-          setListings(found);
-        })
-        .catch((e) => stale || fail(e));
-    }, 200);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [filters, keeping, near, version, fail]);
+    setShown(PAGE);
+    void list.current?.scrollTo(0, 0);
+  }, [filters]);
 
   useEffect(() => {
     const open = () => api.refreshIfOld().then(loadMeta).catch(fail);
@@ -132,7 +92,7 @@ export function App() {
     if (open?.id === l.id) setOpen(status === "hidden" ? null : { ...l, status, mark_note: note });
     setHid(status === "hidden" ? l : null);
     // Update the display immediately. Reloading restores it if saving fails.
-    setListings((all) => all && all.map((x) => (x.id === l.id ? { ...x, status, mark_note: note } : x)));
+    markListing(l.id, status, note);
     api.setMark(l.id, status, note).then(loadMeta).catch((e) => {
       setOpen((o) => (o?.id === l.id ? { ...o, status: l.status, mark_note: l.mark_note } : o));
       fail(e);
@@ -157,11 +117,6 @@ export function App() {
     setAbout(l);
     setPage("ask");
   };
-  const clearPlace = () => {
-    setNear(null);
-    if (filters.sort === "distance") update({ sort: EMPTY.sort });
-  };
-
   const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
   const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
@@ -183,8 +138,6 @@ export function App() {
     const moved = () => {
       const shown = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
       const entries = history.state?.sheets ?? 0;
-      const query = localStorage.getItem(FILTERS_KEY); // the filters may have changed since
-      history.replaceState(history.state, "", query ? `?${query}` : location.pathname);
       if (entries > shown.length) return history.go(shown.length - entries); // Forward does not reopen a sheet
       if (entries < shown.length) (document.activeElement as HTMLElement | null)?.blur(); // saves a note
       shown.slice(entries).reverse().forEach((sheet) => sheet.close());
@@ -275,7 +228,7 @@ export function App() {
               <h2>{nothing[0]}</h2>
               <p>{nothing[1]}</p>
               {meta?.last_refresh && (filters.q ? <button onClick={() => update({ q: "" })}>Clear search</button>
-                : !keeping && active > 0 && <button onClick={() => setFilters({ ...EMPTY, view: filters.view })}>Reset filters</button>)}
+                : !keeping && active > 0 && <button onClick={() => update({ ...EMPTY, view: filters.view })}>Reset filters</button>)}
             </div>
           )}
           <div className="cards">
@@ -321,7 +274,7 @@ export function App() {
       {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}
       {showFilters && (
         <FilterSheet filters={filters} meta={meta} onChange={update} done={`Show ${count(found, "home")}`}
-          onClear={active ? () => setFilters({ ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q }) : null}
+          onClear={active ? () => update({ ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q }) : null}
           onClose={() => setShowFilters(false)} />
       )}
       {adding !== null && meta && (

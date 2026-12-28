@@ -6,6 +6,7 @@ Read the [repository rules](../AGENTS.md), then choose the row for your change. 
 | --- | --- |
 | Listing sources and processing | [`docs/pipeline.md`](../docs/pipeline.md), [`src/engine`](../src/engine) |
 | Search interface | [`src/App.tsx`](../src/App.tsx), [`src/Filters.tsx`](../src/Filters.tsx) |
+| Search state and loading | [`src/searchState.ts`](../src/searchState.ts), [`src/useListings.ts`](../src/useListings.ts) |
 | Local storage and alerts | [`server/storage.ts`](../server/storage.ts), [`server/alerts.ts`](../server/alerts.ts) |
 | Agent integrations | [`docs/agents.md`](../docs/agents.md), [`src/agents.ts`](../src/agents.ts), [`server/mcp.ts`](../server/mcp.ts) |
 | Native shell | [`ios`](../ios), [`capacitor.config.json`](../capacitor.config.json) |
