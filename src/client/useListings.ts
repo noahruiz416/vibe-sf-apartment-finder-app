@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { EMPTY, type Filters, type Listing, type Point, type Status } from "./engine/model";
+import { EMPTY, type Filters, type Listing, type Point, type Status } from "../engine/model";
 import { fromQuery, listingFilters, toQuery } from "./searchState";
 
 const FILTERS_KEY = "vibe.filters";

@@ -1,10 +1,10 @@
 import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle, Share, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
-import { rentControlled, VIOLATION_YEARS } from "./engine/buildings";
-import type { Listing, Status } from "./engine/model";
-import { LIKELY_FAKE } from "./engine/trust";
-import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, timeline } from "./format";
+import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
+import type { Listing, Status } from "../engine/model";
+import { LIKELY_FAKE } from "../engine/trust";
+import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, timeline } from "../shared/format";
 import { Photo, Price } from "./ListingCard";
 
 interface Props {

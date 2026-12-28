@@ -1,22 +1,8 @@
 /** What we tell an agent about the listings. */
-import { rentControlled } from "./engine/buildings";
-import type { Listing } from "./engine/model";
+import type { Agent, Message } from "../engine/agents";
+import { rentControlled } from "../engine/buildings";
+import type { Listing } from "../engine/model";
 import { comparison, distance, price, size } from "./format";
-
-export interface Agent {
-  id: string;
-  name: string;
-  url: string;
-  model: string;
-  instructions: string;
-  has_key: boolean;
-}
-/** `key: null` keeps the saved key. */
-export type AgentInput = Omit<Agent, "id" | "has_key"> & { key: string | null };
-export interface Message {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
 
 export const MAX_LISTINGS = 20;
 

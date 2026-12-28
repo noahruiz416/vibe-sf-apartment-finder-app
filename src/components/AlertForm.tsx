@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { type Alert, summary } from "./alerts";
-import { alerts, onDevice } from "./api";
-import type { Filters } from "./engine/model";
+import { type Alert, summary } from "../shared/alerts";
+import { alerts, onDevice } from "../client/api";
+import type { Filters } from "../engine/model";
 
 export function AlertForm({ filters }: { filters: Filters }) {
   const [alert, setAlert] = useState<Alert | null>(null);

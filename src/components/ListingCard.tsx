@@ -1,7 +1,7 @@
 import { Heart } from "lucide-react";
 import { useState } from "react";
-import type { Listing } from "./engine/model";
-import { dollars, price, size, verdict } from "./format";
+import type { Listing } from "../engine/model";
+import { dollars, price, size, verdict } from "../shared/format";
 
 /** The photo, or the neighborhood's name when no photo loads. */
 export function Photo({ listing: l }: { listing: Listing }) {

@@ -1,5 +1,5 @@
 /** Email alerts. The server sends them, so they only exist in the web app. */
-import type { Filters } from "./engine/model";
+import type { Filters } from "../engine/model";
 
 export interface Alert {
   email: string;

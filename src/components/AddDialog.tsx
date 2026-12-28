@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from "react";
-import { api } from "./api";
+import { api } from "../client/api";
 import { Dialog } from "./Dialog";
-import type { Filters, Kind, Post } from "./engine/model";
-import { readPost } from "./post";
+import type { Filters, Kind, Post } from "../engine/model";
+import { readPost } from "../shared/post";
 
 interface Props {
   /** Text shared from another app or page. */

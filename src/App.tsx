@@ -1,22 +1,22 @@
 import { App as Native } from "@capacitor/app";
 import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AddDialog } from "./AddDialog";
-import { AgentPanel } from "./AgentPanel";
-import type { Agent } from "./agents";
-import { api, onDevice } from "./api";
-import { SORTS, toQuery } from "./searchState";
-import { sharedPost, useListings } from "./useListings";
-import { Detail } from "./Detail";
+import { AddDialog } from "./components/AddDialog";
+import { AgentPanel } from "./components/AgentPanel";
+import type { Agent } from "./engine/agents";
+import { api, onDevice } from "./client/api";
+import { SORTS, toQuery } from "./client/searchState";
+import { sharedPost, useListings } from "./client/useListings";
+import { Detail } from "./components/Detail";
 import { EMPTY, type Listing, type Meta, type Status } from "./engine/model";
-import { FilterSheet } from "./Filters";
-import { ago } from "./format";
-import { ListingCard } from "./ListingCard";
-import { MapView } from "./MapView";
-import { ShareDialog } from "./ShareDialog";
-import { SettingsDialog } from "./SettingsDialog";
-import { Toast } from "./Toast";
-import { Trends } from "./Trends";
+import { FilterSheet } from "./components/FilterSheet";
+import { ago } from "./shared/format";
+import { ListingCard } from "./components/ListingCard";
+import { MapView } from "./components/MapView";
+import { ShareDialog } from "./components/ShareDialog";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { Toast } from "./components/Toast";
+import { Trends } from "./components/Trends";
 
 const PAGE = 40;
 const NOTHING = {

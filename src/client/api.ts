@@ -1,7 +1,7 @@
 /** Access to the app's data: the engine itself on an iPhone, or the server that runs it. */
 import { Capacitor } from "@capacitor/core";
-import { ALERT_METHODS, type AlertApi } from "./alerts";
-import { type Api, Engine, METHODS } from "./engine";
+import { ALERT_METHODS, type AlertApi } from "../shared/alerts";
+import { type Api, Engine, METHODS } from "../engine";
 
 export const onDevice = Capacitor.isNativePlatform() || import.meta.env.VITE_ON_DEVICE === "1";
 

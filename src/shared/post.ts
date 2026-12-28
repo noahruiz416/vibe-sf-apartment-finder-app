@@ -1,6 +1,6 @@
 /** Reads a rental post copied from anywhere: a best guess that you can correct before saving. */
-import { NICKNAMES } from "./engine/geo";
-import { bedsIn, type Kind, type Post } from "./engine/model";
+import { NICKNAMES } from "../engine/geo";
+import { bedsIn, type Kind, type Post } from "../engine/model";
 
 const ADDRESS =
   /\b\d{1,5}(?:-\d+)? +(?:(?:\d+(?:st|nd|rd|th)|(?!be?d|br|bath|min|block)[A-Z][\w'.]*) +){1,3}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Way|Dr|Drive|Pl|Place|Ct|Court|Ter|Terrace|Rd|Road|Ln|Lane|Aly|Alley)\b/i;

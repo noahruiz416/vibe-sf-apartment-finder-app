@@ -1,9 +1,10 @@
 import { ArrowUp, MessageCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Agent, conversation, MAX_LISTINGS, type Message } from "./agents";
-import { api } from "./api";
-import type { Listing } from "./engine/model";
-import { price } from "./format";
+import type { Agent, Message } from "../engine/agents";
+import { conversation, MAX_LISTINGS } from "../shared/agents";
+import { api } from "../client/api";
+import type { Listing } from "../engine/model";
+import { price } from "../shared/format";
 
 interface Props {
   /** Hiding keeps the conversation for next time. */

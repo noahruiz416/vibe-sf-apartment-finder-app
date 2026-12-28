@@ -1,6 +1,5 @@
 /** The interface to all data. Runs on the iPhone or in Node. Listings are collected in refresh.ts. */
-import type { AgentInput, Message } from "../agents";
-import { Agents } from "./agents";
+import { type AgentInput, Agents, type Message } from "./agents";
 import { taken } from "./collect";
 import { Client } from "./http";
 import { type Details, fill, type Filters, type Listing, listing, type Meta, type Point, type Post, type Row, type Status, type Trend } from "./model";

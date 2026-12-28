@@ -1,9 +1,23 @@
 /** Agents on the phone. */
 import { Capacitor } from "@capacitor/core";
-import type { Agent, AgentInput, Message } from "../agents";
 import { Client, HttpError } from "./http";
 import { oneAtATime } from "./queue";
 import type { Storage } from "./storage";
+
+export interface Agent {
+  id: string;
+  name: string;
+  url: string;
+  model: string;
+  instructions: string;
+  has_key: boolean;
+}
+/** `key: null` keeps the saved key. */
+export type AgentInput = Omit<Agent, "id" | "has_key"> & { key: string | null };
+export interface Message {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
 
 type Saved = Record<string, Omit<Agent, "id" | "has_key"> & { key: string }>;
 

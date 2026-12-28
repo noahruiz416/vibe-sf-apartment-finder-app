@@ -1,4 +1,4 @@
-import { EMPTY, type Filters } from "./engine/model";
+import { EMPTY, type Filters } from "../engine/model";
 
 export const SORTS = { newest: "Newest", price: "Lowest price", price_desc: "Highest price", value: "Best value", drop: "Biggest drop", suspicious: "Most suspicious", distance: "Closest" };
 const VIEWS = ["all", "new", "saved", "hidden"];

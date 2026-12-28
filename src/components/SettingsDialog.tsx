@@ -1,12 +1,12 @@
 import { Capacitor } from "@capacitor/core";
 import { type FormEvent, useEffect, useState } from "react";
 import { AlertForm } from "./AlertForm";
-import type { Agent } from "./agents";
-import { api, onDevice } from "./api";
+import type { Agent } from "../engine/agents";
+import { api, onDevice } from "../client/api";
 import { Dialog } from "./Dialog";
-import type { Filters } from "./engine/model";
-import type { Report } from "./engine/trust";
-import { getReminder, setReminder } from "./engine/reminder";
+import type { Filters } from "../engine/model";
+import type { Report } from "../engine/trust";
+import { getReminder, setReminder } from "../engine/reminder";
 
 interface Props {
   agents: Agent[];

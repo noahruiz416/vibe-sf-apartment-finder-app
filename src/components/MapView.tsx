@@ -1,9 +1,9 @@
 import { Capacitor } from "@capacitor/core";
 import L from "leaflet";
 import { useEffect, useRef } from "react";
-import type { Listing, Point } from "./engine/model";
-import { NativeTiles } from "./engine/tiles";
-import { shortPrice } from "./format";
+import type { Listing, Point } from "../engine/model";
+import { NativeTiles } from "../engine/tiles";
+import { shortPrice } from "../shared/format";
 
 interface Props {
   listings: Listing[];

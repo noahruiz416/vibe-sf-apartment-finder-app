@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Fetches the real sources to check that the parsers still work: npm run test:live */
 import { expect, test } from "vitest";
-import { Engine } from "./index";
+import { Engine } from ".";
 
 test("collects listings from every source", { timeout: 300_000 }, async () => {
   const files = new Map<string, unknown>();
