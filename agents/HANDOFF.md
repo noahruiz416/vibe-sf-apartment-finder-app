@@ -1,6 +1,6 @@
 # Handoff
 
-The current state of this repository, for the next person or agent. [AGENTS.md](AGENTS.md) explains when to read and update it.
+The current state of this repository, for the next person or agent. [AGENTS.md](../AGENTS.md) explains when to read and update it.
 
 **Updated:** 2026-12-28
 
@@ -22,7 +22,7 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 ## Good to know
 
 - The iPhone app and the web app store their data separately and do not synchronize.
-- A listing that disappears is not always gone. The rules in the [Track step](docs/pipeline.md#3-track) compensate for unreliable sites, so read them before simplifying that code.
+- A listing that disappears is not always gone. The rules in the [Track step](../docs/pipeline.md#3-track) compensate for unreliable sites, so read them before simplifying that code.
 - Two different listings merged by mistake are worse than a visible duplicate, so uncertain matches stay separate.
 - The pause between requests to a site holds only within one `Client`, so the engine shares a single one. Do not create another for the same sites.
 - An open sheet is a modal dialog, which covers and blocks everything outside it. A message that must be seen has to be inside the sheet, as in `Toast.tsx`.
@@ -30,6 +30,8 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 - Roomies works only in the iPhone app, because the site refuses requests from the web app.
 
 ## Log
+
+**2026-12-28, Codex, `codex/agent-map`.** Grouped the handoff, writing guide and coding map in `agents/` so each task can start with the relevant files. Checked local links and staged files.
 
 **2026-12-28, Codex, `codex/open-source-readiness`.** Added an optional commit hook, automated checks for ignored files and credentials and guidance on generated files. The temporary index tests and workflow lint passed. This change did not run live data collection.
 
