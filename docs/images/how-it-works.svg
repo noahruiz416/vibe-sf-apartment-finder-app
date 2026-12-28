@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 470" role="img" aria-labelledby="t d">
+  <title id="t">How Vibe works</title>
+  <desc id="d">A refresh tracks rental posts and saves local history. Each search combines that history with filters and reviews to show one result per home.</desc>
+  <style>
+    svg { --bg:#fff; --box:#f6f8fa; --line:#afb8c1; --text:#1f2328; --soft:#59636e; --teal:#0f766e; --violet:#6d28d9 }
+    @media (prefers-color-scheme:dark) {
+      svg { --bg:#0d1117; --box:#161b22; --line:#4b535d; --text:#e6edf3; --soft:#9da7b1; --teal:#2dd4bf; --violet:#b196ff }
+    }
+    text { font: 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; fill:var(--soft); text-anchor:middle }
+    .label { font-size:15px; font-weight:700; letter-spacing:1.2px; text-anchor:start }
+    .name { font-size:19px; font-weight:600; fill:var(--text) }
+    .file { font:15px ui-monospace,Consolas,monospace }
+    .card { fill:var(--box); stroke:var(--line) }
+    path { stroke:var(--soft); stroke-width:2; fill:none; stroke-linejoin:round }
+    .teal { fill:var(--teal) }
+    .violet { fill:var(--violet) }
+  </style>
+  <rect width="1020" height="470" rx="16" fill="var(--bg)"/>
+  <text x="28" y="42" class="label teal">01   ON REFRESH</text>
+  <g transform="translate(28 60)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">Rental posts</text>
+    <text x="142" y="61">Collect permitted sources</text>
+    <text x="142" y="94" class="file teal">collect.ts</text>
+  </g>
+  <path transform="translate(320 119)" d="M0 0H39 M32 -6L39 0L32 6"/>
+  <g transform="translate(368 60)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">Track changes</text>
+    <text x="142" y="61">Match posts across refreshes</text>
+    <text x="142" y="94" class="file teal">track.ts</text>
+  </g>
+  <path transform="translate(660 119)" d="M0 0H39 M32 -6L39 0L32 6"/>
+  <g transform="translate(708 60)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">Local history</text>
+    <text x="142" y="61">Keep prices and listing state</text>
+    <text x="142" y="94" class="file teal">storage.ts</text>
+  </g>
+  <text x="28" y="254" class="label violet">02   ON EACH SEARCH</text>
+  <g transform="translate(28 272)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">Your preferences</text>
+    <text x="142" y="61">Filters, sorting and reviews</text>
+    <text x="142" y="94" class="file violet">model.ts</text>
+  </g>
+  <path transform="translate(320 331)" d="M0 0H39 M32 -6L39 0L32 6"/>
+  <g transform="translate(368 272)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">Shared engine</text>
+    <text x="142" y="61">Group, score and filter homes</text>
+    <text x="142" y="94" class="file violet">search.ts</text>
+  </g>
+  <path transform="translate(660 331)" d="M0 0H39 M32 -6L39 0L32 6"/>
+  <g transform="translate(708 272)">
+    <rect class="card" width="284" height="118" rx="12"/>
+    <text x="142" y="33" class="name">React interface</text>
+    <text x="142" y="61">Show cards and map pins</text>
+    <text x="142" y="94" class="file violet">src/components/</text>
+  </g>
+  <path d="M850 178V214H510V263 M504 256L510 263L516 256"/>
+  <text x="680" y="204">Read the latest saved listings</text>
+  <path d="M28 413H992" style="stroke:var(--line);stroke-width:1"/>
+  <text x="510" y="446">Desktop calls the engine over local HTTP. On iPhone, the app calls the same TypeScript directly.</text>
+</svg>
