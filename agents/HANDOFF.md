@@ -31,6 +31,8 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 
 ## Log
 
+**2026-12-28, Codex, `docs/branch-workflow`.** Documented fork contributions, review and cleanup after merge. Checked documentation links and staged files.
+
 **2026-12-28, Codex, `codex/refactor`.** Moved filter links and listing requests out of the main component. All 69 offline tests and the client and server builds passed. Live sources and native iOS were not tested.
 
 **2026-12-28, Codex, `codex/organize-docs`.** Moved the contributor guide and security policy into `.github/` to keep the root clear. Checked links and staged files.
@@ -48,5 +50,3 @@ The iPhone and web apps are on `main`, including the audit fixes merged in pull 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Reviewed the audit below and corrected what it left. The README says that Vibe stops when a site refuses, but HTTP 429 was tried three times and the web app started a refresh every 10 minutes if more than half of the sites refused. Both are fixed, while lost connections are still tried again soon. The short-stay check read "Jan 1 - 6 mo lease" and "May 1 - 2nd floor" as short stays and had stopped recognizing "Dec 20 - Jan 2 room", and the parking filter dropped "with or without parking". A regular expression that iOS before 16.4 cannot parse was also replaced. `npm test` (67 tests) and `npm run build` passed. In Chromium, photos, map tiles, saves and the agent chat worked in the production build and the dev server, pages of other origins and a rebound host name could not change data, and 630 random steps through the sheets and the browser history found no fault. The live tests were not run, because no request or parsing code of a source changed, and the iPhone build was not run.
 
 **2026-12-27, Claude Code, `claude/sharp-maxwell-ig09au`.** Audited the engine, the server and the interface, then fixed what could be reproduced. In the engine, titles such as "Available May 1 - 2 bedroom" were read as short stays, weekly prices and short stays lowered the typical rent, "not furnished" and "no parking" matched their filters, homes opened during a refresh skipped the one-second pause, and listing text could close the block that marks it as untrusted for agents. In the web app, photo hosts received the search in the referrer, errors were hidden behind an open listing, and a note was lost if the page closed right after typing. `npm test` (63 tests), `npm run build` and a Playwright check on phone and desktop sizes with fictional listings passed. The live tests were not run, because no source changed, and the iPhone build was not run.
-
-**2026-12-26, Claude Code, `claude/youthful-allen-b9fidb`.** Added AGENTS.md, this file and a setting that makes Gemini CLI read AGENTS.md, so that different AI tools can share the work. No application code changed. `npm test` (51 tests) and `npm run build` passed. The live tests and the iPhone build were not run.

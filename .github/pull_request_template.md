@@ -1,5 +1,7 @@
 ## What changed and why
 
+<!-- Check the base and full diff. Link any issue or parent pull request and explain the merge order. -->
+
 ## How to verify
 
 List the commands you ran, the results and anything you could not test.
