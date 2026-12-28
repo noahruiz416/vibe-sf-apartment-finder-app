@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fromQuery, listingFilters, toQuery } from "./searchState";
+import { emptyMessage, fromQuery, listingFilters, toQuery } from "./searchState";
 import { EMPTY } from "../engine/model";
 
 test("filters survive a trip through the address bar, and nonsense is ignored", () => {
@@ -16,4 +16,12 @@ test("saved and hidden homes ignore search restrictions without losing them", ()
   }
   expect(listingFilters(filters)).toEqual(filters);
   expect(filters.pets).toBe(true);
+});
+
+test("only an active refresh shows the first search message", () => {
+  expect(emptyMessage(EMPTY, 0, false, true)[0]).toBe("Finding homes");
+  expect(emptyMessage(EMPTY, 0, true, false)[0]).toBe("No homes found");
+  expect(emptyMessage(EMPTY, 0, false, false)[0]).toBe("No homes yet");
+  expect(emptyMessage(EMPTY, 1, true, false)[0]).toBe("No matches");
+  expect(emptyMessage({ ...EMPTY, view: "saved" }, 0, true, false)[0]).toBe("No saved homes");
 });

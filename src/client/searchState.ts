@@ -32,3 +32,19 @@ export function listingFilters(filters: Filters): Filters {
   const { view, sort, q } = filters;
   return view === "saved" || view === "hidden" ? { ...EMPTY, view, sort, q } : filters;
 }
+
+const NOTHING = {
+  all: ["No matches", "Try a higher maximum or fewer filters."],
+  new: ["Nothing new", "No homes appeared in the last 24 hours."],
+  saved: ["No saved homes", "Tap the heart on a home to keep it here."],
+  hidden: ["Nothing hidden", "Homes you hide go here."],
+};
+
+export function emptyMessage(filters: Filters, active: number, refreshed: boolean, refreshing: boolean) {
+  const keeping = filters.view === "saved" || filters.view === "hidden";
+  if (refreshed && !keeping && filters.sort === "drop") return ["No price drops", "None of these homes has become cheaper since Vibe first found it."];
+  if (refreshed && filters.q) return ["No matches", `Nothing here mentions “${filters.q}”.`];
+  if (keeping || (refreshed && (active || filters.view === "new"))) return NOTHING[filters.view];
+  if (refreshing) return ["Finding homes", "The first search takes about a minute. Keep Vibe open."];
+  return [refreshed ? "No homes found" : "No homes yet", "Press Refresh to look for some."];
+}
