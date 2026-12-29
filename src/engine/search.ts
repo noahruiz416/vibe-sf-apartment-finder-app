@@ -181,7 +181,7 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.sqft_min && (home.sqft ?? 0) < Number(f.sqft_min)) return false;
   if (f.hide_fake && home.scam >= LIKELY_SCAM) return false;
   if (f.max_age_days) {
-    const oldest = Date.now() - Number(f.max_age_days) * 86_400_000;
+    const oldest = Date.now() - Number(f.max_age_days) * DAY;
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {

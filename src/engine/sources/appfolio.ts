@@ -3,7 +3,7 @@ import { type Client, refused } from "../http";
 import { listing, toInt } from "../model";
 import { collect, emptyResult, message, parseHtml, type Result, textOf } from "./base";
 
-export const MANAGERS = [
+const MANAGERS = [
   "adventproperties", "amore", "anchorrlty", "apg", "azaripm", "chandlerproperties", "gaetanirealestate", "gbarproperties", "ggproperties",
   "gordon", "hrhre", "jacksongroup", "luminor", "progressivesf", "rmc", "sfcityrents", "skylinepmg", "structureproperties",
   "thehousingguild", "vestaassetmgmt", "wcpm",

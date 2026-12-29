@@ -25,28 +25,19 @@ Vibe queries sites in parallel. Within a site, it sends one request at a time an
 
 If a site refuses a request (HTTP 401, 403 or 429), Vibe keeps what it has and stops automatic requests to that site for this refresh. Opening a listing yourself still makes one request. Other failures, such as a dropped connection, get up to three attempts. If more than half the sites fail that way, the desktop server retries the refresh within ten minutes.
 
-Each site has its own file, which converts its pages into a common structure, `Raw` in
-[`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not
-affect the others. Craigslist posts that do not offer a home, such as parking spaces, offices and requests for housing, are
-excluded.
+Each site has its own file, which converts its pages into a common structure, `Raw` in [`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not affect the others. Craigslist posts that do not offer a home, such as parking spaces, offices and requests for housing, are excluded.
 
-Search results omit some information. For Craigslist and RentSFNow, Vibe also opens individual listings for up to 30
-seconds per site. Saved listings are opened first, followed by unusually cheap listings, starting with rents under $700, and then the most recent ones. The
-remaining listings are opened when you view them. No listing is opened more than once.
+Search results omit some information. For Craigslist and RentSFNow, Vibe also opens individual listings for up to 30 seconds per site. Saved listings are opened first, followed by unusually cheap listings, starting with rents under $700, and then the most recent ones. The remaining listings are opened when you view them. No listing is opened more than once.
 
-When a Craigslist post disappears, Vibe requests its page to determine whether it was flagged or was deleted by its
-author. These outcomes carry less weight than [your own reviews](user-guide.md#how-reviews-affect-the-score).
+When a Craigslist post disappears, Vibe requests its page to determine whether it was flagged or was deleted by its author. These outcomes carry less weight than [your own reviews](user-guide.md#how-reviews-affect-the-score).
 
 ## 2. Place
 
 [`geocode.ts`](../src/engine/geocode.ts), [`geo.ts`](../src/engine/geo.ts)
 
-Some sites provide only a street address. Vibe sends these addresses to the US Census geocoder in a single request, and
-then queries the city's address database for any that the Census did not find. Most of these belong to newer buildings.
-Results are stored, so later refreshes look up only addresses that are new or still unresolved.
+Some sites provide only a street address. Vibe sends these addresses to the US Census geocoder in a single request, and then queries the city's address database for any that the Census did not find. Most of these belong to newer buildings. Results are stored, so later refreshes look up only addresses that are new or still unresolved.
 
-Coordinates are matched to one of the city's 41 neighborhoods, and listings outside San Francisco are discarded. SpareRoom
-provides neither addresses nor coordinates, so its rooms have a neighborhood but do not appear on the map.
+Coordinates are matched to one of the city's 41 neighborhoods, and listings outside San Francisco are discarded. SpareRoom provides neither addresses nor coordinates, so its rooms have a neighborhood but do not appear on the map.
 
 ## 3. Track
 
@@ -64,34 +55,23 @@ This step compares the current listings of each site with its previous listings.
 | Most rents or bedroom counts are missing | The results are rejected and the site is reported as failed |
 | The site fails | Its listings are retained, then removed once the site has failed for 5 days |
 
-These rules compensate for unreliable sites. Apartment List occasionally omits listings from a page, for example, and a
-site that has changed its layout can appear to have no listings at all.
+These rules compensate for unreliable sites. Apartment List occasionally omits listings from a page, for example, and a site that has changed its layout can appear to have no listings at all.
 
 ## 4. Compare
 
-[`enrich.ts`](../src/engine/enrich.ts), [`duplicates.ts`](../src/engine/duplicates.ts),
-[`opendata.ts`](../src/engine/opendata.ts), [`buildings.ts`](../src/engine/buildings.ts)
+[`enrich.ts`](../src/engine/enrich.ts), [`duplicates.ts`](../src/engine/duplicates.ts), [`opendata.ts`](../src/engine/opendata.ts), [`buildings.ts`](../src/engine/buildings.ts)
 
-Vibe first adds information from public records: the distance to BART and Muni, the number of police reports within 400
-meters, and the age, size and open housing violations of the building. The city's data is stored locally for 3 to 90 days,
-depending on how often it changes.
+Vibe first adds information from public records: the distance to BART and Muni, the number of police reports within 400 meters, and the age, size and open housing violations of the building. The city's data is stored locally for 3 to 90 days, depending on how often it changes.
 
 Vibe assigns posts the same `group_id` only if the home type and bedroom count match and one of these rules applies.
 
-- Both are on sites for larger buildings (Rent.com, Apartment List, Rentable or AvalonBay) and share a street address.
-  Rents are not compared, because some of these sites include fees.
-- They are on any other two sites, and either share an address with rents within 2%, or have the same rent and are located
-  within 60 meters of each other.
-- They are on the same site and have the same rent and headline. On Craigslist, the headline may differ if the
-  photo is the same, or if the location is the same and the listings also share a size or an unusual rent, such as $3,599.
+- Both are on sites for larger buildings (Rent.com, Apartment List, Rentable or AvalonBay) and share a street address. Rents are not compared, because some of these sites include fees.
+- They are on any other two sites, and either share an address with rents within 2%, or have the same rent and are located within 60 meters of each other.
+- They are on the same site and have the same rent and headline. On Craigslist, the headline may differ if the photo is the same, or if the location is the same and the listings also share a size or an unusual rent, such as $3,599.
 
-Addresses that specify different units are never matched. Uncertain cases remain separate, because a visible duplicate
-causes less harm than a home that has been hidden by mistake.
+Addresses that specify different units are never matched. Uncertain cases remain separate, because a visible duplicate causes less harm than a home that has been hidden by mistake.
 
-Finally, each rent is compared with the median for homes of the same type and size in the neighborhood. If fewer than 8
-comparable homes are available, the median for the city is used. A home that appears on several sites is counted once.
-Weekly and nightly prices are converted to a monthly rent before the comparison, and stays of less than four weeks are
-left out, because their price may cover the whole stay ([`terms.ts`](../src/engine/terms.ts)).
+Finally, each rent is compared with the median for homes of the same type and size in the neighborhood. If fewer than 8 comparable homes are available, the median for the city is used. A home that appears on several sites is counted once. Weekly and nightly prices are converted to a monthly rent before the comparison, and stays of less than four weeks are left out, because their price may cover the whole stay ([`terms.ts`](../src/engine/terms.ts)).
 
 ## 5. Save
 
@@ -108,18 +88,13 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
 | `neighborhoods`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
 
-Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves,
-notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file
-is written in full before it replaces the previous version, so an interruption cannot damage it.
+Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves, notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file is written in full before it replaces the previous version, so an interruption cannot damage it.
 
 ## 6. Show
 
 [`search.ts`](../src/engine/search.ts), [`trust.ts`](../src/engine/trust.ts), [`index.ts`](../src/engine/index.ts)
 
-Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used,
-and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent
-([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters
-and sort order are applied.
+Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used, and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent ([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters and sort order are applied.
 
 Vibe recomputes the list on demand, so a review affects scores immediately.
 
@@ -146,17 +121,13 @@ Run `npm run test:live` only after changing a source and checking that live requ
 
 ## Adding a source
 
-1. Create a file in `src/engine/sources/` that exports `fetch`. The functions `paginate` and `collect` in
-   [`base.ts`](../src/engine/sources/base.ts) handle pagination and invalid listings.
-2. Set `complete` to true only if the result contains every listing on the site. Otherwise, available homes will be marked
-   as removed.
-3. Add the source to `sources/index.ts` and to `PREFERENCE` in `search.ts`, which ranks sources by their proximity to the
-   landlord.
+1. Create a file in `src/engine/sources/` that exports `fetch`. The functions `paginate` and `collect` in [`base.ts`](../src/engine/sources/base.ts) handle pagination and invalid listings.
+2. Set `complete` to true only if the result contains every listing on the site. Otherwise, available homes will be marked as removed.
+3. Add the source to `sources/index.ts` and to `PREFERENCE` in `search.ts`, which ranks sources by their proximity to the landlord.
 4. If the individual pages of the site contain additional information, also export `details`.
 
 ## Known limitations
 
-- Craigslist has more than 1,600 posts, and a refresh opens about 30 of them. The others are opened only when you view them.
-  This mainly affects the scam classifier, which is more accurate when the full text is available.
+- Craigslist has more than 1,600 posts, and a refresh opens about 30 of them. The others are opened only when you view them. This mainly affects the scam classifier, which is more accurate when the full text is available.
 - Craigslist authors position their own map markers, often approximately, so distances and neighborhoods can be inaccurate.
 - The iPhone app and the web app run separate pipelines and do not share data.

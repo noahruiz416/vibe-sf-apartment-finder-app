@@ -63,7 +63,7 @@ function changes(saved: Listing[], before: NonNullable<Saved["watched"]>): Chang
   });
 }
 
-export function compose(homes: Listing[], search: string, changed: Change[] = []) {
+function compose(homes: Listing[], search: string, changed: Change[] = []) {
   const line = (l: Listing) => {
     const was = l.previous_price && l.previous_price > l.price_min! ? `was ${dollars(l.previous_price)}` : null;
     const facts = [size(l), place(l), comparison(l), l.muni_m !== null && `Muni ${distance(l.muni_m)}`, l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`];

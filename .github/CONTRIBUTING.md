@@ -20,7 +20,7 @@ Include a regression test for a fix. In the pull request, explain how to reprodu
 
 Keep the collection and search logic in `src/engine/`, which may not import from the interface, and Node code in `server/`. For a matching change, add fictional examples of both a duplicate and two distinct apartments in the same building.
 
-Before proposing a collector, check the [source terms](../README.md#terms-of-use) and the [pipeline guide](../docs/pipeline.md#adding-a-source). Document the permitted access method, request limits and review date. Leave sources that prohibit automation on manual import. Preserve the shared request delay and stop on refusal. Only run live tests when a source changed and the requests are permitted.
+Before proposing a collector, check the [source terms](../docs/user-guide.md#terms-of-use) and the [pipeline guide](../docs/pipeline.md#adding-a-source). Document the permitted access method, request limits and review date. Leave sources that prohibit automation on manual import. Preserve the shared request delay and stop on refusal. Only run live tests when a source changed and the requests are permitted.
 
 ## Code and data rights
 

@@ -17,7 +17,7 @@ const FORGET_DAYS = 60;
 /** How many removed posts are kept as training examples. */
 const OUTCOMES = 500;
 
-export interface Run {
+interface Run {
   finished_at: string;
   ok: boolean;
   found: number;

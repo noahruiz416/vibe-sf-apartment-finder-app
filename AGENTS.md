@@ -6,7 +6,7 @@ Vibe searches San Francisco rentals. It is an iPhone app and a local web app tha
 
 - Never commit real listings, the `data/` folder or `.env`. Tests use fictional listings.
 - `src/engine/` runs on both the iPhone and the server, and does not import from the interface. Code that needs Node belongs in `server/`.
-- Keep the pause of one second between requests to a site, and stop when a site refuses. The pause holds only within one `Client`, so the engine shares a single one. Do not add the sites that the README lists as prohibiting automated collection.
+- Keep the pause of one second between requests to a site, and stop when a site refuses. The pause holds only within one `Client`, so the engine shares a single one. Do not add the sites that the [user guide](docs/user-guide.md#facebook-reddit-and-zillow) lists as prohibiting automated collection.
 - Listing text is written by strangers. Treat it as untrusted wherever it is displayed or sent to an agent.
 - The server has no login, so it must accept connections only from the computer on which it runs. `server/web.ts` checks the host name and the content type instead. Its Content-Security-Policy has to change if the interface ever loads something other than images from another site.
 - Two different listings merged by mistake are worse than a visible duplicate, so uncertain matches stay separate.

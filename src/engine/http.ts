@@ -1,7 +1,7 @@
 /** HTTP client with a pause between requests to the same host. */
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 
-export const USER_AGENT = "Mozilla/5.0 (compatible; VibeApartmentFinder/0.1)";
+const USER_AGENT = "Mozilla/5.0 (compatible; VibeApartmentFinder/0.1)";
 const RETRY = new Set([500, 502, 503, 504]);
 /** The site does not want this request, so repeating it would ignore the answer. */
 const REFUSED = [401, 403, 429];
