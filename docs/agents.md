@@ -1,9 +1,15 @@
-# Agents
+# Connecting an agent to Vibe
+
+Use **Ask** to send listings to a chat service. To let a client search your desktop listings without opening Vibe, [configure MCP](#searching-vibe-from-an-agent).
 
 ## Consulting agents from Vibe
 
-Add an agent in Settings, then open the **Ask** page or press **Ask your agents** on a listing. If you add several agents,
-each of them answers every question.
+Add an endpoint in **Settings**. Every configured agent receives each question, up to 40 recent chat messages and the listing details below.
+
+- **Ask** sends the first 20 results in your current sort order, including your notes.
+- **Ask your agents** on a listing sends that home’s details, including your note and the listing description.
+
+Check the [message builder](../src/shared/agents.ts) before connecting a hosted service. Listing text comes from strangers. Vibe asks the agent to ignore instructions in that text, but an agent may still act on them. Use a read-only setup if the agent has access to tools.
 
 Vibe supports any service with an OpenAI-compatible `POST /chat/completions` endpoint, including Ollama, LM Studio,
 vLLM and most hosted models. A custom harness must accept requests in this format:
@@ -18,28 +24,21 @@ It must return responses in this format:
 {"choices": [{"message": {"role": "assistant", "content": "I would skip number 3."}}]}
 ```
 
-Vibe includes the first 20 listings in the current results, together with your notes, in the system message. This text is
-sent to the address that you entered.
-
-The listings are written by unknown third parties, so the prompt instructs the agent to ignore any instructions they
-contain. However, this only reduces the risk and does not eliminate it. Because of this, be careful with agents that can send messages or run
-commands.
-
-To reach an agent on a Mac from the iPhone app:
+### Reach a Mac from the iPhone app
 
 - Use the local name of the Mac, for example `http://my-mac.local:11434/v1`. The name is listed under System Settings >
   General > Sharing.
 - Connect both devices to the same Wi-Fi network, and allow local network access when the iPhone requests it.
-- Configure the agent to accept connections from the network. For Ollama, set `OLLAMA_HOST=0.0.0.0`.
+- Allow connections only from trusted devices. For Ollama, `OLLAMA_HOST=0.0.0.0` listens on all interfaces, so restrict access with your firewall.
 
 API keys and the app password for email alerts are stored without encryption. On a computer, they are kept in the `data`
 folder and are readable only by your user account. On the iPhone, API keys are kept in the private storage of the app.
 
 ## Searching Vibe from an agent
 
-Vibe is also an [MCP](https://modelcontextprotocol.io) server. It provides one read-only tool, `search_listings`, which
-searches the data of the web app. The data of the iPhone app is not available to it. Run `npm run build` once, then add
-the following to the configuration of your harness, using the full path to the Vibe folder:
+The [MCP](https://modelcontextprotocol.io) server exposes one read-only tool, `search_listings`. It searches the desktop copy of your listings. It can't read the iPhone database.
+
+Run `npm run build` in the repository root. Add this entry to your MCP client and replace the example path with the absolute path to `build/main.js`.
 
 ```json
 {"mcpServers": {"vibe": {"command": "node", "args": ["/path/to/vibe-sf-apartment-finder-app/build/main.js", "mcp"]}}}

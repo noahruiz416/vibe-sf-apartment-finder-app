@@ -1,7 +1,6 @@
 # Data pipeline
 
-A refresh converts the listings of about 30 websites into a single list of homes. It takes approximately 45 seconds and
-runs entirely on your iPhone or computer, without a central server.
+A refresh usually takes about 45 seconds. Vibe checks roughly 30 websites from your computer or phone, then groups posts that describe the same home.
 
 ```mermaid
 flowchart TD
@@ -16,21 +15,15 @@ flowchart TD
   save -.->|previous results| track
 ```
 
-The function `refresh()` in [`refresh.ts`](../src/engine/refresh.ts) performs steps 1 to 5 in order. Step 6 is performed
-each time the interface requests listings.
+[`refresh()`](../src/engine/refresh.ts) runs steps 1 through 5. Changing a filter runs only step 6.
 
 ## 1. Collect
 
 [`collect.ts`](../src/engine/collect.ts), [`sources/`](../src/engine/sources)
 
-All sites are queried in parallel. Each site receives one request at a time, with a pause of one second between requests.
-Because of this, the slowest site determines the duration of a refresh. This is usually Rent.com, which has 20 pages of results,
-or a site whose listings are opened individually.
+Vibe queries sites in parallel. Within a site, it sends one request at a time and waits a second between requests. The slowest site sets the pace. Rent.com alone can return 20 pages.
 
-A request that a site refuses (HTTP 401, 403 or 429) is not repeated. After a refusal, Vibe sends that site no more
-requests in the same search, which includes opening its listings. The results found before the refusal are kept, and the
-site is asked again only when the next refresh is due. However, a listing that you open yourself is still requested once. Requests that fail for another reason, such as a lost connection, are tried three times. If more than half
-of the sites fail for such a reason, the web app starts another refresh within 10 minutes.
+If a site refuses a request (HTTP 401, 403 or 429), Vibe keeps what it has and stops automatic requests to that site for this refresh. Opening a listing yourself still makes one request. Other failures, such as a dropped connection, get up to three attempts. If more than half the sites fail that way, the desktop server retries the refresh within ten minutes.
 
 Each site has its own file, which converts its pages into a common structure, `Raw` in
 [`model.ts`](../src/engine/model.ts). A listing with unexpected data is skipped, and the failure of one site does not
@@ -42,7 +35,7 @@ seconds per site. Saved listings are opened first, followed by unusually cheap l
 remaining listings are opened when you view them. No listing is opened more than once.
 
 When a Craigslist post disappears, Vibe requests its page to determine whether it was flagged or was deleted by its
-author. The result is used to [train the scam classifier](../README.md#scam-detection).
+author. These outcomes carry less weight than [your own reviews](user-guide.md#how-reviews-affect-the-score).
 
 ## 2. Place
 
@@ -65,7 +58,7 @@ This step compares the current listings of each site with its previous listings.
 | --- | --- |
 | A listing is new | The time of its first appearance is recorded |
 | The rent has changed | The new rent is added to the price history |
-| A listing is missing | It is marked as removed after two full searches, at least one hour apart, do not find it, or immediately if Craigslist confirms the removal |
+| A listing is missing | Mark it removed after two complete searches miss it at least an hour apart, or as soon as Craigslist confirms removal |
 | The search was incomplete, or the site varies the order of its pages, as Rentable does | A listing is marked as removed 5 days after it was first missing |
 | Fewer than half of the listings remain | A fault at the site is assumed, and the 5-day period applies |
 | Most rents or bedroom counts are missing | The results are rejected and the site is reported as failed |
@@ -83,9 +76,7 @@ Vibe first adds information from public records: the distance to BART and Muni, 
 meters, and the age, size and open housing violations of the building. The city's data is stored locally for 3 to 90 days,
 depending on how often it changes.
 
-Listings that describe the same home then receive the same `group_id`. This is rule-based entity resolution, and it favors
-precision over recall. They must be of the same type, have the same number
-of bedrooms, and meet one of the following conditions:
+Vibe assigns posts the same `group_id` only if the home type and bedroom count match and one of these rules applies.
 
 - Both are on sites for larger buildings (Rent.com, Apartment List, Rentable or AvalonBay) and share a street address.
   Rents are not compared, because some of these sites include fees.
@@ -130,20 +121,13 @@ and missing information is taken from the other copies. Weekly and nightly price
 ([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters
 and sort order are applied.
 
-The results of this step are not stored. Because of this, a new review affects every estimate immediately, without a refresh.
+Vibe recomputes the list on demand, so a review affects scores immediately.
 
 ## Example
 
-The following fictional one-bedroom apartment at 100 Example St is listed on two sites.
+Rent.com lists a fictional one-bedroom at 100 Example St for $3,200, down from $3,400 yesterday. RentSFNow lists “100 Example #4” for $3,150. Rent.com supplies coordinates. The Census geocoder places the second address in the same neighborhood, the Mission.
 
-1. Collect: Rent.com lists it for $3,200 with coordinates. RentSFNow lists "100 Example #4" for $3,150 without coordinates.
-2. Place: The Census geocoder resolves the RentSFNow address. Both listings are in the Mission.
-3. Track: Rent.com listed the apartment for $3,400 the day before, so its history now contains two prices. The RentSFNow
-   listing is new.
-4. Compare: The addresses match and the rents differ by less than 2%, so the listings are combined. The median rent for a
-   one-bedroom apartment in the Mission is $3,500, which places this home 10% below the typical rent.
-5. Save: Both listings are stored with the same `group_id`.
-6. Show: One home is displayed at $3,150, because RentSFNow is the landlord, with links to both sites.
+The addresses match and the rents differ by less than 2%. Vibe stores both posts under one `group_id` and keeps Rent.com’s price change in its history. The card shows the landlord’s $3,150 offer and links to both sites. With a neighborhood median of $3,500, that puts the home 10% below the median.
 
 ## Inspecting a refresh
 
@@ -158,7 +142,7 @@ Rent.com: 777
 Merged into 2712 homes.
 ```
 
-The command `npm run test:live` verifies that every site can still be read. It does not modify your data.
+Run `npm run test:live` only after changing a source and checking that live requests are permitted. It contacts the sites without updating your saved data.
 
 ## Adding a source
 

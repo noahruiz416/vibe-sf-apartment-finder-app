@@ -2,7 +2,7 @@
 import { conversion, isShort } from "./terms";
 import { meters, NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
-import { type Filters, historyOf, type Listing, type Point, type Row, type Status } from "./model";
+import { type Filters, historyOf, reversedRent, type Listing, type Point, type Row, type Status } from "./model";
 import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, signals, train } from "./trust";
 
 type Mark = { status: Status; note: string };
@@ -198,6 +198,7 @@ function matches(home: Listing, f: Filters): boolean {
 }
 
 export function search(homes: Listing[], filters: Filters, near: Point | null): Listing[] {
+  if (reversedRent(filters)) return []; // A building with a wide range could otherwise pass both limits.
   let found = homes
     .filter((h) => matches(h, filters))
     .map((h) =>

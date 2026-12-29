@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { activeFilters, resetFilters } from "./filterOptions";
 import { emptyMessage, fromQuery, listingFilters, toQuery } from "./searchState";
 import { EMPTY } from "../engine/model";
 
@@ -30,4 +31,30 @@ test("only an active refresh shows the first search message", () => {
 test("a search can hide locally saved homes even before any site refreshes", () => {
   const filters = { ...EMPTY, view: "saved" as const, q: "sunny" };
   expect(emptyMessage(filters, 0, false, false)).toEqual(["No matches", "Nothing here mentions “sunny”."]);
+});
+
+test("each selected option can be removed without changing the rest of a search", () => {
+  const filters = {
+    ...EMPTY, view: "new" as const, q: "park", sort: "price", beds: ["0", "1"], pets: true, feature: ["laundry"],
+    price_min: "2000", price_max: "3100", source: ["dahlia"], neighborhood: ["Sunset"], baths_min: "1.5", bart_max_m: "400",
+    kind: ["room"], max_age_days: "7", sqft_min: "500", hide_fake: true,
+  };
+  const labels = { dahlia: "DAHLIA" };
+  const items = activeFilters(filters, labels);
+  expect(items.map((i) => i.text)).toEqual([
+    "Studio", "1 bed", "From $2,000", "Up to $3,100", "Rooms", "In-unit laundry", "Pets allowed", "Hide likely scams",
+    "Last week", "500+ sq ft", "1.5+ baths", "BART · Within ¼ mile", "Sunset", "DAHLIA",
+  ]);
+  expect(items[0].remove).toEqual({ beds: ["1"] });
+  for (const item of items) {
+    const updated = fromQuery(toQuery({ ...filters, ...item.remove }));
+    expect(activeFilters(updated, labels).map((i) => i.id)).toEqual(items.filter((i) => i !== item).map((i) => i.id));
+  }
+  expect(resetFilters(filters)).toEqual({ ...EMPTY, q: "park", sort: "price", view: "new" });
+});
+
+test("Biggest drop limits Homes results but still shows all saved homes", () => {
+  const filters = { ...EMPTY, sort: "drop" };
+  expect(emptyMessage(filters, 0, true, false)[0]).toBe("No matching price drops");
+  expect(emptyMessage({ ...filters, view: "saved" }, 0, true, false)[0]).toBe("No saved homes");
 });

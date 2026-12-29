@@ -133,6 +133,10 @@ export const EMPTY = {
 };
 export type Filters = typeof EMPTY;
 
+export function reversedRent({ price_min, price_max }: Filters) {
+  return !!price_min && !!price_max && Number(price_min) > Number(price_max);
+}
+
 export type Input = Partial<Omit<Raw, "id">> & { source: string; external_id: string; url: string; title: string };
 
 const isHttp = (url: string | null | undefined) => /^https?:\/\//.test(url ?? "");

@@ -120,7 +120,7 @@ nav [aria-current] { color: var(--ink); background: var(--fill); }
 .search { flex: 1; display: flex; gap: 4px; justify-content: flex-end; }
 .search label { position: relative; flex: 0 1 380px; }
 .search label svg { position: absolute; left: 12px; top: 12px; width: 19px; height: 19px; color: var(--muted); }
-.search input { padding-left: 38px; border-radius: 22px; background: var(--fill); }
+.search input[type="search"] { padding-left: 38px; border-radius: 22px; background: var(--fill); }
 .search b { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; border-radius: 9px; background: var(--brand); color: #fff; font-size: 11px; line-height: 17px; }
 .tools { display: flex; }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(480px, 46%) minmax(0, 1fr); }
@@ -133,9 +133,17 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(480p
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .listbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; margin: 12px 0 18px; }
+.applied { display: flex; gap: 12px; margin: -12px 0 10px; align-items: center; }
+.applied-values { display: flex; gap: 6px; overflow-x: auto; padding: 6px; margin-left: -6px; }
+.applied-values button { flex: none; max-width: 100%; padding: 0 12px; font-size: 14px; gap: 6px; }
+.applied-values span { overflow: hidden; text-overflow: ellipsis; }
+.applied-values svg.lucide { width: 16px; height: 16px; }
+.applied > button { margin-left: auto; }
 .banner { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; border-radius: 14px; margin-bottom: 16px; font-size: 15px; }
 .banner button { min-height: 0; }
-.empty { padding: 72px 24px; margin: auto; display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--muted); }
+.rent-warning { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.rent-warning button { min-height: 40px; }
+.empty { overflow-wrap: anywhere; padding: 40px 16px; margin: auto; display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--muted); }
 .empty svg.lucide { width: 44px; height: 44px; stroke-width: 1.4; }
 .empty h2 { color: var(--ink); }
 .empty button { margin-top: 12px; }
@@ -216,7 +224,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 0.25s; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .money { position: relative; }
 .money span { position: absolute; left: 14px; top: 11px; color: var(--muted); }
-.money input { padding-left: 28px; }
+.money input[type="number"] { padding-left: 28px; }
 .row { display: flex; align-items: center; gap: 10px; }
 .agent { justify-content: space-between; padding: 10px 16px; border-radius: 14px; background: var(--row); }
 .agent span { min-width: 0; overflow-wrap: anywhere; }
