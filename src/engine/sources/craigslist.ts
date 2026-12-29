@@ -19,7 +19,7 @@ const SEARCHES: [string, Kind, Record<string, number>][] = [
   ["roo", "room", {}],
 ];
 
-export function parse(item: Json[], decode: Json, kind: Kind) {
+function parse(item: Json[], decode: Json, kind: Kind) {
   const tags = new Map<number, Json[]>();
   for (const field of item) if (Array.isArray(field)) tags.set(field[0], field.slice(1));
   const title = item.filter((f) => typeof f === "string").at(-1) as string;

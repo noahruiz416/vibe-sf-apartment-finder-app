@@ -23,7 +23,7 @@ function note(raw: Json, unit: Json): string {
     .join(" · ");
 }
 
-export function parse(raw: Json, now: Date) {
+function parse(raw: Json, now: Date) {
   if (!/rent/i.test(raw.Tenure ?? "") || raw.Status !== "Active") return null;
   // Safari needs a colon in the offset: +0000 -> +00:00
   const due = raw.Application_Due_Date?.replace(/([+-]\d\d)(\d\d)$/, "$1:$2");

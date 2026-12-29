@@ -28,11 +28,9 @@ Finish the installation in Xcode.
 
 1. Select **App** in the left sidebar and open **Signing & Capabilities**.
 2. Select your name under **Team**. A free Apple account is sufficient.
-3. If Xcode reports that the bundle identifier is unavailable, replace `app.vibe.apartments` with an identifier
-   of your own.
+3. If Xcode reports that the bundle identifier is unavailable, replace `app.vibe.apartments` with an identifier of your own.
 4. Connect the iPhone, select it at the top of the window, and press Run. The first build takes several minutes.
-5. When prompted, enable Developer Mode on the iPhone under Settings > Privacy & Security. You may also need to
-   trust your developer certificate under Settings > General > VPN & Device Management.
+5. When prompted, enable Developer Mode on the iPhone under Settings > Privacy & Security. You may also need to trust your developer certificate under Settings > General > VPN & Device Management.
 
 With a free Apple account, the app expires after seven days. Run it again from Xcode with the same bundle identifier to keep your saved listings. A paid account extends the signing period to a year.
 
@@ -126,19 +124,15 @@ The [data pipeline guide](pipeline.md) describes how these listings are processe
 
 ### Facebook, Reddit and Zillow
 
-These sites do not permit automated collection of their listings. The same applies to Apartments.com, HotPads, Trulia,
-Redfin, Realtor.com, Homes.com, RentCafe and Zumper. Vibe does not attempt to circumvent these restrictions. Listings
-from these sites can be added manually:
+These sites do not permit automated collection of their listings. The same applies to Apartments.com, HotPads, Trulia, Redfin, Realtor.com, Homes.com, RentCafe and Zumper. Vibe does not attempt to circumvent these restrictions. Listings from these sites can be added manually:
 
-1. Press **+** beside the settings icon. The dialog contains links that open Facebook, Reddit and Zillow with your rent
-   and bedroom preferences applied.
+1. Press **+** beside the settings icon. The dialog contains links that open Facebook, Reddit and Zillow with your rent and bedroom preferences applied.
 2. Copy the link to a post, and its text if possible, and paste both into the dialog.
 3. Review the rent, size and location that Vibe has read from the text, correct any errors, and save.
 
 Saving opens **Saved** and clears your text search so the new listing is visible.
 
-On a computer, a bookmark can replace the copying. Create a bookmark with the following address, then select the text of
-a listing and open the bookmark:
+On a computer, a bookmark can replace the copying. Create a bookmark with the following address, then select the text of a listing and open the bookmark:
 
 ```
 javascript:void open('http://localhost:8000/?add='+encodeURIComponent([location.href,document.title,getSelection()].join('\n')))
@@ -150,25 +144,19 @@ On an iPhone, create a shortcut in the Shortcuts app:
 2. Add the **URL Encode** action, with Shortcut Input as its input.
 3. Add the **Open URLs** action with `vibe://add?text=` followed by the URL Encoded Text.
 
-Choose the shortcut from the Share menu in Facebook, Reddit or Zillow. These apps usually share only the
-link, so the rent and location must be entered manually.
+Choose the shortcut from the Share menu in Facebook, Reddit or Zillow. These apps usually share only the link, so the rent and location must be entered manually.
 
 ### Terms of use
 
-DAHLIA and RentCast provide public APIs. The remaining sources are read from their web pages, and some of them, including
-Craigslist, restrict this in their terms of use. Vibe waits one second between requests to a site and stops if the site
-refuses. It is intended for one person's apartment search. Review the terms of each source before hosting or
-distributing Vibe.
+DAHLIA and RentCast provide public APIs. The remaining sources are read from their web pages, and some of them, including Craigslist, restrict this in their terms of use. Vibe waits one second between requests to a site and stops if the site refuses. It is intended for one person's apartment search. Review the terms of each source before hosting or distributing Vibe.
 
 ## Interpreting the figures
 
 - Rents are asking prices. For a large building, the figure is usually the price of the least expensive unit of that size.
-- The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants
-  currently pay.
+- The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants currently pay.
 - Craigslist locations are approximate, and distances based on them are approximate as well.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident.
 
 ## Configuration
 
-No configuration is required. To add a RentCast key, use a different mail service or change where data is stored, copy
-`.env.example` to `.env` and edit the copy.
+No configuration is required. To add a RentCast key, use a different mail service or change where data is stored, copy `.env.example` to `.env` and edit the copy.

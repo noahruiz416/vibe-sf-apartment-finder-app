@@ -11,8 +11,7 @@ Add an endpoint in **Settings**. Every configured agent receives each question, 
 
 Check the [message builder](../src/shared/agents.ts) before connecting a hosted service. Listing text comes from strangers. Vibe asks the agent to ignore instructions in that text, but an agent may still act on them. Use a read-only setup if the agent has access to tools.
 
-Vibe supports any service with an OpenAI-compatible `POST /chat/completions` endpoint, including Ollama, LM Studio,
-vLLM and most hosted models. A custom harness must accept requests in this format:
+Vibe supports any service with an OpenAI-compatible `POST /chat/completions` endpoint, including Ollama, LM Studio, vLLM and most hosted models. A custom harness must accept requests in this format:
 
 ```json
 {"model": "skeptic", "messages": [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}], "stream": false}
@@ -26,13 +25,11 @@ It must return responses in this format:
 
 ### Reach a Mac from the iPhone app
 
-- Use the local name of the Mac, for example `http://my-mac.local:11434/v1`. The name is listed under System Settings >
-  General > Sharing.
+- Use the local name of the Mac, for example `http://my-mac.local:11434/v1`. The name is listed under System Settings > General > Sharing.
 - Connect both devices to the same Wi-Fi network, and allow local network access when the iPhone requests it.
 - Allow connections only from trusted devices. For Ollama, `OLLAMA_HOST=0.0.0.0` listens on all interfaces, so restrict access with your firewall.
 
-API keys and the app password for email alerts are stored without encryption. On a computer, they are kept in the `data`
-folder and are readable only by your user account. On the iPhone, API keys are kept in the private storage of the app.
+API keys and the app password for email alerts are stored without encryption. On a computer, they are kept in the `data` folder and are readable only by your user account. On the iPhone, API keys are kept in the private storage of the app.
 
 ## Searching Vibe from an agent
 
