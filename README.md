@@ -1,5 +1,9 @@
 # Vibe
 
+[![Node 24+](https://img.shields.io/badge/node-24%2B-0f766e)](package.json)
+[![TypeScript 7](https://img.shields.io/badge/typescript-7-6d28d9)](package.json)
+[![iOS 16+](https://img.shields.io/badge/iOS-16%2B-59636e)](docs/user-guide.md#iphone-app)
+
 Vibe tracks San Francisco rentals. When several sites advertise the same apartment, you can compare the offers on one card and see when the asking rent changed.
 
 The [web app](#quick-start) runs on your computer. The [iPhone app](docs/user-guide.md#iphone-app) can refresh listings on its own. Each device keeps its own history, saved homes and notes.
