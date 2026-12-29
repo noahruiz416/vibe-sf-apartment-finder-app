@@ -222,6 +222,15 @@ test("listings stored by an older version still open", async () => {
   expect(await engine.getTrends()).toHaveLength(1);
 });
 
+test("a building with a broad rent range cannot satisfy reversed limits", async () => {
+  const engine = engineWith([source("craigslist", () => [make("craigslist", "1", { price_min: 2000, price_max: 4000 })])]);
+  await engine.refresh();
+  const find = (price_min: string, price_max: string) => engine.getListings({ ...EMPTY, price_min, price_max }, null);
+  expect(await find("3200", "2700")).toHaveLength(0);
+  expect(await find("2700", "3200")).toHaveLength(1);
+  expect(await find("3000", "3000")).toHaveLength(1);
+});
+
 test("filters by rent, size and features", async () => {
   const engine = engineWith([source("craigslist", () => [
     make("craigslist", "1", { title: "Sunny, in-unit laundry" }),

@@ -5,11 +5,12 @@ import { AddDialog } from "./components/AddDialog";
 import { AgentPanel } from "./components/AgentPanel";
 import type { Agent } from "./engine/agents";
 import { api, onDevice } from "./client/api";
-import { emptyMessage, SORTS, toQuery } from "./client/searchState";
+import { emptyMessage, SORTS } from "./client/searchState";
+import { activeFilters, resetFilters } from "./client/filterOptions";
 import { sharedPost, useListings } from "./client/useListings";
 import { Detail } from "./components/Detail";
-import { EMPTY, type Listing, type Meta, type Status } from "./engine/model";
-import { FilterSheet } from "./components/FilterSheet";
+import { reversedRent, type Listing, type Meta, type Status } from "./engine/model";
+import { FilterSheet, RentWarning } from "./components/FilterSheet";
 import { ago } from "./shared/format";
 import { ListingCard } from "./components/ListingCard";
 import { MapView } from "./components/MapView";
@@ -113,7 +114,11 @@ export function App() {
   const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
   const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
-  const active = [...toQuery({ ...filters, view: EMPTY.view, sort: EMPTY.sort, q: "" })].length;
+  const applied = useMemo(() => keeping ? [] : activeFilters(filters, labels), [filters, keeping, labels]);
+  const active = applied.length;
+  const reset = () => update(resetFilters(filters));
+  const invalidRent = !keeping && reversedRent(filters);
+  const filterButton = useRef<HTMLButtonElement>(null);
   const segments = keeping ? ([["saved", "Saved"], ["hidden", "Hidden"]] as const) : ([["all", "All"], ["new", "New"]] as const);
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
@@ -170,7 +175,7 @@ export function App() {
             <input type="search" placeholder="Neighborhood, street, laundry…" aria-label="Search homes"
               value={filters.q} onChange={(e) => update({ q: e.target.value })} />
           </label>
-          <button className="icon" aria-label={active ? `Filters, ${active} on` : "Filters"} onClick={() => setShowFilters(true)}>
+          <button ref={filterButton} className="icon" aria-label={active ? `Filters, ${active} on` : "Filters"} onClick={() => setShowFilters(true)}>
             <SlidersHorizontal />{active > 0 && <b>{active}</b>}
           </button>
         </div>
@@ -204,6 +209,26 @@ export function App() {
               {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
+          {active > 0 && (
+            <div className="applied" role="group" aria-label="Active filters">
+              <div className="applied-values">
+                {applied.map(({ id, text, remove }) => (
+                  <button key={id} aria-label={`Remove ${text}`} onClick={(e) => {
+                    const next = e.currentTarget.nextElementSibling ?? e.currentTarget.previousElementSibling;
+                    (next as HTMLButtonElement | null ?? filterButton.current)?.focus({ preventScroll: true });
+                    update(remove);
+                  }}>
+                    <span>{text}</span><X aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+              <button className="link" aria-label="Reset filters" onClick={() => {
+                filterButton.current?.focus({ preventScroll: true });
+                reset();
+              }}>Reset</button>
+            </div>
+          )}
+          {invalidRent && !showFilters && <RentWarning filters={filters} onChange={update} />}
           {keeping && !refreshing && (meta?.problem || failed.length > 0 || stopped.length > 0) && (
             <p className="banner">Some listings may be out of date. See Homes for refresh details.</p>
           )}
@@ -223,13 +248,13 @@ export function App() {
               loadAgents();
             }}>Retry</button></p>
           )}
-          {!listingError && listings?.length === 0 && (
+          {!listingError && !invalidRent && listings?.length === 0 && (
             <div className="empty">
               {keeping ? <Heart /> : <House />}
               <h2>{nothing[0]}</h2>
               <p>{nothing[1]}</p>
-              {filters.q ? <button onClick={() => update({ q: "" })}>Clear search</button>
-                : meta?.last_refresh && !keeping && active > 0 && <button onClick={() => update({ ...EMPTY, view: filters.view })}>Reset filters</button>}
+              {filters.q && <button onClick={() => update({ q: "" })}>Clear search</button>}
+              {!keeping && filters.sort === "drop" && <button onClick={() => update({ sort: "newest" })}>Show newest</button>}
             </div>
           )}
           <div className="cards">
@@ -275,7 +300,7 @@ export function App() {
       {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}
       {showFilters && (
         <FilterSheet filters={filters} meta={meta} onChange={update} done={`Show ${count(found, "home")}`}
-          onClear={active ? () => update({ ...EMPTY, view: filters.view, sort: filters.sort, q: filters.q }) : null}
+          onClear={active ? reset : null}
           onClose={() => setShowFilters(false)} />
       )}
       {adding !== null && meta && (

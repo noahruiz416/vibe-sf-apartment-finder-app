@@ -42,9 +42,12 @@ const NOTHING = {
 
 export function emptyMessage(filters: Filters, active: number, refreshed: boolean, refreshing: boolean) {
   const keeping = filters.view === "saved" || filters.view === "hidden";
-  if (refreshed && !keeping && filters.sort === "drop") return ["No price drops", "None of these homes has become cheaper since Vibe first found it."];
-  if (filters.q && (keeping || refreshed || !refreshing)) return ["No matches", `Nothing here mentions “${filters.q}”.`];
-  if (keeping || (refreshed && (active || filters.view === "new"))) return NOTHING[filters.view];
-  if (refreshing) return ["Finding homes", "The first search takes about a minute. Keep Vibe open."];
+  if (!keeping && !refreshed && refreshing) return ["Finding homes", "The first search takes about a minute. Keep Vibe open."];
+  if (!keeping && filters.sort === "drop") return ["No matching price drops", "This sort only shows homes whose rent has fallen."];
+  if (filters.q) return ["No matches", `Nothing here mentions “${filters.q}”.`];
+  if (keeping) return NOTHING[filters.view];
+  if (active) return NOTHING.all;
+  if (refreshed && filters.view === "new") return NOTHING.new;
+  if (refreshing) return ["Checking sites", "Updating the listings."];
   return [refreshed ? "No homes found" : "No homes yet", "Press Refresh to look for some."];
 }
