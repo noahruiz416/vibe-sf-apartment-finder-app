@@ -1,65 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 470" role="img" aria-labelledby="t d">
-  <title id="t">How Vibe works</title>
-  <desc id="d">A refresh tracks rental posts and saves local history. Each search combines that history with filters and reviews to show one result per home.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 604" role="img" aria-labelledby="title desc">
+  <title id="title">Vibe desktop and iPhone architecture</title>
+  <desc id="desc">Desktop uses a local HTTP server and iPhone calls the engine directly. Both run the same TypeScript logic to collect, track and search listings. Each keeps its own history and presents one result per home.</desc>
   <style>
-    svg { --bg:#fff; --box:#f6f8fa; --line:#afb8c1; --text:#1f2328; --soft:#59636e; --teal:#0f766e; --violet:#6d28d9 }
-    @media (prefers-color-scheme:dark) {
-      svg { --bg:#0d1117; --box:#161b22; --line:#4b535d; --text:#e6edf3; --soft:#9da7b1; --teal:#2dd4bf; --violet:#b196ff }
+    svg { --bg:#f4f9f7;--panel:#ffffff;--ink:#142f31;--sub:#415c5e;--line:#b7d4ce;--a:#096459;--b:#5942a3;--tint:#e1f4ed;--tint2:#eee8fa }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#0d1c1d;--panel:#172b2c;--ink:#edfffa;--sub:#b0ceca;--line:#345450;--a:#67e2c3;--b:#c5adff;--tint:#123532;--tint2:#272441 }
     }
-    text { font: 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; fill:var(--soft); text-anchor:middle }
-    .label { font-size:15px; font-weight:700; letter-spacing:1.2px; text-anchor:start }
-    .name { font-size:19px; font-weight:600; fill:var(--text) }
-    .file { font:15px ui-monospace,Consolas,monospace }
-    .card { fill:var(--box); stroke:var(--line) }
-    path { stroke:var(--soft); stroke-width:2; fill:none; stroke-linejoin:round }
-    .teal { fill:var(--teal) }
-    .violet { fill:var(--violet) }
+    text { fill:var(--ink); font: 18px Arial, sans-serif }
+    .header { font-size:30px; font-weight:700; letter-spacing:-.7px }
+    .name { font-size:22px; font-weight:700 }
+    .label { font-size:15px; font-weight:700; letter-spacing:1.6px }
+    .small { font-size:16px; fill:var(--sub) }
+    .code { font: 16px monospace; fill:var(--sub) }
+    .a { fill:var(--a) }
+    .b { fill:var(--b) }
+    .wire { stroke:var(--sub); stroke-width:2; fill:none; marker-end:url(#arrow) }
+    .icon { stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; fill:none }
   </style>
-  <rect width="1020" height="470" rx="16" fill="var(--bg)"/>
-  <text x="28" y="42" class="label teal">01   ON REFRESH</text>
-  <g transform="translate(28 60)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">Rental posts</text>
-    <text x="142" y="61">Collect permitted sources</text>
-    <text x="142" y="94" class="file teal">collect.ts</text>
-  </g>
-  <path transform="translate(320 119)" d="M0 0H39 M32 -6L39 0L32 6"/>
-  <g transform="translate(368 60)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">Track changes</text>
-    <text x="142" y="61">Match posts across refreshes</text>
-    <text x="142" y="94" class="file teal">track.ts</text>
-  </g>
-  <path transform="translate(660 119)" d="M0 0H39 M32 -6L39 0L32 6"/>
-  <g transform="translate(708 60)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">Local history</text>
-    <text x="142" y="61">Keep prices and listing state</text>
-    <text x="142" y="94" class="file teal">storage.ts</text>
-  </g>
-  <text x="28" y="254" class="label violet">02   ON EACH SEARCH</text>
-  <g transform="translate(28 272)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">Your preferences</text>
-    <text x="142" y="61">Filters, sorting and reviews</text>
-    <text x="142" y="94" class="file violet">model.ts</text>
-  </g>
-  <path transform="translate(320 331)" d="M0 0H39 M32 -6L39 0L32 6"/>
-  <g transform="translate(368 272)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">Shared engine</text>
-    <text x="142" y="61">Group, score and filter homes</text>
-    <text x="142" y="94" class="file violet">search.ts</text>
-  </g>
-  <path transform="translate(660 331)" d="M0 0H39 M32 -6L39 0L32 6"/>
-  <g transform="translate(708 272)">
-    <rect class="card" width="284" height="118" rx="12"/>
-    <text x="142" y="33" class="name">React interface</text>
-    <text x="142" y="61">Show cards and map pins</text>
-    <text x="142" y="94" class="file violet">src/components/</text>
-  </g>
-  <path d="M850 178V214H510V263 M504 256L510 263L516 256"/>
-  <text x="680" y="204">Read the latest saved listings</text>
-  <path d="M28 413H992" style="stroke:var(--line);stroke-width:1"/>
-  <text x="510" y="446">Desktop calls the engine over local HTTP. On iPhone, the app calls the same TypeScript directly.</text>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="var(--sub)"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="604" rx="20" fill="var(--bg)"/>
+  <text x="500" y="48" class="header" text-anchor="middle">Two clients, one search engine</text>
+  <rect x="52" y="77" width="398" height="100" rx="18" fill="var(--panel)" stroke="var(--line)" />
+  <rect x="550" y="77" width="398" height="100" rx="18" fill="var(--panel)" stroke="var(--line)" />
+  <path class="icon" stroke="var(--a)" d="M81 103h60v39H81z M111 142v9m-16 0h32 M89 111h14v22H89z M111 111h21m-21 10h15"/>
+  <path class="icon" stroke="var(--b)" d="M595 98h23q6 0 6 6v46q0 6-6 6h-23q-6 0-6-6v-46q0-6 6-6z M601 105h11m-11 44h11"/>
+  <text x="164" y="117" class="name a">Desktop web</text>
+  <text x="164" y="147">Local HTTP server</text>
+  <text x="650" y="117" class="name b">iPhone</text>
+  <text x="650" y="147">Direct calls on device</text>
+  <path class="wire" d="M251 177V223"/>
+  <path class="wire" d="M749 177V223"/>
+  <text x="268" y="206" class="code">server/web.ts</text>
+  <text x="768" y="206" class="code">src/client/api.ts</text>
+  <rect x="52" y="228" width="896" height="176" rx="18" fill="var(--tint)" stroke="var(--a)" />
+  <text x="500" y="263" class="label a" text-anchor="middle">SHARED TYPESCRIPT ENGINE</text>
+  <path class="wire" d="M319 305H369"/>
+  <path class="wire" d="M631 305H681"/>
+  <text x="198" y="305" class="name" text-anchor="middle">Refresh</text>
+  <text x="198" y="334" text-anchor="middle">Collect permitted posts</text>
+  <text x="198" y="367" class="code" text-anchor="middle">collect.ts</text>
+  <text x="500" y="305" class="name" text-anchor="middle">Track</text>
+  <text x="500" y="334" text-anchor="middle">Keep price history locally</text>
+  <text x="500" y="367" class="code" text-anchor="middle">track.ts · storage.ts</text>
+  <text x="802" y="305" class="name" text-anchor="middle">Search</text>
+  <text x="802" y="334" text-anchor="middle">Group, score and filter</text>
+  <text x="802" y="367" class="code" text-anchor="middle">search.ts</text>
+  <path class="wire" d="M406 405V447"/>
+  <path class="wire" d="M802 405V447"/>
+  <rect x="52" y="452" width="412" height="86" rx="16" fill="var(--panel)" stroke="var(--line)" />
+  <rect x="536" y="452" width="412" height="86" rx="16" fill="var(--panel)" stroke="var(--line)" />
+  <path class="icon" stroke="var(--a)" d="M79 483a23 7 0 1 0 46 0a23 7 0 1 0-46 0v26a23 7 0 0 0 46 0v-26m-46 13a23 7 0 0 0 46 0"/>
+  <text x="147" y="487" class="name">Local history</text>
+  <text x="147" y="516" class="small">Each device keeps its own copy.</text>
+  <path class="icon" stroke="var(--b)" d="M564 494l22-19 22 19m-38-4v23h32v-23m-21 23v-14h10v14"/>
+  <text x="629" y="487" class="name">One result per home</text>
+  <text x="629" y="516" class="small">React cards and map pins</text>
+  <path class="wire" d="M464 495H500V426H710V408"/>
+  <text x="500" y="579" class="small" text-anchor="middle">Changing filters searches saved listings without contacting rental sites again.</text>
 </svg>

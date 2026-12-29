@@ -204,13 +204,16 @@ export function App() {
               {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
-          {meta?.problem && !refreshing && (
+          {keeping && !refreshing && (meta?.problem || failed.length > 0 || stopped.length > 0) && (
+            <p className="banner">Some listings may be out of date. See Homes for refresh details.</p>
+          )}
+          {!keeping && meta?.problem && !refreshing && (
             <p className="banner" role="alert">{meta.problem}. <button className="link" onClick={refresh}>Try again</button></p>
           )}
-          {failed.length > 0 && !refreshing && !meta?.problem && (
+          {!keeping && failed.length > 0 && !refreshing && !meta?.problem && (
             <p className="banner">Couldn't update {failed.map((s) => s.label).join(", ")}.{failed.some((s) => s.count) && " Those listings are from an earlier refresh."}</p>
           )}
-          {stopped.length > 0 && !refreshing && !meta?.problem && (
+          {!keeping && stopped.length > 0 && !refreshing && !meta?.problem && (
             <p className="banner">{stopped.map((s) => s.label).join(", ")} refused further requests, so some listings or details may be missing.</p>
           )}
           {listingError && (
@@ -225,8 +228,8 @@ export function App() {
               {keeping ? <Heart /> : <House />}
               <h2>{nothing[0]}</h2>
               <p>{nothing[1]}</p>
-              {meta?.last_refresh && (filters.q ? <button onClick={() => update({ q: "" })}>Clear search</button>
-                : !keeping && active > 0 && <button onClick={() => update({ ...EMPTY, view: filters.view })}>Reset filters</button>)}
+              {filters.q ? <button onClick={() => update({ q: "" })}>Clear search</button>
+                : meta?.last_refresh && !keeping && active > 0 && <button onClick={() => update({ ...EMPTY, view: filters.view })}>Reset filters</button>}
             </div>
           )}
           <div className="cards">
@@ -281,7 +284,7 @@ export function App() {
           onAdded={() => {
             setAdding(null);
             setPage("list");
-            update({ view: "saved" });
+            update({ view: "saved", q: "" });
             reload();
             loadMeta();
           }} />
