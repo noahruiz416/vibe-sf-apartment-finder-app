@@ -11,6 +11,8 @@ The active filters appear below the sort menu. On a phone, swipe across the row 
 - If the minimum rent is higher than the maximum, use **Swap limits**. Vibe swaps the two amounts and leaves your other filters alone.
 - **Sub-neighborhoods** splits a neighborhood into smaller areas. Under Nob Hill, for example, you can choose Lower Nob Hill, or Nob Hill for the upper part. If you choose an area, it replaces its whole neighborhood. The list shows only areas that have homes now.
 - **Baths** counts the largest floor plan when a building offers several. Many posts don't give a number, and any choice except **Any** leaves those out.
+- **My places** on the map, or **Add work or another place** in a listing, keeps up to eight places such as work, school or your hometown. Each home then shows how far it is and how long it takes by Muni, BART and Caltrain. The cards and the **Closest** and **Shortest commute** orders use the first place.
+- **Nearby** in a listing counts parks, cafes, groceries and other places within a 10 minute walk.
 - **New** shows homes that appeared in the last 24 hours. **Biggest drop** limits the list to homes with a recorded rent decrease. Choose **Show newest** if that leaves you with no results.
 - **Saved** and **Hidden** ignore the filters on Homes. A text search still applies, so try **Clear search** if a place seems to be missing.
 
@@ -171,6 +173,9 @@ DAHLIA and RentCast provide public APIs. The remaining sources are read from the
 - **Tenants pay** is that rent, for homes nearby that were rented in the last three years. Owners report it to the Rent Board in steps of $250, and the city does not check it. It can include subsidized homes and single rooms, so it can be lower than what you will find.
 - Craigslist locations are approximate, and distances and sub-neighborhoods based on them are approximate as well.
 - Sub-neighborhood borders come from a 2006 city map. The city calls them general locations, and residents may draw them differently.
+- Travel times are estimates for a weekday morning. They include an average wait, but no delays, and they leave out AC Transit, SamTrans, Golden Gate Transit and ferries. A place farther than about a mile from a Muni, BART or Caltrain stop shows only the distance. The timetables are as old as your copy of Vibe.
+- Nearby places come from volunteers at OpenStreetMap, so some are missing or closed.
+- Your places stay on the device. When you search for one, OpenStreetMap receives what you type. If you ask an agent, it receives the names of your places and the travel times.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident. Noise complaints have the same limits, because some neighborhoods call 311 more often than others.
 - Eviction notices are for the whole block. A notice is not a completed eviction, and landlords do not have to file most notices for unpaid rent with the city, so the count is incomplete.
 - Construction comes from building permits. A permit does not mean that work has started, and some finished projects are never closed.

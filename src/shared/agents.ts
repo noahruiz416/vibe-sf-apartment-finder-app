@@ -3,7 +3,7 @@ import type { Agent, Message } from "../engine/agents";
 import { rentControlled } from "../engine/buildings";
 import { EVICTION_YEARS } from "../engine/nearby";
 import type { Listing } from "../engine/model";
-import { comparison, distance, price, size, tenantRent } from "./format";
+import { comparison, distance, price, route, size, tenantRent } from "./format";
 
 export const MAX_LISTINGS = 20;
 
@@ -20,7 +20,7 @@ export function describe(l: Listing, full: boolean): string {
     l.review ? `the user labeled it ${l.review === "scam" ? "a scam" : "legitimate"}` : l.scam >= 0.2 && `${Math.round(l.scam * 100)}% estimated probability of a scam: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
     l.muni_m !== null && `Muni stop ${distance(l.muni_m)}`,
     l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`,
-    l.miles !== null && `${l.miles} mi from the user's chosen place`,
+    ...l.trips.map((t) => `to the user's place "${t.to}": ${t.miles} mi${t.minutes === null ? "" : `, about ${route(t)}`}`),
     l.pets !== null && (l.pets ? "pets allowed" : "no pets"),
     l.available && `available ${l.available}`,
     l.built !== null && `built ${l.built}, ${l.units} homes in the building${rentControlled(l) ? ", likely rent-controlled" : ""}`,

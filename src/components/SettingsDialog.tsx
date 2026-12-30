@@ -156,7 +156,7 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onS
         ) : (
           <div><button onClick={() => setEditing("new")}>Add an agent</button></div>
         )}
-        <p><small>Asking an agent sends it the listings on screen and your notes about them.</small></p>
+        <p><small>Asking an agent sends it the listings on screen, your notes about them, and the names of your places with the travel times.</small></p>
       </section>
     </Dialog>
   );

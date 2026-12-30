@@ -27,18 +27,17 @@ function range(text: string): [number, number | null] | null {
 }
 
 export async function downloadTenants(client: Client, now = new Date()): Promise<Rented[]> {
-  // Owners file at the start of the year, so the newest year is incomplete for months. Take the fullest one.
-  const [{ year }] = await client.json(withParams(INVENTORY, {
-    $select: "submission_year as year,count(*) as homes", $group: "submission_year", $order: "homes desc", $limit: 1,
-  }));
+  // Owners file by March 1, so until April the newest year is incomplete. Asking the city which year is fullest takes 20 seconds.
+  const year = now.getFullYear() - (now.getMonth() < 3 ? 1 : 0);
   const since = new Date(now);
   since.setFullYear(since.getFullYear() - TENANT_YEARS);
   const rows: Json[] = await client.json(withParams(INVENTORY, {
     $select: "point,bedroom_count as beds,monthly_rent as rent,count(*) as homes",
-    $where: `submission_year='${Number(year)}' AND occupancy_type='Occupied by non-owner' AND occupancy_or_vacancy_date>='${since.toISOString().slice(0, 10)}' AND monthly_rent IS NOT NULL AND bedroom_count IS NOT NULL`,
+    $where: `submission_year='${year}' AND occupancy_type='Occupied by non-owner' AND occupancy_or_vacancy_date>='${since.toISOString().slice(0, 10)}' AND monthly_rent IS NOT NULL AND bedroom_count IS NOT NULL`,
     $group: "point,bedroom_count,monthly_rent",
     $limit: 100_000,
   }));
+  if (!rows.length) throw new Error("the city has no rents for that year"); // keeps the earlier copy
   return rows.flatMap((r): Rented[] => {
     const [beds, rent] = [bedrooms(r.beds), range(r.rent)];
     const [lng, lat] = r.point?.coordinates ?? [];

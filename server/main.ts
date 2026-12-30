@@ -1,16 +1,18 @@
 /** Runs Vibe on a computer: the web app (`open` in the background, `serve` in the foreground), a single refresh, the daily job, or the MCP server. */
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { JSDOM } from "jsdom";
 import { ALERT_METHODS } from "../src/shared/alerts";
 import { CONTROL_METHODS, type ControlApi } from "../src/shared/control";
 import { Engine, METHODS } from "../src/engine";
+import type { Listing } from "../src/engine/model";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
 import { open, stop } from "./launch";
 import { serveMcp } from "./mcp";
+import { brief } from "./brief";
 import { apiPort } from "./port";
 import { rentcast } from "./rentcast";
 import { lastingNode, parseTime, setDaily } from "./schedule";
@@ -26,7 +28,16 @@ try {
 } catch {
   // the file is optional
 }
-globalThis.DOMParser = new JSDOM().window.DOMParser; // the sources parse HTML with it
+// The sources parse HTML with it. Loading it takes a third of a second, so commands that parse nothing do without.
+Object.defineProperty(globalThis, "DOMParser", {
+  configurable: true,
+  get() {
+    const { JSDOM } = createRequire(import.meta.url)("jsdom") as typeof import("jsdom");
+    const { DOMParser } = new JSDOM().window;
+    Object.defineProperty(globalThis, "DOMParser", { value: DOMParser });
+    return DOMParser;
+  },
+});
 
 const PORT = apiPort(process.env.VIBE_PORT);
 const data = resolve(ROOT, (process.env.VIBE_DATA_DIR || "data").replace(/^~(?=\/|$)/, homedir()));
@@ -49,6 +60,8 @@ const control: ControlApi = {
   stopServer: () => engine.betweenSaves(async () => { setTimeout(() => process.exit(0), 200); }),
 };
 const api = new Map([...pick(engine, METHODS), ...pick(alerts, ALERT_METHODS), ...pick(control, CONTROL_METHODS)]);
+const getListings = api.get("getListings")!;
+api.set("getListings", async (...args) => brief((await getListings(...args)) as Listing[]));
 
 function serve() {
   webServer(api, DIST)

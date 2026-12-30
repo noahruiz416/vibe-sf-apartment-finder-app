@@ -53,7 +53,9 @@ export function fileStorage(folder: string): Storage {
       // Write beside the file and swap it in, so a crash cannot leave half a file.
       const temporary = `${path(name)}.${randomUUID()}.tmp`;
       await writeFile(temporary, JSON.stringify(value), { mode: 0o600 });
-      await rename(temporary, path(name));
+      const { mtimeMs: modified } = await stat(temporary);
+      await rename(temporary, path(name)); // keeps the time, so the next read does not have to parse the file
+      loaded.set(name, { modified, value });
     },
   };
 }

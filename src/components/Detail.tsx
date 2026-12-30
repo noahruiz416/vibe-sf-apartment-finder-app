@@ -1,12 +1,14 @@
 import { Check, ChevronRight, CircleAlert, EyeOff, Heart, MapPin, MessageCircle, Share, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { api } from "../client/api";
+import { type Amenity, WALK } from "../engine/amenities";
 import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
 import type { Listing, Status } from "../engine/model";
 import { EVICTION_YEARS, PROJECT_YEARS } from "../engine/nearby";
 import { TENANT_YEARS } from "../engine/tenants";
 import { LIKELY_SCAM } from "../engine/trust";
-import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, tenantRent, timeline } from "../shared/format";
+import { ago, comparison, day, distance, dollars, goodPrice, percent, place, route, size, tenantRent, timeline } from "../shared/format";
 import { Photo, Price } from "./ListingCard";
 
 interface Props {
@@ -18,15 +20,21 @@ interface Props {
   onReview: (scam: boolean | null) => void;
   /** Deletes a listing you added. */
   onRemove: () => void;
+  /** Opens your places, to add or change one. */
+  onPlaces: () => void;
   onShare: () => void;
   onAsk: () => void;
   onMap: () => void;
   onClose: () => void;
 }
 
+const AMENITIES: Record<string, string> = {
+  park: "Parks", playground: "Playgrounds", grocery: "Groceries", corner: "Corner stores", cafe: "Cafes", restaurant: "Restaurants",
+  bar: "Bars", pharmacy: "Pharmacies", gym: "Gyms", laundry: "Laundromats", library: "Libraries",
+};
 const KIND = { apartment: null, room: "Private room", sublet: "Sublet", affordable: "Income-restricted" };
 
-export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare, onAsk, onMap, onClose }: Props) {
+export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlaces, onShare, onAsk, onMap, onClose }: Props) {
   const [note, setNote] = useState(l.mark_note);
   const saved = l.status === "saved";
   const keep = () => saved && note !== l.mark_note && onMark("saved", note);
@@ -40,6 +48,12 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
     document.addEventListener("visibilitychange", leaving);
     return () => document.removeEventListener("visibilitychange", leaving);
   });
+  const [around, setAround] = useState<Amenity[] | null>(null);
+  useEffect(() => {
+    let stale = false;
+    api.getAmenities(l.id).then((found) => stale || setAround(found)).catch(() => {}); // the listing is still useful without it
+    return () => { stale = true; };
+  }, [l.id, l.lat, l.lng]);
   const site = (o: Listing["offers"][number]) =>
     o.source === "added" ? new URL(o.url).hostname.replace(/^www\.|^m\./, "") : (labels[o.source] ?? o.source);
   const compared = comparison(l);
@@ -47,7 +61,6 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
   const facts: [string, ReactNode][] = [
     ["Type", KIND[l.kind]],
     ["Area", l.area !== l.neighborhood && l.area],
-    ["To your place", l.miles !== null && `${l.miles} mi`],
     ["Muni", l.muni_m !== null && distance(l.muni_m)],
     ["BART", l.bart_m !== null && `${distance(l.bart_m)}, ${l.bart_name}`],
     ["Move in", l.available],
@@ -143,6 +156,42 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
         </dl>
         {l.note && <p className="hint">{l.note}</p>}
       </section>
+
+      {l.lat !== null && (
+        <section>
+          <h3>Getting around</h3>
+          {l.trips.length > 0 && (
+            <dl className="rows">
+              {l.trips.map((t) => (
+                <div key={t.to}>
+                  <dt>{t.to}</dt>
+                  <dd>{t.minutes === null ? `${t.miles} mi` : route(t)} <small>{t.minutes === null ? "No route by Muni, BART or Caltrain" : `${t.miles} mi in a straight line`}</small></dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {l.trips.some((t) => t.lines.length) && <p className="hint">Typical weekday morning, including the walk and the average wait. Check a trip planner before you decide.</p>}
+          <div><button onClick={onPlaces}>{l.trips.length ? "Edit my places" : "Add work or another place"}</button></div>
+        </section>
+      )}
+
+      {around && (
+        <section>
+          <h3>Nearby</h3>
+          <dl className="rows">
+            {around.map(({ kind, count, nearest }) => (
+              <div key={kind}>
+                <dt>{AMENITIES[kind] ?? kind}</dt>
+                <dd>{count || "None"} <small>{nearest.slice(0, count || 1).map((p) => `${p.name}, ${p.minutes} min`).join(" · ")}</small></dd>
+              </div>
+            ))}
+          </dl>
+          <p className="hint">
+            Within a {WALK} minute walk{!/^\s*\d/.test(l.address ?? "") && ", measured from an approximate position"}. Places can be missing or closed.
+            © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
+          </p>
+        </section>
+      )}
 
       {(l.description || l.amenities.length > 0) && (
         <section>

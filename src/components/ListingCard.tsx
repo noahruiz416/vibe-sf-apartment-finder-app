@@ -38,7 +38,7 @@ export function ListingCard({ listing: l, onOpen, onSave }: Props) {
   const said = verdict(l);
   const saved = l.status === "saved";
   const dimensions = size(l);
-  const place = [neighborhood(l), l.miles !== null && `${l.miles} mi away`].filter(Boolean).join(" · ");
+  const place = [neighborhood(l), l.trips[0] && (l.trips[0].minutes === null ? `${l.trips[0].miles} mi to ${l.trips[0].to}` : `${l.trips[0].minutes} min to ${l.trips[0].to}`)].filter(Boolean).join(" · ");
   return (
     <article className="card">
       <button className="open" onClick={onOpen}>

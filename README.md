@@ -103,4 +103,4 @@ A low score can't verify ownership. Inspect the home and confirm who can rent it
 
 Use [manual import](docs/user-guide.md#facebook-reddit-and-zillow) for Facebook, Reddit, Zillow and other restricted sites. Never commit real listings, `data/` or `.env`.
 
-Vibe is available under the [MIT License](LICENSE). The license covers the code, not the listings or the rental sites, whose [terms](docs/user-guide.md#terms-of-use) still apply. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).
+Vibe is available under the [MIT License](LICENSE). The license covers the code, not the [map and timetable data](src/engine/bundled/NOTICE.md), the listings or the rental sites, whose [terms](docs/user-guide.md#terms-of-use) still apply. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).
