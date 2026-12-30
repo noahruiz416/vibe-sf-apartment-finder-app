@@ -48,7 +48,6 @@ export interface Row extends Raw {
   bart_m: number | null;
   bart_name: string | null;
   incidents: number | null;
-  /** The percentage of the city with fewer police reports nearby. */
   incidents_pct: number | null;
   /** The building's year, number of homes and open housing violations, when the city has it. */
   built: number | null;
@@ -162,8 +161,8 @@ export const EMPTY = {
   price_max: "",
   baths_min: "",
   bart_max_m: "",
-  /** The highest `incidents_pct`. */
-  crime_max: "",
+  /** The lowest level in safety.ts. */
+  safety_min: "",
   sqft_min: "",
   max_age_days: "",
   feature: [] as string[],

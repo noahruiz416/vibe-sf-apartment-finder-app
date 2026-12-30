@@ -65,8 +65,6 @@ These rules compensate for unreliable sites. Apartment List occasionally omits l
 
 Vibe first adds information from public records: the distance to BART and Muni, the number of police reports of theft, violence or damage within 400 meters in the last 90 days, and the age, size and open housing violations of the building. It also adds what tenants nearby pay, from the [housing inventory](https://data.sf.gov/d/gdc7-dmcn) that owners file with the San Francisco Rent Board ([`tenants.ts`](../src/engine/tenants.ts)). Vibe takes homes rented in the last three years within 400 meters with as many bedrooms, and shows the $250 range that holds the median. It needs at least 10 homes. This range does not affect the scam score or the typical rent. The inventory is in the public domain, and Vibe downloads it at most every 30 days.
 
-The **Reported crime** map and filter use the same reports ([`crime.ts`](../src/engine/crime.ts)). Vibe divides the city into squares of about 100 meters. Each report counts most in its own square and fades out over about 600 meters. A square's level is the share of the city with fewer reports. Large parks are left out of that comparison, because almost nobody lives there. A home has the level of its square.
-
 Three more city records describe the surroundings ([`nearby.ts`](../src/engine/nearby.ts)). Vibe downloads each at most every 7 days, does not retry, and gives up after 20 seconds. It asks for them after it has placed the listings, so they do not delay the first save. If a download fails, the previous copy is used. None of them affects the scam score.
 
 | Record | What Vibe counts |
@@ -110,17 +108,36 @@ Removed listings are deleted 60 days after they were last seen, unless you have 
 
 [`search.ts`](../src/engine/search.ts), [`trust.ts`](../src/engine/trust.ts), [`index.ts`](../src/engine/index.ts)
 
-Three parts of a listing are worked out only when they are shown, from files that ship with Vibe:
+Some parts of a listing are worked out only when they are shown, from files that ship with Vibe:
 
 - **Travel times** ([`commute.ts`](../src/engine/commute.ts)) use the average weekday morning timetables of Muni, BART and Caltrain, from 7 to 10. Vibe works out the best way to each of your places from every stop once, then adds the walk from each home. A trip includes walking at 80 meters a minute, half the time between departures as the wait, and up to four rides. For 125 test trips, the median difference from a simulation of the full timetable was 1.6 minutes, and 90% were within 6.1 minutes. Trips to downtown Berkeley came out about 6 minutes too long.
 - **Nearby places** ([`amenities.ts`](../src/engine/amenities.ts)) come from OpenStreetMap. Parks are measured from their edge.
 - **Distances** to your places are straight lines.
+- **Safety scores** ([`safety.ts`](../src/engine/safety.ts)) belong to the neighborhood. [Safety score](#safety-score) explains them.
 
-[`scripts/city-data.py`](../scripts/city-data.py) makes [the files](../src/engine/bundled/NOTICE.md).
+[`scripts/city-data.py`](../scripts/city-data.py) and [`scripts/safety.py`](../scripts/safety.py) make [the files](../src/engine/bundled/NOTICE.md).
 
 Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used, and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent ([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters and sort order are applied.
 
 Vibe recomputes the list on demand, so a review affects scores immediately.
+
+### Safety score
+
+The score is Vibe's own. It runs from 1 to 99, and 50 is the average of the city, where each resident counts the same. It has four parts:
+
+| Part | Weight | Source |
+| --- | --- | --- |
+| How safe residents feel walking in their neighborhood by day and at night | 40% | City Survey 2026 |
+| Violence: assault, robbery, homicide, sex and weapons offenses | 30% | Police reports, 12 months |
+| Theft and damage: burglary, larceny, stolen vehicles, vandalism, arson | 20% | Police reports, 12 months |
+| Crashes with injuries | 10% | Traffic crashes, 36 months |
+
+- The counts are divided by the square root of residents times area. Counting per resident alone would punish a downtown full of visitors, and counting per area alone would punish dense housing.
+- Each part is compared with the rest of the city before the weights apply. The logarithm of a count is used, so that one extreme neighborhood does not flatten the others.
+- Neighborhoods with few survey answers are pulled toward the average, as if 15 more people had given it.
+- Neighborhoods with fewer than 10 answers or 1,000 residents have no score: Golden Gate Park, Lincoln Park, McLaren Park, the Presidio and Treasure Island. In the Presidio, federal police also keep their own reports.
+
+The weights are a judgment, not a finding. When each weight was changed at random by up to half, the order of the neighborhoods stayed nearly the same (rank correlation of at least 0.95 in 2,000 tries).
 
 ## Example
 

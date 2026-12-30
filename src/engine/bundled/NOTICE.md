@@ -1,6 +1,6 @@
 # Data in this folder
 
-[`scripts/city-data.py`](../../../scripts/city-data.py) makes these files. The MIT license of Vibe does not cover them.
+[`scripts/city-data.py`](../../../scripts/city-data.py) makes `places.json` and `transit.json`. The MIT license of Vibe does not cover them.
 
 ## places.json
 
@@ -20,3 +20,7 @@ Average weekday morning timetables, derived from the published schedules of thre
 - Caltrain: [license agreement](https://www.caltrain.com/developer-resources)
 
 Vibe is not affiliated with or endorsed by these agencies.
+
+## safety.json
+
+Scores that [`scripts/safety.py`](../../../scripts/safety.py) works out from totals of five datasets of the City of San Francisco: the [City Survey](https://data.sf.gov/d/nufj-bfbw), [police reports](https://data.sf.gov/d/wg3w-h783), [traffic crashes](https://data.sf.gov/d/ubvf-ztfx), [population](https://data.sf.gov/d/4qbq-hvtt) and [neighborhoods](https://data.sf.gov/d/j2bu-swwd). The city publishes them under the [Public Domain Dedication and License](https://opendatacommons.org/licenses/pddl/1-0/). The file holds no single report or answer. The score is Vibe's own, and the city does not endorse it.

@@ -1,4 +1,5 @@
 import { EMPTY, type Filters, type Meta } from "../engine/model";
+import { LEVELS } from "../engine/safety";
 
 export type Options = readonly (readonly [value: string, label: string])[];
 export type ListKey = "beds" | "kind" | "neighborhood" | "area" | "not_neighborhood" | "not_area" | "source" | "not_source" | "feature";
@@ -62,7 +63,7 @@ export function activeFilters(filters: Filters, sources: Record<string, string>)
   single("sqft_min", label(SIZES, filters.sqft_min));
   single("baths_min", label(BATHS, filters.baths_min) + " baths");
   single("bart_max_m", "BART · " + label(BART, filters.bart_max_m));
-  single("crime_max", "Reported crime · Lowest " + filters.crime_max + "%");
+  single("safety_min", `Safety · ${LEVELS[Number(filters.safety_min) - 1] ?? "Any"}${Number(filters.safety_min) < LEVELS.length ? " or better" : ""}`);
   multi("neighborhood", (v) => v);
   multi("area", (v) => "Area: " + v); // some areas have the same name as a neighborhood
   multi("not_neighborhood", (v) => "Not " + v);

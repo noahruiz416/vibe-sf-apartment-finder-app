@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
-import { CrimeSlider } from "./CrimeSlider";
 import { Dialog } from "./Dialog";
+import { SafetySlider } from "./SafetySlider";
 import { AGES, BART, BATHS, BEDS, FEATURES, KINDS, SIZES, toggled, type ChoiceKey, type ListKey, type Options } from "../client/filterOptions";
 import { type Filters, type Meta, reversedRent } from "../engine/model";
 
@@ -127,9 +127,9 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
         </div>
       </section>
       <section>
-        <h3>Reported crime</h3>
-        <CrimeSlider filters={filters} onChange={onChange} />
-        <p className="hint">Police reports of theft, violence and damage in the last 90 days. Busy areas have more, so this is not a safety score. To see it as colors, choose Reported crime on the map.</p>
+        <h3>Safety score</h3>
+        <SafetySlider filters={filters} onChange={onChange} />
+        <p className="hint">Compares neighborhoods with the city's average, from what residents say, police reports and traffic injuries. Choose <b>Safety score</b> on the map to see the colors.</p>
       </section>
       <section>
         <div className="rows">

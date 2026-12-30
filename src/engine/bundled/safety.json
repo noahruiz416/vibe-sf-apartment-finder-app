@@ -1,0 +1,294 @@
+{
+ "survey": 2026,
+ "until": "2026-11",
+ "neighborhoods": {
+  "Bayview Hunters Point": {
+   "score": 46,
+   "level": 3,
+   "feeling": 43,
+   "violence": 45,
+   "theft": 54,
+   "traffic": 46
+  },
+  "Bernal Heights": {
+   "score": 55,
+   "level": 4,
+   "feeling": 61,
+   "violence": 48,
+   "theft": 54,
+   "traffic": 49
+  },
+  "Castro/Upper Market": {
+   "score": 49,
+   "level": 3,
+   "feeling": 58,
+   "violence": 43,
+   "theft": 40,
+   "traffic": 49
+  },
+  "Chinatown": {
+   "score": 30,
+   "level": 1,
+   "feeling": 30,
+   "violence": 33,
+   "theft": 32,
+   "traffic": 36
+  },
+  "Excelsior": {
+   "score": 46,
+   "level": 3,
+   "feeling": 30,
+   "violence": 52,
+   "theft": 64,
+   "traffic": 58
+  },
+  "Financial District/South Beach": {
+   "score": 38,
+   "level": 2,
+   "feeling": 50,
+   "violence": 34,
+   "theft": 31,
+   "traffic": 29
+  },
+  "Glen Park": {
+   "score": 66,
+   "level": 5,
+   "feeling": 60,
+   "violence": 66,
+   "theft": 68,
+   "traffic": 73
+  },
+  "Haight Ashbury": {
+   "score": 55,
+   "level": 4,
+   "feeling": 64,
+   "violence": 48,
+   "theft": 48,
+   "traffic": 53
+  },
+  "Hayes Valley": {
+   "score": 38,
+   "level": 2,
+   "feeling": 41,
+   "violence": 42,
+   "theft": 35,
+   "traffic": 33
+  },
+  "Inner Richmond": {
+   "score": 57,
+   "level": 4,
+   "feeling": 52,
+   "violence": 58,
+   "theft": 58,
+   "traffic": 63
+  },
+  "Inner Sunset": {
+   "score": 68,
+   "level": 5,
+   "feeling": 68,
+   "violence": 66,
+   "theft": 66,
+   "traffic": 63
+  },
+  "Japantown": {
+   "score": 43,
+   "level": 2,
+   "feeling": 47,
+   "violence": 46,
+   "theft": 39,
+   "traffic": 34
+  },
+  "Lakeshore": {
+   "score": 54,
+   "level": 3,
+   "feeling": 53,
+   "violence": 57,
+   "theft": 47,
+   "traffic": 60
+  },
+  "Lone Mountain/USF": {
+   "score": 57,
+   "level": 4,
+   "feeling": 61,
+   "violence": 56,
+   "theft": 49,
+   "traffic": 51
+  },
+  "Marina": {
+   "score": 49,
+   "level": 3,
+   "feeling": 51,
+   "violence": 51,
+   "theft": 42,
+   "traffic": 47
+  },
+  "Mission": {
+   "score": 31,
+   "level": 1,
+   "feeling": 34,
+   "violence": 30,
+   "theft": 36,
+   "traffic": 29
+  },
+  "Mission Bay": {
+   "score": 51,
+   "level": 3,
+   "feeling": 59,
+   "violence": 44,
+   "theft": 47,
+   "traffic": 44
+  },
+  "Nob Hill": {
+   "score": 37,
+   "level": 2,
+   "feeling": 42,
+   "violence": 34,
+   "theft": 35,
+   "traffic": 40
+  },
+  "Noe Valley": {
+   "score": 67,
+   "level": 5,
+   "feeling": 71,
+   "violence": 68,
+   "theft": 51,
+   "traffic": 64
+  },
+  "North Beach": {
+   "score": 43,
+   "level": 2,
+   "feeling": 50,
+   "violence": 37,
+   "theft": 43,
+   "traffic": 43
+  },
+  "Oceanview/Merced/Ingleside": {
+   "score": 57,
+   "level": 4,
+   "feeling": 47,
+   "violence": 62,
+   "theft": 65,
+   "traffic": 58
+  },
+  "Outer Mission": {
+   "score": 48,
+   "level": 3,
+   "feeling": 42,
+   "violence": 48,
+   "theft": 64,
+   "traffic": 45
+  },
+  "Outer Richmond": {
+   "score": 66,
+   "level": 5,
+   "feeling": 65,
+   "violence": 63,
+   "theft": 63,
+   "traffic": 66
+  },
+  "Pacific Heights": {
+   "score": 52,
+   "level": 3,
+   "feeling": 53,
+   "violence": 58,
+   "theft": 40,
+   "traffic": 53
+  },
+  "Portola": {
+   "score": 46,
+   "level": 3,
+   "feeling": 37,
+   "violence": 52,
+   "theft": 54,
+   "traffic": 51
+  },
+  "Potrero Hill": {
+   "score": 54,
+   "level": 3,
+   "feeling": 49,
+   "violence": 62,
+   "theft": 49,
+   "traffic": 60
+  },
+  "Presidio Heights": {
+   "score": 57,
+   "level": 4,
+   "feeling": 54,
+   "violence": 63,
+   "theft": 50,
+   "traffic": 57
+  },
+  "Russian Hill": {
+   "score": 51,
+   "level": 3,
+   "feeling": 56,
+   "violence": 52,
+   "theft": 43,
+   "traffic": 47
+  },
+  "Seacliff": {
+   "score": 64,
+   "level": 4,
+   "feeling": 49,
+   "violence": 72,
+   "theft": 72,
+   "traffic": 72
+  },
+  "South of Market": {
+   "score": 16,
+   "level": 1,
+   "feeling": 19,
+   "violence": 21,
+   "theft": 16,
+   "traffic": 19
+  },
+  "Sunset/Parkside": {
+   "score": 66,
+   "level": 5,
+   "feeling": 60,
+   "violence": 67,
+   "theft": 71,
+   "traffic": 68
+  },
+  "Tenderloin": {
+   "score": 13,
+   "level": 1,
+   "feeling": 14,
+   "violence": 16,
+   "theft": 19,
+   "traffic": 21
+  },
+  "Twin Peaks": {
+   "score": 71,
+   "level": 5,
+   "feeling": 65,
+   "violence": 74,
+   "theft": 66,
+   "traffic": 73
+  },
+  "Visitacion Valley": {
+   "score": 51,
+   "level": 3,
+   "feeling": 42,
+   "violence": 48,
+   "theft": 64,
+   "traffic": 69
+  },
+  "West of Twin Peaks": {
+   "score": 71,
+   "level": 5,
+   "feeling": 72,
+   "violence": 70,
+   "theft": 64,
+   "traffic": 63
+  },
+  "Western Addition": {
+   "score": 49,
+   "level": 3,
+   "feeling": 66,
+   "violence": 37,
+   "theft": 38,
+   "traffic": 34
+  }
+ }
+}
