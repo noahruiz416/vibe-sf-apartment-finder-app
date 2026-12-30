@@ -111,7 +111,7 @@ function Install-Vibe {
   $key.Close()
   if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
 
-  Write-Host "`nVibe is installed. To open it later, open a new terminal window and type: vibe"
+  Write-Host "`nVibe is installed. To open it later, open a new terminal window and type: vibe`nTo get the newest version, type: vibe update"
   if (-not $env:VIBE_NO_START) { & "$bin\vibe.cmd" }
 }
 

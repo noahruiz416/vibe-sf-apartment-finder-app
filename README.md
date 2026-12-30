@@ -30,7 +30,7 @@ Setup takes a few minutes. After that, open a new terminal window at any time an
 vibe
 ```
 
-You can close the terminal while you use Vibe. To stop it, choose **Settings > Stop Vibe** or type `vibe stop`. To update, run the install line again. Your saved homes and notes stay. See [where your data is](docs/user-guide.md#save-stop-update-or-remove-vibe).
+You can close the terminal while you use Vibe. To stop it, choose **Settings > Stop Vibe** or type `vibe stop`. To get the newest version, type `vibe update`. If your copy does not know that command yet, run the install line again. Your saved homes and notes stay. See [where your data is](docs/user-guide.md#save-stop-update-or-remove-vibe).
 
 ### Run from a clone
 

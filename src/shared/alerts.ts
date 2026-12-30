@@ -27,10 +27,13 @@ export function summary(f: Filters): string {
   const parts = [
     f.q && `"${f.q}"`, beds.join(" or "), f.kind.join(" or "),
     f.price_min && `from ${money(f.price_min)}`, f.price_max && `up to ${money(f.price_max)}`,
-    [...f.neighborhood, ...f.area].join(" or "), ...f.feature, f.pets && "pets allowed",
+    [...f.neighborhood, ...f.area].join(" or "),
+    f.not_neighborhood.length + f.not_area.length > 0 && `not in ${[...f.not_neighborhood, ...f.not_area].join(" or ")}`,
+    ...f.feature, f.pets && "pets allowed",
     f.sqft_min && `${f.sqft_min}+ sq ft`, f.baths_min && `${f.baths_min}+ baths`,
     f.bart_max_m && `within ${(Number(f.bart_max_m) / 1609).toFixed(2)} miles of BART`,
     f.source.length && `on ${f.source.join(" or ")}`,
+    f.not_source.length && `not only on ${f.not_source.join(" or ")}`,
   ];
   return parts.filter(Boolean).join(", ") || "any home in San Francisco";
 }

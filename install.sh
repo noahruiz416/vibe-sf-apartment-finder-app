@@ -77,7 +77,7 @@ install_command() {
   mkdir -p "$BIN"
   cat > "$BIN/vibe" <<'END'
 #!/bin/sh
-# Opens Vibe. Other commands: vibe stop, vibe refresh, vibe schedule 07:00
+# Opens Vibe. Other commands: vibe stop, vibe update, vibe refresh, vibe schedule 07:00
 [ $# -gt 0 ] || set -- open
 exec "$HOME/.vibe-apartments/node/bin/node" "$HOME/.vibe-apartments/app/build/main.js" "$@"
 END
@@ -113,7 +113,8 @@ main() {
   install_app
   PATH=$original_path
   install_command
-  say "Vibe is installed. To open it later, open a new terminal window and type: vibe"
+  say "Vibe is installed. To open it later, open a new terminal window and type: vibe
+To get the newest version, type: vibe update"
   if [ -z "${VIBE_NO_START:-}" ]; then "$BIN/vibe"; fi
 }
 

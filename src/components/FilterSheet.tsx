@@ -12,6 +12,8 @@ export function RentWarning({ filters, onChange }: Pick<Props, "filters" | "onCh
   );
 }
 
+type ExcludableKey = "neighborhood" | "area" | "source";
+
 interface Props {
   filters: Filters;
   meta: Meta | null;
@@ -25,12 +27,39 @@ interface Props {
 
 export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }: Props) {
   const [initial] = useState(filters); // what is unfolded at first. Following later changes would fold a list that is in use.
+  const only = (key: ExcludableKey) => initial[`not_${key}`].length > 0 && !initial[key].length;
+  const [excluding, setExcluding] = useState({ neighborhood: only("neighborhood"), area: only("area"), source: only("source") });
+  const count = ([shown, not]: ListKey[]) =>
+    [filters[shown].length, not && filters[not].length > 0 && `${filters[not].length} excluded`].filter(Boolean).join(", ") || "All";
   const toggle = (key: ListKey, value: string) =>
     onChange(toggled(filters, meta?.areas ?? [], key, value));
   const buttons = (label: string, key: ListKey, options: Options, className = "chips") => (
     <div className={className} role="group" aria-label={label}>
       {options.map(([value, text]) => (
         <button key={value} aria-pressed={filters[key].includes(value)} onClick={() => toggle(key, value)}>{text}</button>
+      ))}
+    </div>
+  );
+  /** These can be shown or left out. The switch decides what a tap does, and both kinds of choice stay visible. */
+  const either = (label: string, key: ExcludableKey, options: Options) => {
+    const not = `not_${key}` as const;
+    const [now, other]: ListKey[] = excluding[key] ? [not, key] : [key, not];
+    return (
+      <div className={excluding[key] ? "chips excluding" : "chips"} role="group" aria-label={excluding[key] ? `${label} to exclude` : label}>
+        {options.map(([value, text]) => {
+          const elsewhere = filters[other].includes(value);
+          return (
+            <button key={value} aria-pressed={filters[now].includes(value)} className={elsewhere ? (excluding[key] ? "shown" : "excluded") : undefined}
+              aria-label={elsewhere ? `${text}, ${excluding[key] ? "shown" : "excluded"}` : undefined} onClick={() => toggle(now, value)}>{text}</button>
+          );
+        })}
+      </div>
+    );
+  };
+  const mode = (label: string, key: ExcludableKey) => (
+    <div className="segments" role="group" aria-label={`What a tap on ${label} does`}>
+      {[false, true].map((exclude) => (
+        <button key={String(exclude)} aria-pressed={excluding[key] === exclude} onClick={() => setExcluding({ ...excluding, [key]: exclude })}>{exclude ? "Exclude" : "Show only"}</button>
       ))}
     </div>
   );
@@ -55,9 +84,9 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
         value={filters[key]} onChange={(e) => onChange({ [key]: e.target.value })} />
     </label>
   );
-  const folded = (title: string, key: ListKey, content: ReactNode) => (
-    <details className="fold" open={initial[key].length > 0 || undefined}>
-      <summary>{title} <span>{filters[key].length || "All"}</span></summary>
+  const folded = (title: string, keys: ListKey[], content: ReactNode) => (
+    <details className="fold" open={keys.some((key) => initial[key].length > 0) || undefined}>
+      <summary>{title} <span>{count(keys)}</span></summary>
       {content}
     </details>
   );
@@ -98,14 +127,14 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
       </section>
       <section>
         <div className="rows">
-          {folded("Neighborhoods", "neighborhood", buttons("Neighborhoods", "neighborhood", (meta?.neighborhoods ?? []).map((n) => [n, n])))}
-          {areas.length > 0 && folded("Sub-neighborhoods", "area", areas.map(({ neighborhood, names }) => (
+          {folded("Neighborhoods", ["neighborhood", "not_neighborhood"], <>{mode("a neighborhood", "neighborhood")}{either("Neighborhoods", "neighborhood", (meta?.neighborhoods ?? []).map((n) => [n, n]))}</>)}
+          {areas.length > 0 && folded("Sub-neighborhoods", ["area", "not_area"], <>{mode("a sub-neighborhood", "area")}{areas.map(({ neighborhood, names }) => (
             <div key={neighborhood}>
               <h4>{neighborhood}</h4>
-              {buttons(`Parts of ${neighborhood}`, "area", names.map((n) => [n, n]))}
+              {either(`Parts of ${neighborhood}`, "area", names.map((n) => [n, n]))}
             </div>
-          )))}
-          {folded("Sites", "source", buttons("Sites", "source", (meta?.sources ?? []).map((s) => [s.name, `${s.label} ${s.count.toLocaleString("en-US")}`])))}
+          ))}</>)}
+          {folded("Data sources", ["source", "not_source"], <>{mode("a source", "source")}{either("Data sources", "source", (meta?.sources ?? []).map((s) => [s.name, `${s.label} ${s.count.toLocaleString("en-US")}`]))}</>)}
         </div>
       </section>
     </Dialog>

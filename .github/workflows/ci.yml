@@ -47,7 +47,7 @@ jobs:
           cd /
           vibe
           curl -fsS http://localhost:8000 | grep '<title>Vibe'
-          sh < "$GITHUB_WORKSPACE/install.sh"
+          vibe update
           vibe
           vibe stop
           test -f ~/.vibe-apartments/data/state.json
@@ -61,7 +61,8 @@ jobs:
           vibe
           if ($LASTEXITCODE) { exit 1 }
           if ((Invoke-WebRequest -UseBasicParsing http://localhost:8000).Content -notmatch '<title>Vibe') { exit 1 }
-          Get-Content -Raw "$env:GITHUB_WORKSPACE\install.ps1" | Invoke-Expression
+          vibe update
+          if ($LASTEXITCODE) { exit 1 }
           vibe
           if ($LASTEXITCODE) { exit 1 }
           vibe stop

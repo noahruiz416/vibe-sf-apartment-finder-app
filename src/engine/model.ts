@@ -150,7 +150,12 @@ export const EMPTY = {
   kind: [] as string[],
   neighborhood: [] as string[],
   area: [] as string[],
+  /** Places to leave out. They win over the two above. */
+  not_neighborhood: [] as string[],
+  not_area: [] as string[],
   source: [] as string[],
+  /** Leaves out homes that no other site has. */
+  not_source: [] as string[],
   beds: [] as string[],
   price_min: "",
   price_max: "",
