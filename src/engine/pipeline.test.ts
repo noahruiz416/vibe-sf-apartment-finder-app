@@ -90,6 +90,26 @@ test("listings show before their own pages are read, and marks made meanwhile st
   expect((await engine.getListings({ ...EMPTY, view: "saved" }, null))[0]).toMatchObject({ baths: 2, mark_note: "call" });
 });
 
+test("slow city records do not hold up the listings", async () => {
+  let release = () => {};
+  const slow = new Promise<void>((done) => { release = done; });
+  const files = new Map<string, string>();
+  const home = make("appfolio", "1", { address: "250 Main St, San Francisco, CA" });
+  const engine = new Engine({ read: async (name) => JSON.parse(files.get(name) ?? "null"), write: async (name, value) => void files.set(name, JSON.stringify(value)) },
+    [{ name: "appfolio", label: "", fetch: async () => ({ ...emptyResult(), listings: [home] }) }],
+    () => new Client(0, async (url, options) => {
+      if (!url.includes("5cei-gny5")) return quiet(url, options);
+      await slow;
+      return { status: 200, url, text: JSON.stringify([{ address: "200 Block Of Main Street", no_fault: true, notices: "2" }]) };
+    }));
+  const refresh = engine.refresh();
+  await vi.waitFor(async () => expect(await engine.getListings(EMPTY, null)).toHaveLength(1));
+  expect((await engine.getListings(EMPTY, null))[0].evictions).toBeFalsy();
+  release();
+  expect(await refresh).toMatchObject({ listings: 1, added: 1 });
+  expect((await engine.getListings(EMPTY, null))[0].evictions).toEqual({ notices: 2, no_fault: 2 });
+});
+
 test("a site that refuses its listings' pages is remembered as refusing, and keeps its listings", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const engine = engineWith([{

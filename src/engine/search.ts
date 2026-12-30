@@ -28,9 +28,9 @@ const PREFERENCE = [
   "dahlia", "appfolio", "rentsfnow", "avalonbay", "rentdotcom", "apartmentlist", "rentable", "roomies", "spareroom",
   "craigslist", "added", "rentcast",
 ];
-const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations", "neighborhood"] as const;
+const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations", "neighborhood", "evictions", "projects"] as const;
 /** These describe one point, so they are taken together. */
-const PLACE = ["lat", "lng", "neighborhood", "area", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct"] as const;
+const PLACE = ["lat", "lng", "neighborhood", "area", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct", "noise", "noise_pct", "tenants"] as const;
 const FEATURES: Record<string, RegExp> = {
   laundry:
     /in[- ]?unit (laundry|washer|w\/?d)|(laundry|washer.{0,12}dryer|w\/d) in[- ]?(the )?unit|in[- ]home (laundry|washer)/,

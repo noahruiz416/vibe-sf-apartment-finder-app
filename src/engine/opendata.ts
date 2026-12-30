@@ -2,6 +2,7 @@
 import { type Building, Buildings, downloadBuildings, downloadViolations, OPEN_DATA, type Violation } from "./buildings";
 import type { LatLng } from "./geo";
 import { type Client, withParams } from "./http";
+import { downloadEvictions, downloadNoise, downloadProjects, Nearby } from "./nearby";
 import type { Json } from "./sources/base";
 import type { Storage } from "./storage";
 import { downloadTenants, type Rented, Tenants } from "./tenants";
@@ -62,6 +63,14 @@ export class OpenData {
   async tenants(): Promise<Tenants | null> {
     const rented = await this.cached<Rented[]>("tenants", 30, () => downloadTenants(this.client)).catch(() => null);
     return rented && new Tenants(rented);
+  }
+
+  async nearby(): Promise<Nearby> {
+    return new Nearby(...await Promise.all([
+      this.cached("evictions", 7, () => downloadEvictions(this.client)).catch(() => null),
+      this.cached("noise", 7, () => downloadNoise(this.client)).catch(() => null),
+      this.cached("projects", 7, () => downloadProjects(this.client)).catch(() => null),
+    ]));
   }
 
   incidents(): Promise<LatLng[]> {

@@ -5,6 +5,7 @@ import { type LatLng, Neighborhoods, PointGrid } from "./geo";
 import { locate } from "./geocode";
 import { type Client, refused } from "./http";
 import { type Details, fill, historyOf, type Row, type Trend } from "./model";
+import type { Nearby } from "./nearby";
 import { OpenData } from "./opendata";
 import { evidence, type Marks, spread, spreadMarks } from "./search";
 import { message, type Result, type Source } from "./sources/base";
@@ -104,8 +105,12 @@ export async function refresh(
     await locate(client, results.flatMap((r) => (r instanceof Error ? [] : r.listings)), geocodes);
     const hoods = new Neighborhoods(shapes);
 
+    // Asked for last, so that it never keeps you from seeing the listings. A copy from last time is ready at once.
+    const surroundings = data.nearby();
+    const ready = await Promise.race([surroundings, new Promise<null>((done) => setTimeout(done, 300, null))]);
+
     /** Steps 4 and 5. Nothing else may change the files meanwhile, so call it `inTurn`. */
-    const save = async ({ state, marks, reviews, details }: Saved, rows: Row[], runs: State["runs"], learned: Details, now: Date) => {
+    const save = async ({ state, marks, reviews, details }: Saved, rows: Row[], runs: State["runs"], learned: Details, nearby: Nearby | null, now: Date) => {
       // 4. Compare
       const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
       const known = { ...details, ...learned };
@@ -116,7 +121,7 @@ export async function refresh(
       if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
       const active = all.filter((r) => r.active);
       const was = new Map(all.map((r) => [r.id, r.group_id]));
-      const medians = enrich(active, stops, incidents, buildings, tenants);
+      const medians = enrich(active, stops, incidents, buildings, tenants, nearby);
       // Copies that are gone stay with the home they belonged to.
       const movedTo = new Map(active.map((r) => [was.get(r.id), r.group_id]));
       for (const r of all) if (!r.active) r.group_id = movedTo.get(r.group_id) ?? r.group_id;
@@ -162,12 +167,12 @@ export async function refresh(
           runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...no };
         }
       });
-      return { old: new Map(state.rows.map((r) => [r.id, r])), ...(await save(current, [...rows.values()], runs, {}, now)) };
+      return { old: new Map(state.rows.map((r) => [r.id, r])), ...(await save(current, [...rows.values()], runs, {}, ready, now)) };
     });
 
     // The same again with what the listings' own pages said
-    const { learned, fates, refusals } = await follow;
-    const news = [learned, fates, refusals].some((found) => Object.keys(found).length);
+    const [{ learned, fates, refusals }, nearby] = await Promise.all([follow, surroundings]);
+    const news = !ready || [learned, fates, refusals].some((found) => Object.keys(found).length);
     const { all, active, homes } = !news ? first : await inTurn(async () => {
       const current = await load();
       const now = new Date();
@@ -175,7 +180,7 @@ export async function refresh(
       for (const [name, said] of Object.entries(refusals))
         runs[name] = { ...runs[name], message: [runs[name].message, said].filter(Boolean).join("; "), refused_at: now.toISOString() };
       const rows = current.state.rows.map((r) => (r.id in fates ? { ...r, active: false } : r));
-      const result = await save(current, rows, runs, learned, now);
+      const result = await save(current, rows, runs, learned, nearby, now);
       await remember(storage, before, fates);
       return result;
     });

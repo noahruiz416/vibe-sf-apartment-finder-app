@@ -55,6 +55,13 @@ export interface Row extends Raw {
   violations: number | null;
   /** What recent tenants nearby pay for the same number of bedrooms: the range that holds the median. */
   tenants?: { low: number; high: number | null; homes: number } | null;
+  /** Eviction notices on the block in three years, and how many were for an owner moving in or leaving the rental business. */
+  evictions?: { notices: number; no_fault: number } | null;
+  /** Places within 400 m with a noise complaint in the last year. */
+  noise?: number | null;
+  noise_pct?: number | null;
+  /** Unfinished new buildings, demolitions and large alterations within 100 m. */
+  projects?: number | null;
   median_price: number | null;
   median_scope: string | null;
   vs_median: number | null;
