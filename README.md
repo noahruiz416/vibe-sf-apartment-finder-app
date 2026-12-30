@@ -75,8 +75,8 @@ The [client](src/client/api.ts) calls the engine directly on iPhone and over HTT
 
 A low score can't verify ownership. Inspect the home and confirm who can rent it to you before paying. The [scoring guide](docs/user-guide.md#scam-detection) explains the signals and how your reviews affect them.
 
-## Terms of use
+## License and terms of use
 
 Use [manual import](docs/user-guide.md#facebook-reddit-and-zillow) for Facebook, Reddit, Zillow and other restricted sites. Never commit real listings, `data/` or `.env`.
 
-Licensing is under review. This repository grants no open-source license yet. Third-party terms still apply. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).
+Vibe is available under the [MIT License](LICENSE). The license covers the code, not the listings or the rental sites, whose [terms](docs/user-guide.md#terms-of-use) still apply. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).

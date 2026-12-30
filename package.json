@@ -1,6 +1,7 @@
 {
   "name": "vibe",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build && vite build --ssr server/main.ts --outDir build",

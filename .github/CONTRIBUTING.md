@@ -24,7 +24,7 @@ Before proposing a collector, check the [source terms](../docs/user-guide.md#ter
 
 ## Code and data rights
 
-The repository has no project license yet. The owner is reviewing rights before granting reuse. Check with the owner before submitting code for distribution. Include the source and license of any third-party material.
+The code is under the [MIT License](../LICENSE), and contributions are accepted under the same license. Include the source and license of any third-party material.
 
 Review website terms and API conditions separately from the code. Keep real listings, photos, descriptions and historical exports out of fixtures and screenshots. Document the source of any new example material.
 
