@@ -4,7 +4,7 @@
 [![TypeScript 7](https://img.shields.io/badge/typescript-7-6d28d9)](package.json)
 [![iOS 16+](https://img.shields.io/badge/iOS-16%2B-59636e)](docs/user-guide.md#iphone-app)
 
-Vibe tracks San Francisco rentals. When several sites advertise the same apartment, you can compare the offers on one card and see when the asking rent changed.
+Vibe is a simple web app for finding rentals in San Francisco. Vibe aggregates data from multiple sources and allows you to view relevant, save and analyze listings.
 
 The [web app](#quick-start) runs on your computer. The [iPhone app](docs/user-guide.md#iphone-app) can refresh listings on its own. Each device keeps its own history, saved homes and notes.
 
