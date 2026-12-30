@@ -4,6 +4,7 @@ import { AlertForm } from "./AlertForm";
 import type { Agent } from "../engine/agents";
 import { api, onDevice } from "../client/api";
 import { Dialog } from "./Dialog";
+import { ServerControls } from "./ServerControls";
 import type { Filters } from "../engine/model";
 import type { Report } from "../engine/trust";
 import { getReminder, setReminder } from "../engine/reminder";
@@ -15,10 +16,12 @@ interface Props {
   onAgentsChanged: () => void;
   /** Show the listings most worth reviewing. */
   onReview: () => void;
+  /** The server has ended, so the app cannot work any more. */
+  onStopped: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onClose }: Props) {
+export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onStopped, onClose }: Props) {
   const [editing, setEditing] = useState<Agent | "new" | null>(null);
   const [reminder, setTime] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +60,8 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onC
     <Dialog title="Settings" onClose={onClose}>
       {error && <p className="banner" role="alert">{error}</p>}
 
+      {!onDevice && <ServerControls onStopped={onStopped} />}
+
       <section>
         <h3>Daily listings</h3>
         {onDevice ? (
@@ -79,8 +84,8 @@ export function SettingsDialog({ agents, filters, onAgentsChanged, onReview, onC
           </>
         ) : (
           <p>
-            Run <code>npm run schedule 07:00</code> once in the Vibe folder. It collects listings every
-            day at that time, even when Vibe is closed.
+            On a Mac or Linux, run <code>vibe schedule 07:00</code> once in a terminal. It collects listings every
+            day at that time, even when Vibe is closed. In a cloned repository, use <code>npm run schedule 07:00</code>.
           </p>
         )}
       </section>

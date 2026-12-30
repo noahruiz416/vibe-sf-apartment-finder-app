@@ -10,7 +10,31 @@ The [web app](#quick-start) runs on your computer. The [iPhone app](docs/user-gu
 
 ## Quick start
 
-Install Node.js 24 or later. The first run contacts rental sites, so check the [source terms](docs/user-guide.md#terms-of-use) before starting.
+One command installs everything and opens Vibe in your browser. You don't need Git, Node.js or a password. The first run contacts rental sites, so check the [source terms](docs/user-guide.md#terms-of-use) before starting.
+
+**Mac or Linux:** open **Terminal**, paste this line and press Return.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/noahruiz416/vibe-sf-apartment-finder-app/main/install.sh | sh
+```
+
+**Windows 10 or 11:** open **PowerShell**, paste this line and press Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/noahruiz416/vibe-sf-apartment-finder-app/main/install.ps1 | iex
+```
+
+Setup takes a few minutes. After that, open a new terminal window at any time and type:
+
+```sh
+vibe
+```
+
+You can close the terminal while you use Vibe. To stop it, choose **Settings > Stop Vibe** or type `vibe stop`. To update, run the install line again. Your saved homes and notes stay. See [where your data is](docs/user-guide.md#save-stop-update-or-remove-vibe).
+
+### Run from a clone
+
+To work on the code, install Node.js 24 or later and run these commands.
 
 ```sh
 git clone https://github.com/noahruiz416/vibe-sf-apartment-finder-app.git

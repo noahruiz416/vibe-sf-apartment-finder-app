@@ -1,8 +1,29 @@
 /** JSON files in the data folder, readable only by you because one holds agents' API keys. */
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Storage } from "../src/engine/storage";
+
+const BACKUPS = 5;
+
+/** Copies every file in the data folder to backups/, keeps the last few copies, and returns the new folder. */
+export async function backup(folder: string, now = new Date()) {
+  const backups = join(folder, "backups");
+  const target = join(backups, now.toISOString().replaceAll(":", "-"));
+  // Finish the copy before giving it its name, so a folder with a date is always whole.
+  const temporary = `${target}.tmp`;
+  await mkdir(temporary, { recursive: true, mode: 0o700 });
+  try {
+    for (const name of await readdir(folder)) if (name.endsWith(".json")) await copyFile(join(folder, name), join(temporary, name));
+    await rename(temporary, target);
+  } catch (error) {
+    await rm(temporary, { recursive: true, force: true });
+    throw error;
+  }
+  const whole = (await readdir(backups)).filter((name) => name.endsWith("Z")).sort();
+  for (const old of whole.slice(0, -BACKUPS)) await rm(join(backups, old), { recursive: true, force: true });
+  return target;
+}
 
 export function fileStorage(folder: string): Storage {
   const loaded = new Map<string, { modified: number; value: unknown }>();

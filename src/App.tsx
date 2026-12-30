@@ -23,7 +23,7 @@ const PAGE = 40;
 type Page = "list" | "map" | "trends" | "ask";
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
-export function App() {
+export function App({ onStopped }: { onStopped: () => void }) {
   const [page, setPage] = useState<Page>("list");
   const [meta, setMeta] = useState<Meta | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -314,7 +314,7 @@ export function App() {
             loadMeta();
           }} />
       )}
-      {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents}
+      {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents} onStopped={onStopped}
         onReview={() => { setSettings(false); setPage("list"); update({ view: "all", sort: "suspicious" }); }} onClose={() => setSettings(false)} />}
     </div>
   );

@@ -51,6 +51,9 @@ export class Engine {
     this.client = makeClient();
   }
 
+  /** Runs a job while no listings, marks or reviews are being saved. */
+  betweenSaves = <T>(job: () => Promise<T>) => this.inTurn(job);
+
   /** Reads through storage every time, because a scheduled job may have written new listings. */
   private async load() {
     const state = (await this.storage.read<State>("state")) ?? NO_STATE;

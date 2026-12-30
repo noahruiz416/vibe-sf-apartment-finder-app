@@ -18,6 +18,55 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VIBE_ARCHIVE: https://github.com/${{ github.repository }}/archive/${{ github.sha }}.tar.gz
+      VIBE_NO_START: 1
+      VIBE_NO_BROWSER: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # A recent refresh, so that starting Vibe does not contact the rental sites
+      - name: Add fictional data
+        shell: bash
+        run: |
+          mkdir -p ~/.vibe-apartments/data
+          echo '{"rows":[],"geocodes":{},"runs":{"craigslist":{"finished_at":"'"$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"'","ok":true,"found":1,"message":""}}}' > ~/.vibe-apartments/data/state.json
+      - name: Install, start, update while running, and stop
+        if: runner.os != 'Windows'
+        run: |
+          sh < install.sh
+          export PATH="$HOME/.vibe-apartments/bin:$PATH"
+          cd /
+          vibe
+          curl -fsS http://localhost:8000 | grep '<title>Vibe'
+          sh < "$GITHUB_WORKSPACE/install.sh"
+          vibe
+          vibe stop
+          test -f ~/.vibe-apartments/data/state.json
+      - name: Install, start, update while running, and stop (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          Set-Location C:\
+          vibe
+          if ($LASTEXITCODE) { exit 1 }
+          if ((Invoke-WebRequest -UseBasicParsing http://localhost:8000).Content -notmatch '<title>Vibe') { exit 1 }
+          Get-Content -Raw "$env:GITHUB_WORKSPACE\install.ps1" | Invoke-Expression
+          vibe
+          if ($LASTEXITCODE) { exit 1 }
+          vibe stop
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\.vibe-apartments\data\state.json")) { exit 1 }
   iphone:
     runs-on: macos-latest
     steps:

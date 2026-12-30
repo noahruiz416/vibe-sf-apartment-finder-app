@@ -147,6 +147,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(480p
 .empty svg.lucide { width: 44px; height: 44px; stroke-width: 1.4; }
 .empty h2 { color: var(--ink); }
 .empty button { margin-top: 12px; }
+.path { overflow-wrap: anywhere; }
+.stopped { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; align-content: center; justify-items: center; gap: 12px; min-height: 100dvh; padding: 24px; text-align: center; }
 button.more { display: flex; margin: 32px auto 0; }
 
 /* Listings */
