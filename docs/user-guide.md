@@ -11,6 +11,7 @@ The active filters appear below the sort menu. On a phone, swipe across the row 
 - If the minimum rent is higher than the maximum, use **Swap limits**. Vibe swaps the two amounts and leaves your other filters alone.
 - **Sub-neighborhoods** splits a neighborhood into smaller areas. Under Nob Hill, for example, you can choose Lower Nob Hill, or Nob Hill for the upper part. If you choose an area, it replaces its whole neighborhood. The list shows only areas that have homes now.
 - To leave places out, open **Neighborhoods** or **Sub-neighborhoods** and choose **Exclude**. Then tap the ones you don't want. You can combine both, such as the Mission without one of its areas. Homes whose exact place is unknown stay in the list.
+- **Reported crime** on the map colors the city from pale to dark red by police reports of theft, violence and damage. Move the slider under it to leave out the homes in the redder areas. The same slider is in **Filters**. Homes without an exact place are left out while it is on. Read [what the colors mean](#interpreting-the-figures).
 - **Data sources** shows only the sites you choose, or leaves sites out. If you exclude a site, a home stays when another site also has it.
 - **Baths** counts the largest floor plan when a building offers several. Many posts don't give a number, and any choice except **Any** leaves those out.
 - **My places** on the map, or **Add work or another place** in a listing, keeps up to eight places such as work, school or your hometown. Each home then shows how far it is and how long it takes by Muni, BART and Caltrain. The cards and the **Closest** and **Shortest commute** orders use the first place.
@@ -180,6 +181,7 @@ DAHLIA and RentCast provide public APIs. The remaining sources are read from the
 - Travel times are estimates for a weekday morning. They include an average wait, but no delays, and they leave out AC Transit, SamTrans, Golden Gate Transit and ferries. A place farther than about a mile from a Muni, BART or Caltrain stop shows only the distance. The timetables are as old as your copy of Vibe.
 - Nearby places come from volunteers at OpenStreetMap, so some are missing or closed.
 - Your places stay on the device. When you search for one, OpenStreetMap receives what you type. If you ask an agent, it receives the names of your places and the travel times.
+- The reported crime colors compare each spot with the rest of San Francisco, not with other cities. The darkest red has more reports than almost everywhere else in the city. The police move each location to a nearby corner, and many crimes are never reported.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident. Noise complaints have the same limits, because some neighborhoods call 311 more often than others.
 - Eviction notices are for the whole block. A notice is not a completed eviction, and landlords do not have to file most notices for unpaid rent with the city, so the count is incomplete.
 - Construction comes from building permits. A permit does not mean that work has started, and some finished projects are never closed.

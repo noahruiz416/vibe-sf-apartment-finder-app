@@ -32,6 +32,7 @@ export function summary(f: Filters): string {
     ...f.feature, f.pets && "pets allowed",
     f.sqft_min && `${f.sqft_min}+ sq ft`, f.baths_min && `${f.baths_min}+ baths`,
     f.bart_max_m && `within ${(Number(f.bart_max_m) / 1609).toFixed(2)} miles of BART`,
+    f.crime_max && `in the ${f.crime_max}% of the city with the fewest crime reports`,
     f.source.length && `on ${f.source.join(" or ")}`,
     f.not_source.length && `not only on ${f.not_source.join(" or ")}`,
   ];

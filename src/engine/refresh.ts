@@ -1,5 +1,6 @@
 /** The data pipeline: collect, place, track, compare, save. docs/pipeline.md explains each step. */
 import { collect } from "./collect";
+import { Crime } from "./crime";
 import { enrich } from "./enrich";
 import { type LatLng, Neighborhoods, PointGrid } from "./geo";
 import { locate } from "./geocode";
@@ -74,11 +75,11 @@ export async function refresh(
   const { search, searches, follow } = collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done);
   const early = before.state.rows.some((r) => r.active) ? null : showEarly(storage, sources, searches, geojson, load, inTurn);
   try {
-    const [shapes, smaller, stops, incidents, buildings, tenants, results] = await Promise.all([
+    const [shapes, smaller, stops, reports, buildings, tenants, results] = await Promise.all([
       geojson.catch((error) => error as Error),
       data.areas().then((map) => new Neighborhoods(map, "name")).catch(() => null),
       grid(data.muniStops()),
-      grid(data.incidents()),
+      data.incidents().catch(() => []),
       data.buildings(),
       data.tenants(),
       search,
@@ -106,6 +107,8 @@ export async function refresh(
     const geocodes = { ...before.state.geocodes };
     await locate(client, results.flatMap((r) => (r instanceof Error ? [] : r.listings)), geocodes);
     const hoods = new Neighborhoods(shapes);
+    const incidents = new PointGrid(reports);
+    const crime = reports.length ? new Crime(reports, hoods) : null; // unknown, not zero
 
     // Asked for last, so that it never keeps you from seeing the listings. A copy from last time is ready at once.
     const surroundings = data.nearby();
@@ -123,7 +126,7 @@ export async function refresh(
       if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
       const active = all.filter((r) => r.active);
       const was = new Map(all.map((r) => [r.id, r.group_id]));
-      const medians = enrich(active, stops, incidents, buildings, tenants, nearby);
+      const medians = enrich(active, stops, incidents, buildings, tenants, nearby, crime);
       // Copies that are gone stay with the home they belonged to.
       const movedTo = new Map(active.map((r) => [was.get(r.id), r.group_id]));
       for (const r of all) if (!r.active) r.group_id = movedTo.get(r.group_id) ?? r.group_id;

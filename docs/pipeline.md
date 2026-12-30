@@ -63,7 +63,9 @@ These rules compensate for unreliable sites. Apartment List occasionally omits l
 
 [`enrich.ts`](../src/engine/enrich.ts), [`duplicates.ts`](../src/engine/duplicates.ts), [`opendata.ts`](../src/engine/opendata.ts), [`buildings.ts`](../src/engine/buildings.ts)
 
-Vibe first adds information from public records: the distance to BART and Muni, the number of police reports within 400 meters, and the age, size and open housing violations of the building. It also adds what tenants nearby pay, from the [housing inventory](https://data.sf.gov/d/gdc7-dmcn) that owners file with the San Francisco Rent Board ([`tenants.ts`](../src/engine/tenants.ts)). Vibe takes homes rented in the last three years within 400 meters with as many bedrooms, and shows the $250 range that holds the median. It needs at least 10 homes. This range does not affect the scam score or the typical rent. The inventory is in the public domain, and Vibe downloads it at most every 30 days.
+Vibe first adds information from public records: the distance to BART and Muni, the number of police reports of theft, violence or damage within 400 meters in the last 90 days, and the age, size and open housing violations of the building. It also adds what tenants nearby pay, from the [housing inventory](https://data.sf.gov/d/gdc7-dmcn) that owners file with the San Francisco Rent Board ([`tenants.ts`](../src/engine/tenants.ts)). Vibe takes homes rented in the last three years within 400 meters with as many bedrooms, and shows the $250 range that holds the median. It needs at least 10 homes. This range does not affect the scam score or the typical rent. The inventory is in the public domain, and Vibe downloads it at most every 30 days.
+
+The **Reported crime** map and filter use the same reports ([`crime.ts`](../src/engine/crime.ts)). Vibe divides the city into squares of about 100 meters. Each report counts most in its own square and fades out over about 600 meters. A square's level is the share of the city with fewer reports. Large parks are left out of that comparison, because almost nobody lives there. A home has the level of its square.
 
 Three more city records describe the surroundings ([`nearby.ts`](../src/engine/nearby.ts)). Vibe downloads each at most every 7 days, does not retry, and gives up after 20 seconds. It asks for them after it has placed the listings, so they do not delay the first save. If a download fails, the previous copy is used. None of them affects the scam score.
 
@@ -100,7 +102,7 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `trends` | The median rents for each day |
 | `marks`, `reviews` | Your saved and hidden homes, notes and reviews |
 | `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
-| `neighborhoods`, `areas`, `tenants`, `evictions`, `noise`, `projects`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
+| `neighborhoods`, `areas`, `tenants`, `evictions`, `noise`, `projects`, `muni`, `crimes`, `parcels`, `cases` | Copies of the city's data |
 
 Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves, notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file is written in full before it replaces the previous version, so an interruption cannot damage it.
 

@@ -132,7 +132,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
           {l.incidents !== null && (
             <div>
               <dt>Police reports</dt>
-              <dd>{l.incidents} nearby in 90 days <small>More than {l.incidents_pct}% of listings. Busy areas score higher.</small></dd>
+              <dd>{l.incidents} nearby in 90 days <small>Theft, violence and damage.{l.incidents_pct !== null && ` More than in ${l.incidents_pct}% of the city.`} Busy areas score higher.</small></dd>
             </div>
           )}
           {typeof l.noise === "number" && (

@@ -891,3 +891,33 @@ test("excluding a site keeps the homes that another site also has", async () => 
   expect(await titles({ not_source: ["craigslist"] })).toEqual(["Elm"]);
   expect(await titles({ not_source: ["craigslist", "rentable"] })).toEqual([]);
 });
+
+test("the crime filter agrees with the colors of the map, and leaves out homes that it cannot judge", async () => {
+  let up = true;
+  const transport: Transport = async (url) => {
+    if (!url.includes("wg3w-h783")) return openData(url, {});
+    if (!up) throw new Error("down");
+    expect(decodeURIComponent(url)).not.toMatch(/Lost Property|Warrant/);
+    return { status: 200, url, text: JSON.stringify(Array.from({ length: 30 }, () => ({ latitude: "37.75", longitude: "-122.42" }))) };
+  };
+  const homes = [
+    make("craigslist", "1", { title: "Busy" }), make("craigslist", "2", { title: "Quiet", lat: 37.78, lng: -122.48, address: null, price_min: 2500 }),
+    make("craigslist", "3", { title: "Unplaced", lat: null, lng: null, price_min: 2000, address: "San Francisco", neighborhood: "Testville" }),
+  ];
+  const engine = new Engine(memory(), [source("craigslist", () => homes)], () => new Client(0, transport));
+  await engine.refresh();
+  const titles = async (crime_max: string) => (await engine.getListings({ ...EMPTY, crime_max }, null)).map((h) => h.title).sort();
+  expect(await titles("")).toEqual(["Busy", "Quiet", "Unplaced"]);
+  expect(await titles("50")).toEqual(["Quiet"]);
+  const [busy] = await engine.getListings({ ...EMPTY, q: "busy" }, null);
+  const map = await engine.getCrimeMap();
+  const square = Math.floor((37.75 - map.south) / (map.north - map.south) * map.rows) * map.cols + Math.floor((-122.42 - map.west) / (map.east - map.west) * map.cols);
+  expect(map.levels[square]).toBe(busy.incidents_pct);
+  expect(busy.incidents).toBe(30);
+
+  up = false;
+  const offline = new Engine(memory(), [source("craigslist", () => homes)], () => new Client(0, transport));
+  await offline.refresh();
+  expect((await offline.getListings(EMPTY, null)).every((h) => h.incidents === null && h.incidents_pct === null)).toBe(true);
+  await expect(offline.getCrimeMap()).rejects.toThrow("police reports");
+});

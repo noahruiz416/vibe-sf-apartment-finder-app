@@ -184,7 +184,18 @@ button.more { display: flex; margin: 32px auto 0; }
 .pill.saved { color: var(--tint); }
 .pill.active { background: var(--brand); color: #fff; }
 .near { display: grid; place-items: center; border-radius: 50%; background: var(--brand); color: #fff; font-size: 17px; border: 2px solid #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.3); }
-.place { position: absolute; top: 16px; right: 16px; background: var(--row); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); }
+.map-tools { position: absolute; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.map-tools > * { pointer-events: auto; }
+.legend { width: 240px; padding: 12px 14px; border-radius: 16px; background: var(--row); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); font-size: 14px; }
+.legend small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.crime { --crime: linear-gradient(90deg, #ffe2da, #f6a492 33%, #de5440 67%, #941016); display: block; }
+.crime i { display: block; height: 10px; border-radius: 5px; background: var(--crime); }
+.crime input[type="range"] { appearance: none; min-height: 0; height: 10px; margin: 14px 0 12px; padding: 0; border-radius: 5px; background: var(--crime); cursor: pointer; }
+.crime input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: #1c1c1e; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
+.crime input::-moz-range-thumb { width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: #1c1c1e; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
+.crime .ends { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--muted); }
+.place[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.place { background: var(--row); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); }
 .place svg.lucide { width: 17px; }
 .peek { position: absolute; left: 16px; right: 16px; bottom: calc(24px + var(--tabs)); max-width: 400px; margin: auto; padding: 10px; border-radius: 22px; background: var(--row); box-shadow: 0 8px 30px rgb(0 0 0 / 0.22); }
 .peek .open { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 12px; }

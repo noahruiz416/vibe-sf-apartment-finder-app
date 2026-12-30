@@ -1,5 +1,5 @@
 import { App as Native } from "@capacitor/app";
-import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, SlidersHorizontal, X } from "lucide-react";
+import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddDialog } from "./components/AddDialog";
 import { AgentPanel } from "./components/AgentPanel";
@@ -8,7 +8,9 @@ import { api, onDevice } from "./client/api";
 import { emptyMessage, SORTS } from "./client/searchState";
 import { activeFilters, resetFilters } from "./client/filterOptions";
 import { sharedPost, useListings } from "./client/useListings";
+import { CrimeSlider } from "./components/CrimeSlider";
 import { Detail } from "./components/Detail";
+import type { CrimeMap } from "./engine/crime";
 import { reversedRent, type Listing, type Meta, type Status } from "./engine/model";
 import { FilterSheet, RentWarning } from "./components/FilterSheet";
 import { ago } from "./shared/format";
@@ -35,6 +37,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
   const [hid, setHid] = useState<Listing | null>(null); // for undo
   const [sharing, setSharing] = useState<Listing[] | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // the name of the place to put on the map
+  const [crime, setCrime] = useState<CrimeMap | "loading" | null>(null);
   const [showPlaces, setShowPlaces] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -110,6 +113,12 @@ export function App({ onStopped }: { onStopped: () => void }) {
       o?.id === l.id ? { ...now, id: l.id, trips: o.trips, status: o.status, mark_note: o.mark_note, review: o.review } : o);
     // The server leaves long texts out of the list, so ask for those first. Reading the site takes longer and can fail.
     api.getListing(l.id).then(fill).catch(() => {}).then(() => api.lookCloser(l.id)).then(fill).catch(() => {});
+  };
+  const toggleCrime = () => {
+    if (crime) return setCrime(null);
+    setCrime("loading");
+    // Ignore the answer if you switched it off meanwhile
+    api.getCrimeMap().then((map) => setCrime((now) => now && map), (e) => { setCrime(null); fail(e); });
   };
   const ask = (l: Listing) => {
     setOpen(null);
@@ -274,11 +283,24 @@ export function App({ onStopped }: { onStopped: () => void }) {
         </section>
 
         <div className="map-pane">
-          <MapView listings={listings ?? []} selected={selected} places={places} picking={picking !== null}
+          <MapView listings={listings ?? []} selected={selected} places={places} picking={picking !== null} crime={crime === "loading" ? null : crime}
             onSelect={setSelected} onPick={({ lat, lng }) => { changePlaces([...places, { name: picking!, lat, lng }]); setPicking(null); }} />
+          <div className="map-tools">
           <button className="place" aria-pressed={picking !== null} onClick={() => (picking === null ? setShowPlaces(true) : setPicking(null))}>
             {picking === null ? <Navigation /> : <X />} {picking === null ? "My places" : `Tap the map to place ${picking}`}
           </button>
+          {picking === null && (
+            <button className="place" aria-pressed={crime !== null} onClick={toggleCrime}>
+              <ShieldAlert /> {crime === "loading" ? "Loading…" : "Reported crime"}
+            </button>
+          )}
+          {picking === null && crime && crime !== "loading" && (
+            <div className="legend">
+              {keeping ? <div className="crime"><i /><span className="ends"><small>Fewer reports</small><small>More</small></span></div> : <CrimeSlider filters={filters} onChange={update} />}
+              <small>Theft, violence and damage reported in 90 days, compared across the city. Busy areas have more.</small>
+            </div>
+          )}
+          </div>
           {picked && (
             <div className="peek">
               <ListingCard listing={picked} onOpen={() => show(picked)} onSave={() => heart(picked)} />

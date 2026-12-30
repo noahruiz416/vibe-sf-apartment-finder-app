@@ -36,14 +36,14 @@ test("a search can hide locally saved homes even before any site refreshes", () 
 test("each selected option can be removed without changing the rest of a search", () => {
   const filters = {
     ...EMPTY, view: "new" as const, q: "park", sort: "price", beds: ["0", "1"], pets: true, feature: ["laundry"],
-    price_min: "2000", price_max: "3100", source: ["dahlia"], not_source: ["rentable"], neighborhood: ["Sunset"], area: ["Lower Nob Hill"], not_neighborhood: ["Mission"], not_area: ["Cow Hollow"], baths_min: "1.5", bart_max_m: "400",
+    price_min: "2000", price_max: "3100", source: ["dahlia"], not_source: ["rentable"], neighborhood: ["Sunset"], area: ["Lower Nob Hill"], not_neighborhood: ["Mission"], not_area: ["Cow Hollow"], baths_min: "1.5", bart_max_m: "400", crime_max: "50",
     kind: ["room"], max_age_days: "7", sqft_min: "500", hide_fake: true,
   };
   const labels = { dahlia: "DAHLIA" };
   const items = activeFilters(filters, labels);
   expect(items.map((i) => i.text)).toEqual([
     "Studio", "1 bed", "From $2,000", "Up to $3,100", "Rooms", "In-unit laundry", "Pets allowed", "Hide likely scams",
-    "Last week", "500+ sq ft", "1.5+ baths", "BART · Within ¼ mile", "Sunset", "Area: Lower Nob Hill", "Not Mission", "Not area: Cow Hollow", "DAHLIA", "Not rentable",
+    "Last week", "500+ sq ft", "1.5+ baths", "BART · Within ¼ mile", "Reported crime · Lowest 50%", "Sunset", "Area: Lower Nob Hill", "Not Mission", "Not area: Cow Hollow", "DAHLIA", "Not rentable",
   ]);
   expect(items[0].remove).toEqual({ beds: ["1"] });
   for (const item of items) {

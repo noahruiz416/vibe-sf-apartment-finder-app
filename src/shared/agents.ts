@@ -32,7 +32,7 @@ export function describe(l: Listing, full: boolean): string {
     l.note,
     l.status === "saved" && "saved by the user",
     l.mark_note && `user's note: ${l.mark_note}`,
-    full && l.incidents !== null && `${l.incidents} police reports within 400 m in 90 days`,
+    full && l.incidents !== null && `${l.incidents} police reports of theft, violence or damage within 400 m in 90 days`,
     full && typeof l.noise === "number" && `noise complaints at ${l.noise} places within 400 m in a year, more than ${l.noise_pct}% of listings`,
     full && l.description && `description: ${l.description}`,
     full && `sites: ${l.offers.map((o) => o.source).join(", ")}`,

@@ -7,6 +7,8 @@ import { OpenData } from "./opendata";
 import { oneAtATime } from "./queue";
 import { type Amenity, amenities, places as bundledPlaces } from "./amenities";
 import { transit } from "./commute";
+import { Crime, type CrimeMap } from "./crime";
+import { type LatLng, Neighborhoods } from "./geo";
 import { findPlace } from "./geocode";
 import { refresh, type Saved, type State } from "./refresh";
 import { evidence, type Marks, search, toHomes } from "./search";
@@ -25,7 +27,7 @@ const NO_DETAILS: Details = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getListing", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "getAmenities", "findPlace", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
+  "getListings", "getListing", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "getAmenities", "getCrimeMap", "findPlace", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -56,6 +58,7 @@ export class Engine {
   private running: Promise<void> | null = null;
   private checked = 0;
   private tested: { reviews: Reviews; outcomes: Reviews; report: Report } | null = null;
+  private crime: { reports: LatLng[]; map: CrimeMap } | null = null;
   private problem: string | null = null;
   private inTurn = oneAtATime();
   private adding = oneAtATime();
@@ -149,6 +152,16 @@ export class Engine {
   async getAmenities(id: string): Promise<Amenity[] | null> {
     const home = (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id));
     return home?.lat == null ? null : amenities(await bundledPlaces(), home.lat, home.lng!);
+  }
+
+  /** Police reports across the city. Downloads them if there is no recent copy. */
+  async getCrimeMap(): Promise<CrimeMap> {
+    const data = new OpenData(this.client, this.storage);
+    const [shapes, reports] = await Promise.all([data.neighborhoods(), data.incidents()])
+      .catch(() => { throw new Error("Couldn't load the city's police reports. Try again in a few minutes"); });
+    if (!reports.length) throw new Error("The city has no recent police reports to show");
+    if (this.crime?.reports !== reports) this.crime = { reports, map: new Crime(reports, new Neighborhoods(shapes)).map() };
+    return this.crime.map;
   }
 
   findPlace = (text: string) => findPlace(this.client, text);

@@ -2,6 +2,7 @@
 import type { Buildings } from "./buildings";
 import { groupDuplicates } from "./duplicates";
 import { BART, meters, type PointGrid } from "./geo";
+import type { Crime } from "./crime";
 import type { Row } from "./model";
 import type { Nearby } from "./nearby";
 import type { Tenants } from "./tenants";
@@ -10,9 +11,8 @@ import { monthlyRent } from "./terms";
 const INCIDENT_RADIUS = 400;
 const MIN_SAMPLE = 8; // fewest comparable listings for a median worth showing
 
-function describePlace(rows: Row[], stops: PointGrid, incidents: PointGrid) {
-  const placed = rows.filter((r) => r.lat !== null);
-  for (const row of placed) {
+function describePlace(rows: Row[], stops: PointGrid, incidents: PointGrid, crime: Crime | null) {
+  for (const row of rows.filter((r) => r.lat !== null)) {
     const { lat, lng } = row as { lat: number; lng: number };
     const [name, distance] = BART.map(([n, y, x]) => [n, meters(lat, lng, y, x)] as const).reduce(
       (a, b) => (b[1] < a[1] ? b : a),
@@ -24,13 +24,8 @@ function describePlace(rows: Row[], stops: PointGrid, incidents: PointGrid) {
     row.incidents = incidents.empty // dataset unavailable: unknown, not zero
       ? null
       : incidents.distances(lat, lng).filter((d) => d <= INCIDENT_RADIUS).length;
-    row.incidents_pct = null;
+    row.incidents_pct = crime?.level(lat, lng) ?? null;
   }
-  if (incidents.empty) return;
-  const sorted = placed.map((r) => r.incidents!).sort((a, b) => a - b);
-  const below = new Map<number, number>();
-  sorted.forEach((n, i) => { if (!below.has(n)) below.set(n, i); });
-  for (const row of placed) row.incidents_pct = Math.round((100 * below.get(row.incidents!)!) / sorted.length);
 }
 
 function median(values: number[]): number {
@@ -74,11 +69,11 @@ function comparePrices(rows: Row[]) {
   return medians;
 }
 
-export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null, tenants: Tenants | null = null, nearby: Nearby | null = null) {
+export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null, tenants: Tenants | null = null, nearby: Nearby | null = null, crime: Crime | null = null) {
   nearby?.describe(rows);
   if (tenants) for (const row of rows) row.tenants = tenants.near(row); // otherwise keep what we knew
   if (buildings) for (const row of rows) Object.assign(row, buildings.find(row.address) ?? { built: null, units: null, violations: null });
-  describePlace(rows, stops, incidents);
+  describePlace(rows, stops, incidents, crime);
   groupDuplicates(rows);
   return comparePrices(rows);
 }

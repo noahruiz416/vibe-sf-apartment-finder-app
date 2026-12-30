@@ -62,6 +62,7 @@ export function activeFilters(filters: Filters, sources: Record<string, string>)
   single("sqft_min", label(SIZES, filters.sqft_min));
   single("baths_min", label(BATHS, filters.baths_min) + " baths");
   single("bart_max_m", "BART · " + label(BART, filters.bart_max_m));
+  single("crime_max", "Reported crime · Lowest " + filters.crime_max + "%");
   multi("neighborhood", (v) => v);
   multi("area", (v) => "Area: " + v); // some areas have the same name as a neighborhood
   multi("not_neighborhood", (v) => "Not " + v);

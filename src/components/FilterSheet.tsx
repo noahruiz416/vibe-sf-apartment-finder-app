@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { CrimeSlider } from "./CrimeSlider";
 import { Dialog } from "./Dialog";
 import { AGES, BART, BATHS, BEDS, FEATURES, KINDS, SIZES, toggled, type ChoiceKey, type ListKey, type Options } from "../client/filterOptions";
 import { type Filters, type Meta, reversedRent } from "../engine/model";
@@ -124,6 +125,11 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
           {choice("Baths", "baths_min", BATHS)}
           {choice("BART", "bart_max_m", BART)}
         </div>
+      </section>
+      <section>
+        <h3>Reported crime</h3>
+        <CrimeSlider filters={filters} onChange={onChange} />
+        <p className="hint">Police reports of theft, violence and damage in the last 90 days. Busy areas have more, so this is not a safety score. To see it as colors, choose Reported crime on the map.</p>
       </section>
       <section>
         <div className="rows">
