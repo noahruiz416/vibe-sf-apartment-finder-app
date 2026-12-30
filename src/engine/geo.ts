@@ -42,21 +42,23 @@ export const NICKNAMES: Record<string, string> = {
   "silver terrace": "Bayview Hunters Point",
 };
 
-/** Point-in-polygon lookup over the city's 41 analysis neighborhoods. */
+/** Point-in-polygon lookup over the city's 41 analysis neighborhoods, or over its smaller areas, which use another key. */
 export class Neighborhoods {
   private shapes: { name: string; box: number[]; rings: number[][][] }[] = [];
   private names = new Map<string, string>();
 
-  constructor(geojson: Json) {
+  constructor(geojson: Json, key = "nhood") {
     for (const { properties, geometry } of geojson.features) {
+      const full: string | undefined = properties[key];
+      if (!full || !geometry) continue;
       // "Castro/Upper Market" is found by either name.
-      for (const name of [properties.nhood, ...properties.nhood.split("/")]) this.names.set(name.toLowerCase(), properties.nhood);
+      for (const name of [full, ...full.split("/")]) this.names.set(name.toLowerCase(), full);
       const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
       for (const rings of polygons as number[][][][]) {
         const xs = rings[0].map((p) => p[0]);
         const ys = rings[0].map((p) => p[1]);
         const box = [Math.min(...ys), Math.max(...ys), Math.min(...xs), Math.max(...xs)];
-        this.shapes.push({ name: properties.nhood, box, rings });
+        this.shapes.push({ name: full, box, rings });
       }
     }
   }

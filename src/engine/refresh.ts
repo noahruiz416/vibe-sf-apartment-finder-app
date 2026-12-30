@@ -66,8 +66,9 @@ export async function refresh(
 
   // 1. Collect
   const geojson = data.neighborhoods();
-  const [shapes, stops, incidents, buildings, { results, learned, fates }] = await Promise.all([
+  const [shapes, smaller, stops, incidents, buildings, { results, learned, fates }] = await Promise.all([
     geojson.catch((error) => error as Error), // wait for the sites, so a second refresh cannot overlap them
+    data.areas().then((map) => new Neighborhoods(map, "name")).catch(() => null),
     grid(data.muniStops()),
     grid(data.incidents()),
     data.buildings(),
@@ -128,6 +129,8 @@ export async function refresh(
     const all = [...rows.values()]
       .filter((r) => r.active || r.last_seen > forget || marks[r.id])
       .map((r) => fill(r, known[r.id]));
+    // If the map of smaller areas is unavailable, keep what we knew.
+    if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
     const active = all.filter((r) => r.active);
     const was = new Map(all.map((r) => [r.id, r.group_id]));
     const medians = enrich(active, stops, incidents, buildings);

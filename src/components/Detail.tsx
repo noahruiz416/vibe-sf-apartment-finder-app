@@ -44,6 +44,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
   const doubtful = l.scam >= LIKELY_SCAM;
   const facts: [string, ReactNode][] = [
     ["Type", KIND[l.kind]],
+    ["Area", l.area !== l.neighborhood && l.area],
     ["To your place", l.miles !== null && `${l.miles} mi`],
     ["Muni", l.muni_m !== null && distance(l.muni_m)],
     ["BART", l.bart_m !== null && `${distance(l.bart_m)}, ${l.bart_name}`],

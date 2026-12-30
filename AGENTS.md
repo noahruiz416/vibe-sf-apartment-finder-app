@@ -22,6 +22,7 @@ Vibe searches San Francisco rentals. It is an iPhone app and a local web app tha
 | Search state and loading | [`src/client`](src/client) |
 | Code shared with the server | [`src/shared`](src/shared) |
 | Local storage, schedule and email | [`server`](server) |
+| Installers and the `vibe` command | [`install.sh`](install.sh), [`install.ps1`](install.ps1), [`server/launch.ts`](server/launch.ts) |
 | Agent integrations | [`src/engine/agents.ts`](src/engine/agents.ts), [`src/shared/agents.ts`](src/shared/agents.ts), [`server/mcp.ts`](server/mcp.ts) |
 | Native shell | [`ios`](ios), [`capacitor.config.json`](capacitor.config.json) |
 

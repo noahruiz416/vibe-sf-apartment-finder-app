@@ -29,6 +29,22 @@ export type Api = Pick<Engine, (typeof METHODS)[number]>;
 
 const ADDED = { name: "added", label: "Added by you" };
 
+/** The two maps have different borders, so an area belongs to the neighborhood where most of its listings are. */
+function groupAreas(rows: Row[]): Meta["areas"] {
+  const counts = new Map<string, Map<string, number>>();
+  for (const { area, neighborhood } of rows) {
+    if (!area || !neighborhood) continue;
+    const seen = counts.get(area) ?? new Map<string, number>();
+    counts.set(area, seen.set(neighborhood, (seen.get(neighborhood) ?? 0) + 1));
+  }
+  const groups = new Map<string, string[]>();
+  for (const [area, seen] of [...counts].sort(([a], [b]) => a.localeCompare(b))) {
+    const [[neighborhood]] = [...seen].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    groups.set(neighborhood, [...(groups.get(neighborhood) ?? []), area]);
+  }
+  return [...groups].map(([neighborhood, names]) => ({ neighborhood, names })).sort((a, b) => a.neighborhood.localeCompare(b.neighborhood));
+}
+
 export class Engine {
   private agents: Agents;
   /** One for everything, because the pause between requests to a site only holds within a client. */
@@ -50,6 +66,9 @@ export class Engine {
     this.agents = new Agents(storage);
     this.client = makeClient();
   }
+
+  /** Runs a job while no listings, marks or reviews are being saved. */
+  betweenSaves = <T>(job: () => Promise<T>) => this.inTurn(job);
 
   /** Reads through storage every time, because a scheduled job may have written new listings. */
   private async load() {
@@ -85,6 +104,7 @@ export class Engine {
       last_refresh,
       problem: this.problem,
       neighborhoods: [...hoods].sort(),
+      areas: groupAreas(active),
       sources: [...this.sources, ...(state.rows.some((r) => r.source === ADDED.name) ? [ADDED] : [])].map(({ name, label }) => ({
         name,
         label,

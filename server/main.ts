@@ -1,18 +1,20 @@
-/** Runs Vibe on a computer: the web app, a single refresh, the daily job, or the MCP server. */
+/** Runs Vibe on a computer: the web app (`open` in the background, `serve` in the foreground), a single refresh, the daily job, or the MCP server. */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { ALERT_METHODS } from "../src/shared/alerts";
+import { CONTROL_METHODS, type ControlApi } from "../src/shared/control";
 import { Engine, METHODS } from "../src/engine";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
+import { open, stop } from "./launch";
 import { serveMcp } from "./mcp";
 import { apiPort } from "./port";
 import { rentcast } from "./rentcast";
 import { lastingNode, parseTime, setDaily } from "./schedule";
-import { fileStorage } from "./storage";
+import { backup, fileStorage } from "./storage";
 import { type Method, webServer } from "./web";
 
 const SELF = fileURLToPath(import.meta.url); // build/main.js
@@ -41,13 +43,18 @@ const alerts = new Alerts(storage, engine, process.env.VIBE_SMTP_URL || undefine
 
 const pick = (target: object, methods: readonly string[]): [string, Method][] =>
   methods.map((m) => [m, (target as Record<string, Method>)[m].bind(target)]);
-const api = new Map([...pick(engine, METHODS), ...pick(alerts, ALERT_METHODS)]);
+const control: ControlApi = {
+  saveProgress: () => engine.betweenSaves(() => backup(data)),
+  // The delay lets the reply reach the browser first.
+  stopServer: () => engine.betweenSaves(async () => { setTimeout(() => process.exit(0), 200); }),
+};
+const api = new Map([...pick(engine, METHODS), ...pick(alerts, ALERT_METHODS), ...pick(control, CONTROL_METHODS)]);
 
 function serve() {
   webServer(api, DIST)
     .on("error", (error: NodeJS.ErrnoException) => {
       console.error(error.code === "EADDRINUSE"
-        ? `Something is already using port ${PORT}, maybe Vibe itself: try http://localhost:${PORT}. To use another port, start with VIBE_PORT=8001 npm start`
+        ? `Something is already using port ${PORT}, maybe Vibe itself: try http://localhost:${PORT}. To use another port, set VIBE_PORT=8001 in ${join(ROOT, ".env")}`
         : `Vibe could not start: ${error.message}`);
       process.exit(1);
     })
@@ -77,6 +84,8 @@ function schedule(time = "07:00") {
 const [command = "serve", argument] = process.argv.slice(2);
 const commands: Record<string, () => unknown> = {
   serve,
+  open: () => open(PORT, [process.execPath, SELF, "serve"], data),
+  stop: () => stop(PORT),
   refresh: refreshOnce,
   schedule: () => schedule(argument),
   mcp: () => serveMcp(engine),

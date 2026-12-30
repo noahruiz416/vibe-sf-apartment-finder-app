@@ -23,7 +23,7 @@ export function size(l: Listing): string {
   else if (l.beds_min === 0 && l.beds_max === 0) parts.push("Studio");
   else if (l.beds_min !== null)
     parts.push(l.beds_max !== l.beds_min ? `${l.beds_min}–${l.beds_max} bed` : `${l.beds_min} bed`);
-  if (l.baths !== null) parts.push(`${l.baths} bath`);
+  if (l.baths !== null) parts.push(`${l.baths}${(l.baths_max ?? 0) > l.baths ? `–${l.baths_max}` : ""} bath`);
   if (l.sqft !== null) parts.push(`${l.sqft.toLocaleString("en-US")} sq ft`);
   return parts.join(" · ");
 }
@@ -31,6 +31,10 @@ export function size(l: Listing): string {
 /** Street and neighborhood. Some listings give a neighborhood as their address, which is not worth saying twice. */
 export const place = (l: Listing) =>
   [...new Set([l.address?.split(",")[0].trim(), l.neighborhood].filter((part) => part && !/^san francisco$/i.test(part)))].join(", ");
+
+/** The neighborhood, and the smaller area if that says more. */
+export const neighborhood = (l: Listing) =>
+  l.area && l.area !== l.neighborhood ? [l.neighborhood, l.area].filter(Boolean).join(" · ") : l.neighborhood;
 
 export function ago(iso: string): string {
   const minutes = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000);

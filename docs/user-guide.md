@@ -9,6 +9,8 @@ For a one-bedroom near BART, open **Filters**. Select one bedroom, set the maxim
 The active filters appear below the sort menu. On a phone, swipe across the row to see the rest. Remove the BART limit to see how much it narrows your options. **Reset** clears all filters while preserving the text search, sort order and view.
 
 - If the minimum rent is higher than the maximum, use **Swap limits**. Vibe swaps the two amounts and leaves your other filters alone.
+- **Sub-neighborhoods** splits a neighborhood into smaller areas. Under Nob Hill, for example, you can choose Lower Nob Hill, or Nob Hill for the upper part. If you choose an area, it replaces its whole neighborhood. The list shows only areas that have homes now.
+- **Baths** counts the largest floor plan when a building offers several. Many posts don't give a number, and any choice except **Any** leaves those out.
 - **New** shows homes that appeared in the last 24 hours. **Biggest drop** limits the list to homes with a recorded rent decrease. Choose **Show newest** if that leaves you with no results.
 - **Saved** and **Hidden** ignore the filters on Homes. A text search still applies, so try **Clear search** if a place seems to be missing.
 
@@ -40,9 +42,19 @@ After pulling new code, run `npm ci` and `npm run ios`, then press Run in Xcode 
 
 ## Web app
 
-Follow the [web setup](../README.md#quick-start) and open [localhost:8000](http://localhost:8000). If that port is busy, use `VIBE_PORT=8001 npm start` in a POSIX shell and open [localhost:8001](http://localhost:8001).
+Follow the [web setup](../README.md#quick-start) and open [localhost:8000](http://localhost:8000). If that port is busy, add `VIBE_PORT=8001` to the `.env` file, which is in `.vibe-apartments/app` if you used the installer. Then open [localhost:8001](http://localhost:8001).
 
 The server accepts connections only from this computer. Your iPhone keeps its own copy of listings and notes. Changes on one device don't sync to the other.
+
+### Save, stop, update or remove Vibe
+
+The installer puts everything in the `.vibe-apartments` folder of your home folder. Your data is in `data` inside it. A clone of the repository uses its own `data` folder.
+
+- **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password.
+- **Restore:** Stop Vibe, then copy the files from a backup folder into `data`.
+- **Stop:** Choose **Settings > Stop Vibe** or type `vibe stop`. If a refresh is running, Vibe drops it and keeps the earlier listings.
+- **Update:** Run the install line again. If the update fails, the old version stays.
+- **Remove:** Type `vibe schedule off` if you set up daily updates, then `vibe stop`. Delete the `.vibe-apartments` folder. This also deletes your data.
 
 ## Daily updates
 
@@ -51,10 +63,12 @@ Use the refresh button beside the last update time to check for new posts. Vibe 
 To refresh the desktop copy at 7 a.m. even when the app is closed, run this on macOS or Linux.
 
 ```sh
-npm run schedule 07:00
+vibe schedule 07:00
 ```
 
-macOS uses launchd and runs a missed job when the Mac wakes. Keep the repository outside Desktop, Documents and Downloads so the background job can read it. Linux uses cron. Look in `data/refresh.log` for output. To stop the job, run `npm run schedule off`.
+In a clone, use `npm run schedule 07:00` instead.
+
+macOS uses launchd and runs a missed job when the Mac wakes. Keep a clone outside Desktop, Documents and Downloads so the background job can read it. Linux uses cron. Look in `data/refresh.log` for output. To stop the job, run `vibe schedule off` or `npm run schedule off`.
 
 ## Price history
 
@@ -154,7 +168,8 @@ DAHLIA and RentCast provide public APIs. The remaining sources are read from the
 
 - Rents are asking prices. For a large building, the figure is usually the price of the least expensive unit of that size.
 - The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants currently pay.
-- Craigslist locations are approximate, and distances based on them are approximate as well.
+- Craigslist locations are approximate, and distances and sub-neighborhoods based on them are approximate as well.
+- Sub-neighborhood borders come from a 2006 city map. The city calls them general locations, and residents may draw them differently.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident.
 
 ## Configuration

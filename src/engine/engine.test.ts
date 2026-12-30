@@ -9,7 +9,7 @@ import { Neighborhoods } from "./geo";
 import { askCity, geocode, locate } from "./geocode";
 import { Client, HttpError, type Transport } from "./http";
 import { Engine } from ".";
-import { bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
+import { bathsIn, bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
 import { flagged, parsePost } from "./sources/craigslist";
@@ -780,6 +780,60 @@ test("bedrooms in a headline", () => {
 test("neighborhoods by nickname or half their name", () => {
   const hoods = new Neighborhoods({ features: ["Castro/Upper Market", "Hayes Valley"].map((nhood) => ({ ...HOODS.features[0], properties: { nhood } })) });
   expect(["Castro", " alamo square", "Oakland", null].map((n) => hoods.named(n))).toEqual(["Castro/Upper Market", "Hayes Valley", null, null]);
+});
+
+test("sub-neighborhoods come from the map position, and a failed download keeps them", async () => {
+  const box = (west: number, east: number) => ({ type: "Polygon", coordinates: [[[west, 37.7], [east, 37.7], [east, 37.9], [west, 37.9], [west, 37.7]]] });
+  const areas = { features: [
+    { properties: { name: "Upper Test" }, geometry: box(-122.5, -122.45) },
+    { properties: { name: "Lower Test" }, geometry: box(-122.45, -122.3) },
+    { properties: {}, geometry: null },
+  ] };
+  let up = true;
+  const transport: Transport = async (url) => {
+    if (!url.includes("gfpk-269f")) return openData(url, {});
+    if (!up) throw new Error("down");
+    return { status: 200, url, text: JSON.stringify(areas) };
+  };
+  const files = memory();
+  // Without the saved copy of the map, as after 90 days
+  const storage: Storage = { ...files, read: async (name) => (name === "areas" ? null : files.read(name)) };
+  const homes = [
+    make("craigslist", "1", { lng: -122.47, address: null }), make("craigslist", "2", { lng: -122.4, address: null, title: "Other", price_min: 2500 }),
+    make("craigslist", "3", { lat: null, lng: null, neighborhood: "Testville", title: "Unplaced", price_min: 2000, address: "San Francisco" }),
+  ];
+  const engine = new Engine(storage, [source("craigslist", () => homes)], () => new Client(0, transport));
+  const ids = async (patch: Partial<Filters>) => (await engine.getListings({ ...EMPTY, ...patch }, null)).map((h) => h.id).sort();
+  for (const available of [true, false]) {
+    up = available;
+    await engine.refresh();
+    expect((await engine.getMeta()).areas).toEqual([{ neighborhood: "Testville", names: ["Lower Test", "Upper Test"] }]);
+    expect(await ids({ area: ["Lower Test"] })).toEqual(["craigslist:2"]);
+    expect(await ids({ area: ["Lower Test", "Upper Test"] })).toEqual(["craigslist:1", "craigslist:2"]);
+    expect(await ids({ area: ["Lower Test"], neighborhood: ["Testville"] })).toHaveLength(3);
+    expect(await ids({ q: "upper test" })).toEqual(["craigslist:1"]);
+  }
+});
+
+test("baths in headlines", () => {
+  const cases: [string, number | null][] = [
+    ["Sunny 2br/1ba flat", 1], ["2BR/2.5BA condo", 2.5], ["2 bed 2 bath", 2], ["3 Bedroom, 1.5 Bathrooms", 1.5], ["2b2b near park", 2], ["2 blocks to Bay", null],
+    ["5 bay windows", null], ["Private bath", null], ["1br near 24th St BART", null], ["Studio, $2000", null], ["12 bath towels", null],
+  ];
+  for (const [text, baths] of cases) expect([text, bathsIn(text)]).toEqual([text, baths]);
+});
+
+test("the bath filter uses the largest floor plan, and leaves out homes with no count", async () => {
+  const engine = engineWith([source("rentdotcom", () => [
+    make("rentdotcom", "1", { baths: 1, baths_max: 2.5, address: null }),
+    make("rentdotcom", "2", { baths: 1, address: null, title: "Other", price_min: 2500 }),
+    make("rentdotcom", "3", { address: null, title: "Unknown", price_min: 2000 }),
+  ])]);
+  await engine.refresh();
+  const ids = async (baths_min: string) => (await engine.getListings({ ...EMPTY, baths_min }, null)).map((h) => h.id).sort();
+  expect(await ids("1")).toEqual(["rentdotcom:1", "rentdotcom:2"]);
+  expect(await ids("2.5")).toEqual(["rentdotcom:1"]);
+  expect(await ids("3")).toEqual([]);
 });
 
 test("a listing you added can be deleted, others cannot", async () => {

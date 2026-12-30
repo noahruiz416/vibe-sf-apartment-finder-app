@@ -89,6 +89,10 @@ test("emails only good homes that are new or cheaper, once", async () => {
   expect(await watcher.check()).toBe(1);
   expect(again.mails[2]).toContain("No longer listed");
   expect(await watcher.check()).toBe(0);
+  // Saved by a version without some of today's filters
+  const { area: _, ...older } = EMPTY;
+  await storage.write("alert", { ...(await storage.read<object>("alert")), filters: older });
+  expect((await watcher.getAlert())!.filters).toEqual(EMPTY);
   await expect(watcher.putAlert({ email: "me@example.com", also: ["not an address"], password: null, filters: EMPTY })).rejects.toThrow("isn't an email");
   again.close();
 });

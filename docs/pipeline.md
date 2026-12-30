@@ -37,7 +37,9 @@ When a Craigslist post disappears, Vibe requests its page to determine whether i
 
 Some sites provide only a street address. Vibe sends these addresses to the US Census geocoder in a single request, and then queries the city's address database for any that the Census did not find. Most of these belong to newer buildings. Results are stored, so later refreshes look up only addresses that are new or still unresolved.
 
-Coordinates are matched to one of the city's 41 neighborhoods, and listings outside San Francisco are discarded. SpareRoom provides neither addresses nor coordinates, so its rooms have a neighborhood but do not appear on the map.
+Coordinates are matched to one of the city's 41 neighborhoods, and listings outside San Francisco are discarded. A second city map, SF Find, divides San Francisco into 117 smaller areas such as Lower Nob Hill. Vibe uses it for the sub-neighborhood filter only. Typical rents still use the 41 neighborhoods. If this map is unavailable, listings keep the areas they had.
+
+SpareRoom provides neither addresses nor coordinates, so its rooms have a neighborhood but no smaller area, and do not appear on the map.
 
 ## 3. Track
 
@@ -86,7 +88,7 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `trends` | The median rents for each day |
 | `marks`, `reviews` | Your saved and hidden homes, notes and reviews |
 | `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
-| `neighborhoods`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
+| `neighborhoods`, `areas`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
 
 Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves, notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file is written in full before it replaces the previous version, so an interruption cannot damage it.
 

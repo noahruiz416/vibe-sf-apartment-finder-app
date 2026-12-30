@@ -106,6 +106,7 @@ option { color: light-dark(#000, #fff); background: var(--row); }
 .fold summary span::after { content: "›"; display: inline-block; margin-left: 10px; font-size: 20px; transition: transform 0.2s; }
 .fold[open] summary span::after { transform: rotate(90deg); }
 .fold .chips { padding: 4px 0 16px; }
+.fold h4 { margin: 0; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .fold .chips button { background: var(--fill); }
 .fold .chips [aria-pressed="true"] { background: var(--ink); }
 
@@ -147,6 +148,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(480p
 .empty svg.lucide { width: 44px; height: 44px; stroke-width: 1.4; }
 .empty h2 { color: var(--ink); }
 .empty button { margin-top: 12px; }
+.path { overflow-wrap: anywhere; }
+.stopped { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; align-content: center; justify-items: center; gap: 12px; min-height: 100dvh; padding: 24px; text-align: center; }
 button.more { display: flex; margin: 32px auto 0; }
 
 /* Listings */

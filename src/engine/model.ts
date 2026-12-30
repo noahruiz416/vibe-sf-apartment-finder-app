@@ -15,6 +15,8 @@ export interface Raw {
   beds_min: number | null;
   beds_max: number | null;
   baths: number | null;
+  /** The most baths, when a building offers several floor plans. */
+  baths_max?: number | null;
   sqft: number | null;
   address: string | null;
   lat: number | null;
@@ -40,6 +42,8 @@ export interface Row extends Raw {
   /** Every price this post has had, oldest first. */
   history: { at: string; price: number }[];
   group_id: string;
+  /** The smaller area within the neighborhood, such as Lower Nob Hill. Listings without a position have none. */
+  area?: string | null;
   muni_m: number | null;
   bart_m: number | null;
   bart_name: string | null;
@@ -110,6 +114,8 @@ export interface Meta {
   /** Why the last refresh failed altogether, if it did. */
   problem: string | null;
   neighborhoods: string[];
+  /** The smaller areas that have listings, under the neighborhood where most of those listings are. */
+  areas: { neighborhood: string; names: string[] }[];
   sources: { name: string; label: string; count: number; ok: boolean | null; /** It refused during the last search, though it may have listed homes first. */ refused: boolean; message: string }[];
 }
 
@@ -117,6 +123,7 @@ export const EMPTY = {
   q: "",
   kind: [] as string[],
   neighborhood: [] as string[],
+  area: [] as string[],
   source: [] as string[],
   beds: [] as string[],
   price_min: "",
@@ -155,6 +162,12 @@ export function bedsIn(text: string): number | null {
   return /\bstudio\b/i.test(text) ? 0 : null;
 }
 
+/** Baths in a headline, such as "2br/1.5ba" or "2 baths". */
+export function bathsIn(text: string): number | null {
+  const found = /(?:^|[^\d.])(\d(?:\.5)?) ?-? ?(?:ba|baths?|bathrooms?)\b/i.exec(text) ?? /\d ?br?(\d(?:\.5)?) ?ba?\b/i.exec(text);
+  return Number(found?.[1]) || null;
+}
+
 /** Parse 2500, "$2,500" or "$2,500 - $3,000" (first number). */
 export function toInt(value: unknown): number | null {
   if (typeof value === "number") return Math.trunc(value);
@@ -180,6 +193,7 @@ export function listing({ external_id, ...input }: Input): Raw {
     beds_min,
     beds_max: input.beds_max ?? beds_min,
     baths: input.baths ?? null,
+    baths_max: input.baths_max ?? input.baths ?? null,
     sqft: input.sqft ?? null,
     address: input.address ?? null,
     lat: input.lat ?? null,

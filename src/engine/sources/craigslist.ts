@@ -1,7 +1,7 @@
 /** Craigslist, via the JSON its own search page loads. */
 import { type Client, HttpError, withParams } from "../http";
 import { notHome } from "../terms";
-import { bedsIn, clean, type Kind, listing, type Raw, toInt } from "../model";
+import { bathsIn, bedsIn, clean, type Kind, listing, type Raw, toInt } from "../model";
 import { collect, emptyResult, type Json, parseHtml, type Result, textOf } from "./base";
 
 const API = "https://sapi.craigslist.org/web/v8/postings/search/full";
@@ -36,6 +36,7 @@ function parse(item: Json[], decode: Json, kind: Kind) {
     kind,
     price_min: item[3] > 0 ? item[3] : null,
     beds_min: kind === "room" ? null : (beds ?? bedsIn(title)),
+    baths: kind === "room" ? null : bathsIn(title),
     sqft: sqft || null,
     lat: lat ? Number(lat) : null,
     lng: lng ? Number(lng) : null,
