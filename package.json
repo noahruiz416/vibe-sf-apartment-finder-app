@@ -8,6 +8,7 @@
     "start": "npm run build && node build/main.js",
     "refresh": "npm run build && node build/main.js refresh",
     "schedule": "npm run build && node build/main.js schedule",
+    "update": "npm run build && node build/main.js update",
     "dev": "vite",
     "test": "vitest run --exclude '**/*.live.test.ts'",
     "test:live": "vitest run live",

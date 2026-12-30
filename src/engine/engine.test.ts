@@ -811,6 +811,11 @@ test("sub-neighborhoods come from the map position, and a failed download keeps 
     expect(await ids({ area: ["Lower Test"] })).toEqual(["craigslist:2"]);
     expect(await ids({ area: ["Lower Test", "Upper Test"] })).toEqual(["craigslist:1", "craigslist:2"]);
     expect(await ids({ area: ["Lower Test"], neighborhood: ["Testville"] })).toHaveLength(3);
+    expect(await ids({ not_area: ["Lower Test"] })).toEqual(["craigslist:1", "craigslist:3"]); // the third has no area
+    expect(await ids({ neighborhood: ["Testville"], not_area: ["Lower Test"] })).toEqual(["craigslist:1", "craigslist:3"]);
+    expect(await ids({ not_neighborhood: ["Testville"] })).toEqual([]);
+    const { not_area: _a, not_neighborhood: _n, ...older } = EMPTY; // what a tab from before an update sends
+    expect(await engine.getListings(older as Filters, null)).toHaveLength(3);
     expect(await ids({ q: "upper test" })).toEqual(["craigslist:1"]);
   }
 });
@@ -872,4 +877,17 @@ test("weekly prices become monthly, short stays and likely scams sort last, and 
   await engine.refresh();
   expect((await by("drop")).map((h) => h.id)).toEqual(["craigslist:flat"]);
   vi.useRealTimers();
+});
+
+test("excluding a site keeps the homes that another site also has", async () => {
+  const both = { address: "1 Elm St, San Francisco, CA 94110", beds_min: 1, price_min: 2500, title: "Elm" };
+  const engine = new Engine(memory(), [
+    source("craigslist", () => [make("craigslist", "1", both), make("craigslist", "2", { address: "9 Oak St, San Francisco, CA 94110", title: "Oak", price_min: 4100 })]),
+    source("rentable", () => [make("rentable", "3", both)]),
+  ], () => new Client(0, openData));
+  await engine.refresh();
+  const titles = async (patch: Partial<Filters>) => (await engine.getListings({ ...EMPTY, ...patch }, null)).map((h) => h.title).sort();
+  expect(await titles({})).toEqual(["Elm", "Oak"]);
+  expect(await titles({ not_source: ["craigslist"] })).toEqual(["Elm"]);
+  expect(await titles({ not_source: ["craigslist", "rentable"] })).toEqual([]);
 });

@@ -3,7 +3,7 @@ import { conversion, isShort } from "./terms";
 import { flight, type Transit } from "./commute";
 import { NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
-import { type Filters, historyOf, reversedRent, type Listing, type Place, type Row, type Status } from "./model";
+import { EMPTY, type Filters, historyOf, reversedRent, type Listing, type Place, type Row, type Status } from "./model";
 import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, signals, train } from "./trust";
 
 type Mark = { status: Status; note: string };
@@ -181,7 +181,10 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.view === "new" && !home.is_new) return false;
   if (f.kind.length && !f.kind.includes(home.kind)) return false;
   if (f.source.length && !home.offers.some((o) => f.source.includes(o.source))) return false;
+  if (f.not_source.length && home.offers.every((o) => f.not_source.includes(o.source))) return false;
   if ((f.neighborhood.length || f.area.length) && !f.neighborhood.includes(home.neighborhood ?? "") && !f.area.includes(home.area ?? "")) return false;
+  // A home whose place is unknown stays, because it may well be somewhere else.
+  if (f.not_neighborhood.includes(home.neighborhood ?? "") || f.not_area.includes(home.area ?? "")) return false;
   if (f.price_min && (home.price_min === null || home.price_max! < Number(f.price_min))) return false;
   if (f.price_max && (home.price_min === null || home.price_min > Number(f.price_max))) return false;
   if (f.beds.length) {
@@ -210,7 +213,8 @@ function matches(home: Listing, f: Filters): boolean {
   return true;
 }
 
-export function search(homes: Listing[], filters: Filters, places: Place[] = [], transit: Transit | null = null): Listing[] {
+export function search(homes: Listing[], asked: Filters, places: Place[] = [], transit: Transit | null = null): Listing[] {
+  const filters = { ...EMPTY, ...asked }; // a tab that was open during an update lacks the filters that came later
   if (reversedRent(filters)) return []; // A building with a wide range could otherwise pass both limits.
   let found = homes
     .filter((h) => matches(h, filters))

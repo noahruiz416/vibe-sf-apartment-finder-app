@@ -1,7 +1,7 @@
 import { EMPTY, type Filters, type Meta } from "../engine/model";
 
 export type Options = readonly (readonly [value: string, label: string])[];
-export type ListKey = "beds" | "kind" | "neighborhood" | "area" | "source" | "feature";
+export type ListKey = "beds" | "kind" | "neighborhood" | "area" | "not_neighborhood" | "not_area" | "source" | "not_source" | "feature";
 export type ChoiceKey = "max_age_days" | "sqft_min" | "baths_min" | "bart_max_m";
 
 export const BEDS: Options = [["0", "Studio"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4+"]];
@@ -22,18 +22,20 @@ export function resetFilters({ view, sort, q }: Filters): Filters {
 /**
  * Adds or removes one value. An area is part of a neighborhood, so choosing one replaces the other:
  * with both on, the neighborhood would still show the homes outside the area.
+ * Showing a place ends its exclusion, and the other way around. You can still show a neighborhood without one of its areas.
  */
 export function toggled(filters: Filters, areas: Meta["areas"], key: ListKey, value: string): Partial<Filters> {
   if (filters[key].includes(value)) return { [key]: filters[key].filter((v) => v !== value) };
   const added = { [key]: [...filters[key], value] };
-  if (key === "area") {
-    const parent = areas.find((a) => a.names.includes(value))?.neighborhood;
-    return { ...added, neighborhood: filters.neighborhood.filter((v) => v !== parent) };
-  }
-  if (key === "neighborhood") {
-    const inside = areas.find((a) => a.neighborhood === value)?.names ?? [];
-    return { ...added, area: filters.area.filter((v) => !inside.includes(v)) };
-  }
+  const without = (from: ListKey, ...values: (string | undefined)[]) => ({ [from]: filters[from].filter((v) => !values.includes(v)) });
+  const parent = areas.find((a) => a.names.includes(value))?.neighborhood;
+  const inside = areas.find((a) => a.neighborhood === value)?.names ?? [];
+  if (key === "area") return { ...added, ...without("neighborhood", parent), ...without("not_neighborhood", parent), ...without("not_area", value) };
+  if (key === "neighborhood") return { ...added, ...without("area", ...inside), ...without("not_neighborhood", value) };
+  if (key === "not_area") return { ...added, ...without("not_neighborhood", parent), ...without("area", value) };
+  if (key === "not_neighborhood") return { ...added, ...without("neighborhood", value), ...without("area", ...inside), ...without("not_area", ...inside) };
+  if (key === "source") return { ...added, ...without("not_source", value) };
+  if (key === "not_source") return { ...added, ...without("source", value) };
   return added;
 }
 
@@ -62,6 +64,10 @@ export function activeFilters(filters: Filters, sources: Record<string, string>)
   single("bart_max_m", "BART · " + label(BART, filters.bart_max_m));
   multi("neighborhood", (v) => v);
   multi("area", (v) => "Area: " + v); // some areas have the same name as a neighborhood
-  multi("source", (v) => Object.hasOwn(sources, v) ? sources[v] : v);
+  multi("not_neighborhood", (v) => "Not " + v);
+  multi("not_area", (v) => "Not area: " + v);
+  const site = (v: string) => Object.hasOwn(sources, v) ? sources[v] : v;
+  multi("source", site);
+  multi("not_source", (v) => "Not " + site(v));
   return items;
 }

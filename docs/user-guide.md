@@ -10,6 +10,8 @@ The active filters appear below the sort menu. On a phone, swipe across the row 
 
 - If the minimum rent is higher than the maximum, use **Swap limits**. Vibe swaps the two amounts and leaves your other filters alone.
 - **Sub-neighborhoods** splits a neighborhood into smaller areas. Under Nob Hill, for example, you can choose Lower Nob Hill, or Nob Hill for the upper part. If you choose an area, it replaces its whole neighborhood. The list shows only areas that have homes now.
+- To leave places out, open **Neighborhoods** or **Sub-neighborhoods** and choose **Exclude**. Then tap the ones you don't want. You can combine both, such as the Mission without one of its areas. Homes whose exact place is unknown stay in the list.
+- **Data sources** shows only the sites you choose, or leaves sites out. If you exclude a site, a home stays when another site also has it.
 - **Baths** counts the largest floor plan when a building offers several. Many posts don't give a number, and any choice except **Any** leaves those out.
 - **My places** on the map, or **Add work or another place** in a listing, keeps up to eight places such as work, school or your hometown. Each home then shows how far it is and how long it takes by Muni, BART and Caltrain. The cards and the **Closest** and **Shortest commute** orders use the first place.
 - **Nearby** in a listing counts parks, cafes, groceries and other places within a 10 minute walk.
@@ -55,7 +57,9 @@ The installer puts everything in the `.vibe-apartments` folder of your home fold
 - **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password.
 - **Restore:** Stop Vibe, then copy the files from a backup folder into `data`.
 - **Stop:** Choose **Settings > Stop Vibe** or type `vibe stop`. If a refresh is running, Vibe drops it and keeps the earlier listings.
-- **Update:** Run the install line again. If the update fails, the old version stays.
+- **Update:** Type `vibe update`. Vibe makes a backup copy, builds the new version and then swaps it in, so if the update fails, the old version stays. If your copy says "Unknown command", run the install line once more.
+- **Try a branch:** Type `vibe update` and the name of the branch, such as `vibe update some-branch`. Only try branches from people you trust, because their code runs on your computer. To go back, type `vibe update`. If the branch is too old to know that command, run the install line.
+- **Update a clone:** Run `npm run update`, or `npm run update some-branch`. This switches your clone to `main` or to that branch. It stops if you changed files or have commits that GitHub doesn't. Then restart Vibe with `npm start`.
 - **Remove:** Type `vibe schedule off` if you set up daily updates, then `vibe stop`. Delete the `.vibe-apartments` folder. This also deletes your data.
 
 ## Daily updates

@@ -1,4 +1,4 @@
-/** Runs Vibe on a computer: the web app (`open` in the background, `serve` in the foreground), a single refresh, the daily job, or the MCP server. */
+/** Runs Vibe on a computer: the web app (`open` in the background, `serve` in the foreground), a single refresh, the daily job, an update, or the MCP server. */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -10,13 +10,14 @@ import { Engine, METHODS } from "../src/engine";
 import type { Listing } from "../src/engine/model";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
-import { open, stop } from "./launch";
+import { isRunning, open, stop } from "./launch";
 import { serveMcp } from "./mcp";
 import { brief } from "./brief";
 import { apiPort } from "./port";
 import { rentcast } from "./rentcast";
 import { lastingNode, parseTime, setDaily } from "./schedule";
 import { backup, fileStorage } from "./storage";
+import { update } from "./update";
 import { type Method, webServer } from "./web";
 
 const SELF = fileURLToPath(import.meta.url); // build/main.js
@@ -94,6 +95,11 @@ function schedule(time = "07:00") {
   console.log(off ? "Daily refresh removed." : `Listings will refresh daily at ${time}.`);
 }
 
+async function updateVibe() {
+  const clone = await update(ROOT, argument, async () => existsSync(data) && backup(data));
+  if (clone) console.log(await isRunning(PORT) ? "Vibe is updated, but the old version is still running. Stop it, then run: npm start" : "Vibe is updated. To start it, run: npm start");
+}
+
 const [command = "serve", argument] = process.argv.slice(2);
 const commands: Record<string, () => unknown> = {
   serve,
@@ -101,6 +107,7 @@ const commands: Record<string, () => unknown> = {
   stop: () => stop(PORT),
   refresh: refreshOnce,
   schedule: () => schedule(argument),
+  update: updateVibe,
   mcp: () => serveMcp(engine),
 };
 try {

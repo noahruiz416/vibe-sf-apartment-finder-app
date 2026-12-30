@@ -108,7 +108,9 @@ option { color: light-dark(#000, #fff); background: var(--row); }
 .fold .chips { padding: 4px 0 16px; }
 .fold h4 { margin: 0; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .fold .chips button { background: var(--fill); }
-.fold .chips [aria-pressed="true"] { background: var(--ink); }
+.fold .chips [aria-pressed="true"], .fold .chips .shown { background: var(--ink); color: var(--bg); }
+.fold .segments { margin: 4px 0 12px; background: var(--fill); }
+.fold .chips.excluding [aria-pressed="true"], .fold .chips .excluded { background: var(--warn-bg); color: var(--warn); text-decoration: line-through; }
 
 /* Frame */
 .app { height: 100dvh; display: flex; flex-direction: column; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
