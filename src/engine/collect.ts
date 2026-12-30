@@ -10,13 +10,19 @@ const READ_FOR = 30_000;
 /** The same for finding out why listings disappeared. */
 const CHECK_FOR = 15_000;
 
-export interface Collected {
-  /** One for each source, in order. An error means the site gave us nothing. */
-  results: (Result | Error)[];
-  /** What the listings' own pages added. */
+/** What the listings' own pages say, which takes longer than the search. */
+export interface Followed {
   learned: Details;
   /** Listings that were taken down: true if they were flagged. */
   fates: Record<string, boolean>;
+  /** Sites that refused these requests, though they had answered the search. */
+  refusals: Record<string, string>;
+}
+export interface Collected {
+  /** One for each source, in order. An error means the site gave us nothing. */
+  search: Promise<(Result | Error)[]>;
+  /** Starts for each site as soon as its own search is done. Never fails. */
+  follow: Promise<Followed>;
 }
 
 /** What is already known, so that nothing is opened twice. */
@@ -26,39 +32,38 @@ interface Known {
   saved: Set<string>;
 }
 
-export async function collect(
-  client: Client, sources: Source[], geojson: Promise<Json>, known: Known, done: () => void,
-): Promise<Collected> {
-  const learned: Details = {};
-  const fates: Record<string, boolean> = {};
-  const visit = async (source: Source): Promise<Result> => {
-    const result = await source.fetch(client);
+export function collect(client: Client, sources: Source[], geojson: Promise<Json>, known: Known, done: () => void): Collected {
+  const followed: Followed = { learned: {}, fates: {}, refusals: {} };
+  const searches = sources.map(async (source) => {
+    try {
+      return await source.fetch(client);
+    } catch (error) {
+      return error instanceof Error ? error : new Error(message(error));
+    } finally {
+      done();
+    }
+  });
+  const visit = async (source: Source, result: Result | Error) => {
+    if (result instanceof Error || result.refused) return;
     /** After a refusal, the site is left alone and you are told why. What was found before it stays. */
     const stop = (doing: string) => (error: unknown) => {
       console.warn(`stopped ${doing}:`, message(error));
-      if (!refused(error)) return;
-      result.refused = true;
-      result.warnings.push(`stopped ${doing}: ${message(error)}`);
+      if (refused(error)) followed.refusals[source.name] = `stopped ${doing}: ${message(error)}`;
     };
-    if (source.flagged && !result.refused) {
+    if (source.flagged) {
       const found = new Set(result.listings.map((l) => l.id));
       const missing = known.rows.filter((r) => r.source === source.name && r.active && !found.has(r.id));
-      Object.assign(fates, await ask(client, source.flagged, missing, stop("checking old listings")));
+      Object.assign(followed.fates, await ask(client, source.flagged, missing, stop("checking old listings")));
     }
-    if (source.details && !result.refused) {
+    if (source.details && !followed.refusals[source.name]) {
       const local = inCity(result.listings, new Neighborhoods(await geojson));
-      Object.assign(learned, await read(client, source.details, local, known, stop("opening listings")));
+      Object.assign(followed.learned, await read(client, source.details, local, known, stop("opening listings")));
     }
-    return result;
   };
-  const results = await Promise.all(
-    sources.map((source) =>
-      visit(source)
-        .catch((error) => (error instanceof Error ? error : new Error(message(error))))
-        .finally(done),
-    ),
-  );
-  return { results, learned, fates };
+  const visits = searches.map(async (search, i) => {
+    await visit(sources[i], await search).catch((error) => console.warn(`could not look into ${sources[i].name}:`, message(error)));
+  });
+  return { search: Promise.all(searches), follow: Promise.all(visits).then(() => followed) };
 }
 
 /** A removed page is not requested again. Other failures may be temporary. */

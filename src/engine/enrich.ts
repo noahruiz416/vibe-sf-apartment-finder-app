@@ -3,6 +3,7 @@ import type { Buildings } from "./buildings";
 import { groupDuplicates } from "./duplicates";
 import { BART, meters, type PointGrid } from "./geo";
 import type { Row } from "./model";
+import type { Tenants } from "./tenants";
 import { monthlyRent } from "./terms";
 
 const INCIDENT_RADIUS = 400;
@@ -42,7 +43,11 @@ function median(values: number[]): number {
 function comparePrices(rows: Row[]) {
   const prices = new Map<string, number[]>();
   const counted = new Set<string>();
-  const add = (key: string, price: number) => prices.set(key, [...(prices.get(key) ?? []), price]);
+  const add = (key: string, price: number) => {
+    const known = prices.get(key);
+    if (known) known.push(price);
+    else prices.set(key, [price]);
+  };
   const rents = new Map(rows.map((row) => [row, monthlyRent(row)]));
   const keyOf = (row: Row) => {
     if (row.kind === "affordable" || !rents.get(row)) return null;
@@ -69,7 +74,8 @@ function comparePrices(rows: Row[]) {
   return medians;
 }
 
-export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null) {
+export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null, tenants: Tenants | null = null) {
+  if (tenants) for (const row of rows) row.tenants = tenants.near(row); // otherwise keep what we knew
   if (buildings) for (const row of rows) Object.assign(row, buildings.find(row.address) ?? { built: null, units: null, violations: null });
   describePlace(rows, stops, incidents);
   groupDuplicates(rows);

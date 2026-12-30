@@ -54,7 +54,11 @@ export interface Summary {
   opened: number;
 }
 
-/** `load` is called again after collecting, `inTurn`, because you may be saving things in the meantime. */
+/**
+ * Saves twice: once when every site has answered the search, so that you see the listings, and again when the
+ * listings' own pages have been read. `load` is called again each time, `inTurn`, because you may be saving things
+ * in the meantime.
+ */
 export async function refresh(
   client: Client, storage: Storage, sources: Source[], load: () => Promise<Saved>,
   inTurn: <T>(job: () => Promise<T>) => Promise<T>, done: () => void,
@@ -66,105 +70,129 @@ export async function refresh(
 
   // 1. Collect
   const geojson = data.neighborhoods();
-  const [shapes, smaller, stops, incidents, buildings, { results, learned, fates }] = await Promise.all([
-    geojson.catch((error) => error as Error), // wait for the sites, so a second refresh cannot overlap them
-    data.areas().then((map) => new Neighborhoods(map, "name")).catch(() => null),
-    grid(data.muniStops()),
-    grid(data.incidents()),
-    data.buildings(),
-    collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done),
-  ]);
-  if (results.every((r) => r instanceof Error)) {
-    // If nothing answered we are offline. Change nothing, so opening the app tries again.
-    if (results.filter(refused).length < results.length / 2) throw new Error("Couldn't reach any site. Check your internet connection");
-    // A refusal is an answer. Remember only that, so that the next search waits its turn.
-    await inTurn(async () => {
-      const { state } = await load();
-      const refused_at = new Date().toISOString();
-      const runs = { ...state.runs };
-      results.forEach((error, i) => {
-        const { name } = sources[i];
-        if (refused(error)) runs[name] = { ...(runs[name] ?? { finished_at: refused_at, ok: false, found: 0, message: message(error) }), refused_at };
+  const { search, follow } = collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done);
+  try {
+    const [shapes, smaller, stops, incidents, buildings, tenants, results] = await Promise.all([
+      geojson.catch((error) => error as Error),
+      data.areas().then((map) => new Neighborhoods(map, "name")).catch(() => null),
+      grid(data.muniStops()),
+      grid(data.incidents()),
+      data.buildings(),
+      data.tenants(),
+      search,
+    ]);
+    if (results.every((r) => r instanceof Error)) {
+      // If nothing answered we are offline. Change nothing, so opening the app tries again.
+      if (results.filter(refused).length < results.length / 2) throw new Error("Couldn't reach any site. Check your internet connection");
+      // A refusal is an answer. Remember only that, so that the next search waits its turn.
+      await inTurn(async () => {
+        const { state } = await load();
+        const refused_at = new Date().toISOString();
+        const runs = { ...state.runs };
+        results.forEach((error, i) => {
+          const { name } = sources[i];
+          if (refused(error)) runs[name] = { ...(runs[name] ?? { finished_at: refused_at, ok: false, found: 0, message: message(error) }), refused_at };
+        });
+        await storage.write("state", { ...state, runs });
       });
-      await storage.write("state", { ...state, runs });
-    });
-    throw new Error("The sites refused the search, so Vibe will wait before the next one");
-  }
-  if (shapes instanceof Error) throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes");
+      throw new Error("The sites refused the search, so Vibe will wait before the next one");
+    }
+    if (shapes instanceof Error) throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes");
 
-  // 2. Place
-  const geocodes = { ...before.state.geocodes };
-  await locate(client, results.flatMap((r) => (r instanceof Error ? [] : r.listings)), geocodes);
-  const hoods = new Neighborhoods(shapes);
+    // 2. Place
+    const geocodes = { ...before.state.geocodes };
+    await locate(client, results.flatMap((r) => (r instanceof Error ? [] : r.listings)), geocodes);
+    const hoods = new Neighborhoods(shapes);
 
-  // Nothing else may change the files from here on
-  return inTurn(async () => {
-    // 3. Track
-    const { state, marks, reviews, details } = await load();
-    const now = new Date();
-    const finished_at = now.toISOString();
-    const rows = new Map(state.rows.map((r) => [r.id, r]));
-    const runs = { ...state.runs };
-    results.forEach((result: Result | Error, i) => {
-      const { name } = sources[i];
-      const no = (result instanceof Error ? refused(result) : result.refused) && { refused_at: finished_at };
-      try {
-        if (result instanceof Error) throw result;
-        const found = inCity(result.listings, hoods);
-        const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
-        store(rows, name, found, result.complete, now);
-        runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; "), ...no };
-      } catch (error) {
-        const last = runs[name];
-        const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
-        expire(rows, name, failing_since, now);
-        runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...no };
-      }
-    });
-    for (const id of Object.keys(fates)) if (rows.has(id)) rows.set(id, { ...rows.get(id)!, active: false });
+    /** Steps 4 and 5. Nothing else may change the files meanwhile, so call it `inTurn`. */
+    const save = async ({ state, marks, reviews, details }: Saved, rows: Row[], runs: State["runs"], learned: Details, now: Date) => {
+      // 4. Compare
+      const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
+      const known = { ...details, ...learned };
+      const all = rows
+        .filter((r) => r.active || r.last_seen > forget || marks[r.id])
+        .map((r) => fill(r, known[r.id]));
+      // If the map of smaller areas is unavailable, keep what we knew.
+      if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
+      const active = all.filter((r) => r.active);
+      const was = new Map(all.map((r) => [r.id, r.group_id]));
+      const medians = enrich(active, stops, incidents, buildings, tenants);
+      // Copies that are gone stay with the home they belonged to.
+      const movedTo = new Map(active.map((r) => [was.get(r.id), r.group_id]));
+      for (const r of all) if (!r.active) r.group_id = movedTo.get(r.group_id) ?? r.group_id;
 
-    // 4. Compare
-    const forget = new Date(now.getTime() - FORGET_DAYS * DAY).toISOString();
-    const known = { ...details, ...learned };
-    const all = [...rows.values()]
-      .filter((r) => r.active || r.last_seen > forget || marks[r.id])
-      .map((r) => fill(r, known[r.id]));
-    // If the map of smaller areas is unavailable, keep what we knew.
-    if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
-    const active = all.filter((r) => r.active);
-    const was = new Map(all.map((r) => [r.id, r.group_id]));
-    const medians = enrich(active, stops, incidents, buildings);
-    // Copies that are gone stay with the home they belonged to.
-    const movedTo = new Map(active.map((r) => [was.get(r.id), r.group_id]));
-    for (const r of all) if (!r.active) r.group_id = movedTo.get(r.group_id) ?? r.group_id;
-
-    // 5. Save
-    await storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
-    await storage.write("state", { rows: all, runs, geocodes: { ...state.geocodes, ...geocodes } });
-    // Once for the copies a home had, and once for the ones it has now.
-    const [kept, judged] = [spreadMarks(spreadMarks(marks, state.rows), all), spread(spread(reviews, state.rows), all)];
-    if (kept !== marks) await storage.write("marks", kept);
-    if (judged !== reviews) await storage.write("reviews", judged);
-    await remember(storage, before, fates);
-    const today: Trend = {
-      day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
-      homes: new Set(active.map((r) => r.group_id)).size,
-      medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
+      // 5. Save
+      await storage.write("details", Object.fromEntries(all.filter((r) => known[r.id]).map((r) => [r.id, known[r.id]])));
+      await storage.write("state", { rows: all, runs, geocodes: { ...state.geocodes, ...geocodes } });
+      // Once for the copies a home had, and once for the ones it has now.
+      const [kept, judged] = [spreadMarks(spreadMarks(marks, state.rows), all), spread(spread(reviews, state.rows), all)];
+      if (kept !== marks) await storage.write("marks", kept);
+      if (judged !== reviews) await storage.write("reviews", judged);
+      const today: Trend = {
+        day: now.toLocaleDateString("en-CA"), // 2030-01-31, in local time
+        homes: new Set(active.map((r) => r.group_id)).size,
+        medians: [0, 1, 2, 3].map((beds) => medians.get(`apartment ${beds}`) ?? null),
+      };
+      const trends = (await storage.read<Trend[]>("trends")) ?? [];
+      await storage.write("trends", [...trends.filter((t) => t.day !== today.day), today]);
+      return { all, active, homes: today.homes };
     };
-    const trends = (await storage.read<Trend[]>("trends")) ?? [];
-    await storage.write("trends", [...trends.filter((t) => t.day !== today.day), today]);
 
-    const old = new Map(state.rows.map((r) => [r.id, r]));
+    const first = await inTurn(async () => {
+      // 3. Track
+      const current = await load();
+      const { state } = current;
+      const now = new Date();
+      const finished_at = now.toISOString();
+      const rows = new Map(state.rows.map((r) => [r.id, r]));
+      const runs = { ...state.runs };
+      results.forEach((result: Result | Error, i) => {
+        const { name } = sources[i];
+        const no = (result instanceof Error ? refused(result) : result.refused) && { refused_at: finished_at };
+        try {
+          if (result instanceof Error) throw result;
+          const found = inCity(result.listings, hoods);
+          const warnings = check([...rows.values()].filter((r) => r.source === name && r.active), found);
+          store(rows, name, found, result.complete, now);
+          runs[name] = { finished_at, ok: found.length > 0, found: found.length, message: [...result.warnings, ...warnings].join("; "), ...no };
+        } catch (error) {
+          const last = runs[name];
+          const failing_since = last && !last.ok ? (last.failing_since ?? last.finished_at) : finished_at;
+          expire(rows, name, failing_since, now);
+          runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...no };
+        }
+      });
+      return { old: new Map(state.rows.map((r) => [r.id, r])), ...(await save(current, [...rows.values()], runs, {}, now)) };
+    });
+
+    // The same again with what the listings' own pages said
+    const { learned, fates, refusals } = await follow;
+    const news = [learned, fates, refusals].some((found) => Object.keys(found).length);
+    const { all, active, homes } = !news ? first : await inTurn(async () => {
+      const current = await load();
+      const now = new Date();
+      const runs = { ...current.state.runs };
+      for (const [name, said] of Object.entries(refusals))
+        runs[name] = { ...runs[name], message: [runs[name].message, said].filter(Boolean).join("; "), refused_at: now.toISOString() };
+      const rows = current.state.rows.map((r) => (r.id in fates ? { ...r, active: false } : r));
+      const result = await save(current, rows, runs, learned, now);
+      await remember(storage, before, fates);
+      return result;
+    });
+
+    const { old } = first;
     return {
       listings: active.length,
-      homes: today.homes,
+      homes,
       added: active.filter((r) => !old.has(r.id)).length,
       repriced: active.filter((r) => old.has(r.id) && historyOf(old.get(r.id)!).length < r.history.length).length,
       gone: all.filter((r) => !r.active && old.get(r.id)?.active).length,
       placed: active.filter((r) => r.lat !== null).length,
       opened: Object.keys(learned).length,
     };
-  });
+  } finally {
+    await follow; // or the next refresh would overlap these requests
+  }
 }
 
 /** Keeps the features and outcomes of removed posts, to train the scam classifier. */

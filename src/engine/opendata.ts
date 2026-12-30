@@ -4,6 +4,7 @@ import type { LatLng } from "./geo";
 import { type Client, withParams } from "./http";
 import type { Json } from "./sources/base";
 import type { Storage } from "./storage";
+import { downloadTenants, type Rented, Tenants } from "./tenants";
 
 const DAY = 86_400_000;
 
@@ -56,6 +57,11 @@ export class OpenData {
     const violations = this.cached<Violation[]>("cases", 3, () => downloadViolations(this.client)).catch(() => null);
     const [all, open] = await Promise.all([buildings, violations]);
     return all && new Buildings(all, open);
+  }
+
+  async tenants(): Promise<Tenants | null> {
+    const rented = await this.cached<Rented[]>("tenants", 30, () => downloadTenants(this.client)).catch(() => null);
+    return rented && new Tenants(rented);
   }
 
   incidents(): Promise<LatLng[]> {

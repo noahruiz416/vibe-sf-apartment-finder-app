@@ -49,6 +49,9 @@ export function distance(meters: number): string {
   return miles < 0.1 ? `${Math.round((meters * 3.281) / 10) * 10} ft` : `${miles.toFixed(1)} mi`;
 }
 
+/** The range that holds the median rent of recent tenants nearby. */
+export const tenantRent = ({ low, high }: NonNullable<Listing["tenants"]>) => (high === null ? `${dollars(low)} or more` : `${dollars(low)}–${dollars(high)}`);
+
 export function comparison(l: Listing): string | null {
   if (l.vs_median === null || l.median_price === null) return null;
   const percent = Math.round(Math.abs(l.vs_median) * 100);

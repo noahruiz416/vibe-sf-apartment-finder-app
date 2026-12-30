@@ -15,7 +15,7 @@ flowchart TD
   save -.->|previous results| track
 ```
 
-[`refresh()`](../src/engine/refresh.ts) runs steps 1 through 5. Changing a filter runs only step 6.
+[`refresh()`](../src/engine/refresh.ts) runs steps 1 through 5. It saves once when all sites have answered the search, so you see the listings, and again after it has read individual listings. In a simulated refresh of 2,280 listings, that showed them after 25 seconds instead of 44. Changing a filter runs only step 6.
 
 ## 1. Collect
 
@@ -63,7 +63,9 @@ These rules compensate for unreliable sites. Apartment List occasionally omits l
 
 [`enrich.ts`](../src/engine/enrich.ts), [`duplicates.ts`](../src/engine/duplicates.ts), [`opendata.ts`](../src/engine/opendata.ts), [`buildings.ts`](../src/engine/buildings.ts)
 
-Vibe first adds information from public records: the distance to BART and Muni, the number of police reports within 400 meters, and the age, size and open housing violations of the building. The city's data is stored locally for 3 to 90 days, depending on how often it changes.
+Vibe first adds information from public records: the distance to BART and Muni, the number of police reports within 400 meters, and the age, size and open housing violations of the building. It also adds what tenants nearby pay, from the [housing inventory](https://data.sf.gov/d/gdc7-dmcn) that owners file with the San Francisco Rent Board ([`tenants.ts`](../src/engine/tenants.ts)). Vibe takes homes rented in the last three years within 400 meters with as many bedrooms, and shows the $250 range that holds the median. It needs at least 10 homes. This range does not affect the scam score or the typical rent. The inventory is in the public domain, and Vibe downloads it at most every 30 days.
+
+The city's data is stored locally for 3 to 90 days, depending on how often it changes.
 
 Vibe assigns posts the same `group_id` only if the home type and bedroom count match and one of these rules applies.
 
@@ -71,7 +73,7 @@ Vibe assigns posts the same `group_id` only if the home type and bedroom count m
 - They are on any other two sites, and either share an address with rents within 2%, or have the same rent and are located within 60 meters of each other.
 - They are on the same site and have the same rent and headline. On Craigslist, the headline may differ if the photo is the same, or if the location is the same and the listings also share a size or an unusual rent, such as $3,599.
 
-Addresses that specify different units are never matched. Uncertain cases remain separate, because a visible duplicate causes less harm than a home that has been hidden by mistake.
+Only posts with the same street address or the same rent can match, so Vibe compares just those. Addresses that specify different units are never matched. Uncertain cases remain separate, because a visible duplicate causes less harm than a home that has been hidden by mistake.
 
 Finally, each rent is compared with the median for homes of the same type and size in the neighborhood. If fewer than 8 comparable homes are available, the median for the city is used. A home that appears on several sites is counted once. Weekly and nightly prices are converted to a monthly rent before the comparison, and stays of less than four weeks are left out, because their price may cover the whole stay ([`terms.ts`](../src/engine/terms.ts)).
 
@@ -88,7 +90,7 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `trends` | The median rents for each day |
 | `marks`, `reviews` | Your saved and hidden homes, notes and reviews |
 | `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
-| `neighborhoods`, `areas`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
+| `neighborhoods`, `areas`, `tenants`, `muni`, `incidents`, `parcels`, `cases` | Copies of the city's data |
 
 Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves, notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file is written in full before it replaces the previous version, so an interruption cannot damage it.
 
@@ -122,6 +124,8 @@ Merged into 2712 homes.
 Run `npm run test:live` only after changing a source and checking that live requests are permitted. It contacts the sites without updating your saved data.
 
 ## Adding a source
+
+Read the terms of the site first. A `robots.txt` that allows a page does not replace them.
 
 1. Create a file in `src/engine/sources/` that exports `fetch`. The functions `paginate` and `collect` in [`base.ts`](../src/engine/sources/base.ts) handle pagination and invalid listings.
 2. Set `complete` to true only if the result contains every listing on the site. Otherwise, available homes will be marked as removed.

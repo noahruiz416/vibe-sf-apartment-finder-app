@@ -1,5 +1,5 @@
 /** Finds listings that are the same home, within one site and across sites. */
-import { differentUnits, sameStreet, streetKey } from "./address";
+import { otherUnit, sameStreet, streetKey, streetStem, unitOf } from "./address";
 import { meters } from "./geo";
 import type { Row } from "./model";
 
@@ -17,39 +17,59 @@ const reposted = (a: Row, b: Row) =>
 
 const words = (title: string) => (title.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []).join(" ");
 
-function sameHome(a: Row, b: Row, keys: Map<Row, string | null>): boolean {
+/** Parts of a row that are slow to work out, so each is worked out once. */
+interface Read {
+  row: Row;
+  key: string | null;
+  unit: string | undefined;
+  title: string;
+}
+const readRow = (row: Row): Read => ({ row, key: streetKey(row.address), unit: unitOf(row.address), title: words(row.title) });
+
+function sameHome({ row: a, key: keyA, unit: unitA, title: titleA }: Read, { row: b, key: keyB, unit: unitB, title: titleB }: Read): boolean {
   if (a.kind !== b.kind || a.beds_min !== b.beds_min || a.beds_max !== b.beds_max) return false;
-  if (differentUnits(a.address, b.address)) return false;
-  const keyA = keys.get(a);
-  const keyB = keys.get(b);
+  if (otherUnit(unitA, unitB)) return false;
   if (keyA && keyB && !sameStreet(keyA, keyB)) return false;
   // Starting prices differ between portals because some add fees, so ignore them.
   if (a.source !== b.source && BUILDING_SOURCES.has(a.source) && BUILDING_SOURCES.has(b.source))
     return Boolean(keyA && keyB);
   if (!a.price_min || !b.price_min) return false;
-  if (a.source === b.source) return a.price_min === b.price_min && (words(a.title) === words(b.title) || reposted(a, b));
+  if (a.source === b.source) return a.price_min === b.price_min && (titleA === titleB || reposted(a, b));
   if (keyA && keyB) return Math.abs(a.price_min - b.price_min) <= 0.02 * a.price_min;
   if (a.lat === null || b.lat === null || a.price_min !== b.price_min) return false;
   // Craigslist pins are approximate, so also require the exact price.
   return meters(a.lat, a.lng!, b.lat, b.lng!) <= 60;
 }
 
+/** `sameHome` is only ever true for two rows that share one of these: the street address or the exact rent. */
+function clues({ row, key }: Read): string[] {
+  const type = `${row.kind} ${row.beds_min}`;
+  return [key && `${type} at ${streetStem(key)}`, row.price_min && `${type} for ${row.price_min}`].filter((clue): clue is string => Boolean(clue));
+}
+
 /** Gives every row for the same home the same `group_id`. */
 export function groupDuplicates(rows: Row[]) {
-  const keys = new Map(rows.map((r) => [r, streetKey(r.address)]));
   const order = (r: Row) => `${r.first_seen} ${r.id}`;
-  const buckets = new Map<string, Row[][]>();
+  const groups: Read[][] = [];
+  /** The groups with each clue, by position. Comparing every row with every group takes seconds on a phone. */
+  const index = new Map<string, Set<number>>();
   for (const row of [...rows].sort((a, b) => (order(a) < order(b) ? -1 : 1))) {
-    const bucket = `${row.kind} ${row.beds_min}`;
-    if (!buckets.has(bucket)) buckets.set(bucket, []);
-    const groups = buckets.get(bucket)!;
-    let group = groups.find((members) => {
-      const matches = members.map((m) => sameHome(m, row, keys));
+    const read = readRow(row);
+    const mine = clues(read);
+    // Oldest group first
+    const likely = [...new Set(mine.flatMap((clue) => [...(index.get(clue) ?? [])]))].sort((a, b) => a - b);
+    let at = likely.find((i) => {
+      const matches = groups[i].map((m) => sameHome(m, read));
       // Two distinct posts on one site are two units, even if both match a third post.
-      return matches.includes(true) && !members.some((m, i) => (m.source === row.source && !matches[i]) || differentUnits(m.address, row.address));
+      return matches.includes(true) && !groups[i].some((m, j) => (m.row.source === row.source && !matches[j]) || otherUnit(m.unit, read.unit));
     });
-    if (group) group.push(row);
-    else groups.push((group = [row]));
-    row.group_id = group[0].id;
+    if (at === undefined) at = groups.push([read]) - 1;
+    else groups[at].push(read);
+    for (const clue of mine) {
+      const known = index.get(clue);
+      if (known) known.add(at);
+      else index.set(clue, new Set([at]));
+    }
+    row.group_id = groups[at][0].row.id;
   }
 }

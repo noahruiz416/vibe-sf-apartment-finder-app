@@ -2,7 +2,7 @@
 import type { Agent, Message } from "../engine/agents";
 import { rentControlled } from "../engine/buildings";
 import type { Listing } from "../engine/model";
-import { comparison, distance, price, size } from "./format";
+import { comparison, distance, price, size, tenantRent } from "./format";
 
 export const MAX_LISTINGS = 20;
 
@@ -15,6 +15,7 @@ export function describe(l: Listing, full: boolean): string {
     l.address && l.neighborhood,
     l.area && l.area !== l.neighborhood && `in the ${l.area} area`,
     comparison(l),
+    l.tenants && `recent tenants of ${l.tenants.homes} homes this size within 400 m typically pay ${tenantRent(l.tenants)}, as reported by owners`,
     l.review ? `the user labeled it ${l.review === "scam" ? "a scam" : "legitimate"}` : l.scam >= 0.2 && `${Math.round(l.scam * 100)}% estimated probability of a scam: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
     l.muni_m !== null && `Muni stop ${distance(l.muni_m)}`,
     l.bart_m !== null && `${l.bart_name} BART ${distance(l.bart_m)}`,
