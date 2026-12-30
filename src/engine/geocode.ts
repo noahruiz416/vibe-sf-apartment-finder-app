@@ -71,6 +71,22 @@ export async function askCity(client: Client, addresses: string[]): Promise<Map<
   return found;
 }
 
+/** A search result for a place you go to. */
+export interface Found {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+/** Looks up an address, a landmark or a city anywhere. OpenStreetMap allows this for searches that a person starts, up to one a second. */
+export async function findPlace(client: Client, text: string): Promise<Found[]> {
+  const rows: Json[] = await client.json(withParams("https://nominatim.openstreetmap.org/search", {
+    q: text.trim().slice(0, 200), format: "jsonv2", limit: 5, "accept-language": "en",
+    viewbox: "-123.1,38.4,-121.4,36.9", // prefers the Bay Area
+  }));
+  return rows.map((r) => ({ label: r.display_name, lat: Number(r.lat), lng: Number(r.lon) }));
+}
+
 /** The city answers HTTP 414 when a request is too long, which happens at about 190 addresses. */
 const AT_ONCE = 100;
 

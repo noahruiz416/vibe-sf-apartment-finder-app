@@ -1,8 +1,9 @@
 /** Merges duplicates into one home, then filters and sorts. */
 import { conversion, isShort } from "./terms";
-import { meters, NICKNAMES } from "./geo";
+import { flight, type Transit } from "./commute";
+import { NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
-import { type Filters, historyOf, reversedRent, type Listing, type Point, type Row, type Status } from "./model";
+import { type Filters, historyOf, reversedRent, type Listing, type Place, type Row, type Status } from "./model";
 import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, signals, train } from "./trust";
 
 type Mark = { status: Status; note: string };
@@ -121,7 +122,7 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
     reasons,
     review: review ? (review.fake ? "scam" : "legitimate") : null,
     short: isShort(home),
-    miles: null,
+    trips: [],
     status: mark?.status ?? null,
     mark_note: mark?.note ?? "",
     previous_price: home.history.at(-2)?.price ?? null,
@@ -160,6 +161,19 @@ export function evidence(rows: Row[], group: string, clues: Clues): Omit<Review,
 /** So "O’Farrell Street" finds "OFarrell St". */
 const plain = (text: string) => text.toLowerCase().replace(/['’]/g, "").replace(/\bstreet\b/g, "st").replace(/\bavenue\b/g, "ave");
 
+/** The words of a home, worked out once, because a search runs on every key you press. */
+const texts = new WeakMap<Listing, { text: string; offers: () => string }>();
+function textOf(home: Listing) {
+  let known = texts.get(home);
+  if (!known) {
+    const all = [home.title, home.address, home.neighborhood, home.area, home.description, ...home.amenities].filter(Boolean).join(", ");
+    let offers: string | undefined;
+    // In this order, because "Folsom St parking" is not on the street
+    texts.set(home, (known = { text: plain(all), offers: () => (offers ??= plain(offered(all))) }));
+  }
+  return known;
+}
+
 function matches(home: Listing, f: Filters): boolean {
   // Labeling something a scam also hides it.
   const hidden = home.status === "hidden" || (home.review === "scam" && home.status !== "saved");
@@ -185,9 +199,8 @@ function matches(home: Listing, f: Filters): boolean {
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {
-    const all = [home.title, home.address, home.neighborhood, home.area, home.description, ...home.amenities].filter(Boolean).join(", ");
-    const text = plain(all);
-    const has = f.feature.length ? plain(offered(all)) : ""; // in this order, because "Folsom St parking" is not on the street
+    const { text, offers } = textOf(home);
+    const has = f.feature.length ? offers() : "";
     if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : Object.hasOwn(FEATURES, name) && FEATURES[name].test(has)))) return false;
     // Punctuation separates words, as in "Mission, laundry"
     const words = plain(f.q).split(/[^\p{L}\p{N}$#./-]+/u).map((word) => word.replace(/^[./-]+|[./-]+$/g, "")).filter(Boolean);
@@ -197,13 +210,13 @@ function matches(home: Listing, f: Filters): boolean {
   return true;
 }
 
-export function search(homes: Listing[], filters: Filters, near: Point | null): Listing[] {
+export function search(homes: Listing[], filters: Filters, places: Place[] = [], transit: Transit | null = null): Listing[] {
   if (reversedRent(filters)) return []; // A building with a wide range could otherwise pass both limits.
   let found = homes
     .filter((h) => matches(h, filters))
     .map((h) =>
-      near && h.lat !== null
-        ? { ...h, miles: Math.round(meters(near.lat, near.lng, h.lat, h.lng!) / 160.9344) / 10 }
+      places.length && h.lat !== null
+        ? { ...h, trips: places.map((p) => (transit ? transit.trip(h.lat!, h.lng!, p) : flight(h.lat!, h.lng!, p))) }
         : h,
     );
   const value: Record<string, (h: Listing) => number | null> = {
@@ -214,7 +227,8 @@ export function search(homes: Listing[], filters: Filters, near: Point | null): 
     // A rent under half the typical level usually indicates a room, a teaser price or a scam.
     value: (h) => (h.scam >= LIKELY_SCAM || (h.vs_median ?? 0) <= -0.5 ? null : h.vs_median),
     suspicious: (h) => -h.scam,
-    distance: (h) => h.miles,
+    distance: (h) => h.trips[0]?.miles ?? null,
+    commute: (h) => h.trips[0]?.minutes ?? null,
     drop: (h) => (h.previous_price && h.price_min && h.price_min < h.previous_price ? h.price_min / h.previous_price : null),
   };
   const key = Object.hasOwn(value, filters.sort) ? value[filters.sort] : value.newest;

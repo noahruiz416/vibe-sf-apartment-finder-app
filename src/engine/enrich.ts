@@ -28,10 +28,9 @@ function describePlace(rows: Row[], stops: PointGrid, incidents: PointGrid) {
   }
   if (incidents.empty) return;
   const sorted = placed.map((r) => r.incidents!).sort((a, b) => a - b);
-  for (const row of placed) {
-    const below = sorted.findIndex((n) => n >= row.incidents!);
-    row.incidents_pct = Math.round((100 * below) / sorted.length);
-  }
+  const below = new Map<number, number>();
+  sorted.forEach((n, i) => { if (!below.has(n)) below.set(n, i); });
+  for (const row of placed) row.incidents_pct = Math.round((100 * below.get(row.incidents!)!) / sorted.length);
 }
 
 function median(values: number[]): number {

@@ -21,6 +21,8 @@ export interface Followed {
 export interface Collected {
   /** One for each source, in order. An error means the site gave us nothing. */
   search: Promise<(Result | Error)[]>;
+  /** The same, each as soon as it is there. */
+  searches: Promise<Result | Error>[];
   /** Starts for each site as soon as its own search is done. Never fails. */
   follow: Promise<Followed>;
 }
@@ -63,7 +65,7 @@ export function collect(client: Client, sources: Source[], geojson: Promise<Json
   const visits = searches.map(async (search, i) => {
     await visit(sources[i], await search).catch((error) => console.warn(`could not look into ${sources[i].name}:`, message(error)));
   });
-  return { search: Promise.all(searches), follow: Promise.all(visits).then(() => followed) };
+  return { search: Promise.all(searches), searches, follow: Promise.all(visits).then(() => followed) };
 }
 
 /** A removed page is not requested again. Other failures may be temporary. */

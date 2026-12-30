@@ -4,11 +4,11 @@ import { enrich } from "./enrich";
 import { type LatLng, Neighborhoods, PointGrid } from "./geo";
 import { locate } from "./geocode";
 import { type Client, refused } from "./http";
-import { type Details, fill, historyOf, type Row, type Trend } from "./model";
+import { type Details, fill, historyOf, type Raw, type Row, type Trend } from "./model";
 import type { Nearby } from "./nearby";
 import { OpenData } from "./opendata";
 import { evidence, type Marks, spread, spreadMarks } from "./search";
-import { message, type Result, type Source } from "./sources/base";
+import { type Json, message, type Result, type Source } from "./sources/base";
 import type { Storage } from "./storage";
 import { check, expire, inCity, store } from "./track";
 import { investigate, type Reviews } from "./trust";
@@ -71,7 +71,8 @@ export async function refresh(
 
   // 1. Collect
   const geojson = data.neighborhoods();
-  const { search, follow } = collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done);
+  const { search, searches, follow } = collect(client, sources, geojson, { rows: before.state.rows, details: before.details, saved }, done);
+  const early = before.state.rows.some((r) => r.active) ? null : showEarly(storage, sources, searches, geojson, load, inTurn);
   try {
     const [shapes, smaller, stops, incidents, buildings, tenants, results] = await Promise.all([
       geojson.catch((error) => error as Error),
@@ -82,6 +83,7 @@ export async function refresh(
       data.tenants(),
       search,
     ]);
+    await early;
     if (results.every((r) => r instanceof Error)) {
       // If nothing answered we are offline. Change nothing, so opening the app tries again.
       if (results.filter(refused).length < results.length / 2) throw new Error("Couldn't reach any site. Check your internet connection");
@@ -116,7 +118,7 @@ export async function refresh(
       const known = { ...details, ...learned };
       const all = rows
         .filter((r) => r.active || r.last_seen > forget || marks[r.id])
-        .map((r) => fill(r, known[r.id]));
+        .map((r) => ({ ...fill(r, known[r.id]) })); // a copy, because storage may still hold the original
       // If the map of smaller areas is unavailable, keep what we knew.
       if (smaller) for (const r of all) r.area = r.lat === null || r.lng === null ? null : smaller.find(r.lat, r.lng);
       const active = all.filter((r) => r.active);
@@ -167,7 +169,7 @@ export async function refresh(
           runs[name] = { finished_at, ok: false, found: 0, message: message(error), failing_since, ...no };
         }
       });
-      return { old: new Map(state.rows.map((r) => [r.id, r])), ...(await save(current, [...rows.values()], runs, {}, ready, now)) };
+      return { old: new Map(before.state.rows.map((r) => [r.id, r])), ...(await save(current, [...rows.values()], runs, {}, ready, now)) };
     });
 
     // The same again with what the listings' own pages said
@@ -197,6 +199,48 @@ export async function refresh(
     };
   } finally {
     await follow; // or the next refresh would overlap these requests
+  }
+}
+
+/** Between two early saves, in milliseconds. */
+const EARLY = 3000;
+
+/**
+ * The first time, there is nothing to look at while the slowest site is still being read. So this saves what the other
+ * sites found, without the city's records. The sites do not count as searched until the refresh itself saves them.
+ */
+async function showEarly(
+  storage: Storage, sources: Source[], searches: Promise<Result | Error>[], geojson: Promise<Json>,
+  load: () => Promise<Saved>, inTurn: <T>(job: () => Promise<T>) => Promise<T>,
+) {
+  try {
+    const hoods = new Neighborhoods(await geojson);
+    const found = new Map<string, Raw[]>();
+    const waiting = new Map(searches.map((search, i) => [i, search.then((result) => {
+      // Homes that still need a position may turn out to be outside the city.
+      if (!(result instanceof Error)) found.set(sources[i].name, inCity(result.listings.filter((l) => l.lat !== null), hoods));
+      waiting.delete(i);
+    })]));
+    let last = -Infinity;
+    while (waiting.size > 1) {
+      await Promise.race(waiting.values());
+      const wait = last + EARLY - Date.now();
+      if (wait > 0) await Promise.race([Promise.all(waiting.values()), new Promise((done) => setTimeout(done, wait))]);
+      if (!waiting.size) return; // the refresh is about to save everything
+      if (![...found.values()].some((listings) => listings.length)) continue;
+      await inTurn(async () => {
+        const { state } = await load();
+        const rows = new Map(state.rows.map((r) => [r.id, { ...r }]));
+        for (const [name, listings] of found) store(rows, name, listings, false, new Date());
+        found.clear();
+        const none = new PointGrid([]);
+        enrich([...rows.values()], none, none, null);
+        await storage.write("state", { ...state, rows: [...rows.values()] });
+      });
+      last = Date.now();
+    }
+  } catch (error) {
+    console.warn("could not show listings early:", message(error)); // the refresh itself reports what is wrong
   }
 }
 

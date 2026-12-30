@@ -79,6 +79,22 @@ export function fill(row: Row, more: Partial<Row> | undefined): Row {
 export const historyOf = (row: Partial<Row>): Row["history"] =>
   row.history ?? (row.price_min ? [{ at: row.first_seen!, price: row.price_min }] : []);
 
+/** Somewhere you go often, such as work. The first one decides the order when you sort by it. */
+export interface Place {
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+/** From a home to one of your places. */
+export interface Trip {
+  to: string;
+  miles: number;
+  /** By transit on a weekday morning, or on foot if there are no lines. Null if neither gets you there. */
+  minutes: number | null;
+  lines: string[];
+}
+
 /** A home on screen: one or more rows that turned out to be the same place. */
 export interface Listing extends Row {
   previous_price: number | null;
@@ -90,7 +106,8 @@ export interface Listing extends Row {
   review: "legitimate" | "scam" | null;
   /** Offered for less than four weeks, so its price is not a monthly rent. */
   short: boolean;
-  miles: number | null;
+  /** One for each of your places, in their order. Empty if the home has no position. */
+  trips: Trip[];
   status: Status;
   mark_note: string;
   offers: (Pick<Row, "id" | "source" | "url" | "history" | "first_seen"> & { price: number | null; gone: string | null })[];

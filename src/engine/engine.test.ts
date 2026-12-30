@@ -728,8 +728,8 @@ test("a home without coordinates takes the place of its other copy", async () =>
     source("rentable", () => [make("rentable", "1")]),
   ]);
   await engine.refresh();
-  const homes = await engine.getListings({ ...EMPTY, neighborhood: ["Testville"] }, { lat: 37.75, lng: -122.42 });
-  expect(homes.map((h) => [h.id, h.offers.length, h.lat, h.bart_name, h.miles])).toEqual([["appfolio:1", 2, 37.75, "24th St Mission", 0]]);
+  const homes = await engine.getListings({ ...EMPTY, neighborhood: ["Testville"] }, [{ name: "Work", lat: 37.75, lng: -122.42 }]);
+  expect(homes.map((h) => [h.id, h.offers.length, h.lat, h.bart_name, h.trips[0].miles])).toEqual([["appfolio:1", 2, 37.75, "24th St Mission", 0]]);
 });
 
 test("two units in one building are two homes", async () => {

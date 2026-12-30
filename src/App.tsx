@@ -14,6 +14,7 @@ import { FilterSheet, RentWarning } from "./components/FilterSheet";
 import { ago } from "./shared/format";
 import { ListingCard } from "./components/ListingCard";
 import { MapView } from "./components/MapView";
+import { PlacesDialog } from "./components/PlacesDialog";
 import { ShareDialog } from "./components/ShareDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toast } from "./components/Toast";
@@ -33,7 +34,8 @@ export function App({ onStopped }: { onStopped: () => void }) {
   const [open, setOpen] = useState<Listing | null>(null);
   const [hid, setHid] = useState<Listing | null>(null); // for undo
   const [sharing, setSharing] = useState<Listing[] | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null); // the name of the place to put on the map
+  const [showPlaces, setShowPlaces] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [settings, setSettings] = useState(false);
   const [adding, setAdding] = useState(sharedPost); // the text to start from, or null when closed
@@ -41,7 +43,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
 
   const list = useRef<HTMLElement>(null);
   const fail = useCallback((e: Error) => setError(e.message), []);
-  const { filters, update, near, setNear, clearPlace, listings, listingError, markListing, keeping, reload, version } = useListings();
+  const { filters, update, places, changePlaces, listings, listingError, markListing, keeping, reload, version } = useListings();
   const loadMeta = useCallback(() => api.getMeta().then(setMeta).catch(fail), [fail]);
   const loadAgents = useCallback(() => api.getAgents().then(setAgents).catch(fail), [fail]);
 
@@ -78,7 +80,8 @@ export function App({ onStopped }: { onStopped: () => void }) {
     const timer = setInterval(loadMeta, 1500);
     return () => clearInterval(timer);
   }, [refreshing, loadMeta]);
-  useEffect(reload, [meta?.last_refresh]);
+  const known = meta?.sources.reduce((sum, s) => sum + s.count, 0);
+  useEffect(reload, [meta?.last_refresh, known]); // the first refresh saves listings along the way
 
   const labels = useMemo(() => Object.fromEntries((meta?.sources ?? []).map((s) => [s.name, s.label])), [meta]);
   const refresh = () => api.startRefresh().then(loadMeta).catch(fail);
@@ -93,7 +96,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
     }).finally(reload);
   };
   const review = (l: Listing, scam: boolean | null) =>
-    api.review(l.id, scam).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, miles: o.miles } : o)); reload(); return loadMeta(); }).catch(fail);
+    api.review(l.id, scam).then((now) => { setOpen((o) => (o?.id === l.id ? { ...now, id: l.id, trips: o.trips } : o)); reload(); return loadMeta(); }).catch(fail);
   const heart = (l: Listing) => mark(l, l.status === "saved" ? null : "saved", l.mark_note);
   const go = (next: Page, view = filters.view) => {
     setPage(next);
@@ -103,15 +106,17 @@ export function App({ onStopped }: { onStopped: () => void }) {
     setOpen(l);
     setSelected(l.id);
     // The listing's own page often has more detail. Keep any changes made while it loaded.
-    api.lookCloser(l.id).then((now) => now && setOpen((o) =>
-      o?.id === l.id ? { ...now, id: l.id, miles: o.miles, status: o.status, mark_note: o.mark_note, review: o.review } : o)).catch(() => {});
+    const fill = (now: Listing | null) => now && setOpen((o) =>
+      o?.id === l.id ? { ...now, id: l.id, trips: o.trips, status: o.status, mark_note: o.mark_note, review: o.review } : o);
+    // The server leaves long texts out of the list, so ask for those first. Reading the site takes longer and can fail.
+    api.getListing(l.id).then(fill).catch(() => {}).then(() => api.lookCloser(l.id)).then(fill).catch(() => {});
   };
   const ask = (l: Listing) => {
     setOpen(null);
     setAbout(l);
     setPage("ask");
   };
-  const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
+  const sorts = Object.entries(SORTS).filter(([value]) => (value !== "distance" && value !== "commute") || places.length > 0);
   const sites = meta?.sources.filter((s) => s.name !== "added").length ?? 0;
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
   const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
@@ -124,7 +129,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
   const found = listings?.length ?? 0;
   const title = !listings ? "Homes" : keeping ? (filters.view === "saved" ? "Saved" : "Hidden") : count(found, filters.view === "new" ? "new home" : "home");
   const picked = listings?.find((l) => l.id === selected);
-  const sheets = [open, sharing, showFilters, settings, adding !== null && meta].filter(Boolean).length;
+  const sheets = [open, sharing, showFilters, settings, showPlaces, adding !== null && meta].filter(Boolean).length;
   // The browser's Back button closes the top sheet instead of leaving Vibe. Each sheet adds its own entry when it opens,
   // because browsers skip entries that were not added by a press or a key.
   useEffect(() => {
@@ -145,6 +150,8 @@ export function App({ onStopped }: { onStopped: () => void }) {
     return () => removeEventListener("popstate", moved);
   }, []);
 
+  // Places can change while a listing is open.
+  const current = open && { ...open, trips: listings?.find((l) => l.id === open.id)?.trips ?? open.trips };
   const nothing = emptyMessage(filters, active, !!meta?.last_refresh, refreshing);
 
   const tabs = [
@@ -267,10 +274,10 @@ export function App({ onStopped }: { onStopped: () => void }) {
         </section>
 
         <div className="map-pane">
-          <MapView listings={listings ?? []} selected={selected} near={near} picking={picking}
-            onSelect={setSelected} onPick={({ lat, lng }) => { setNear({ lat, lng }); setPicking(false); }} />
-          <button className="place" aria-pressed={picking} onClick={near ? clearPlace : () => setPicking(!picking)}>
-            {near ? <X /> : <Navigation />} {near ? "Clear my place" : picking ? "Tap your place on the map" : "Set my place"}
+          <MapView listings={listings ?? []} selected={selected} places={places} picking={picking !== null}
+            onSelect={setSelected} onPick={({ lat, lng }) => { changePlaces([...places, { name: picking!, lat, lng }]); setPicking(null); }} />
+          <button className="place" aria-pressed={picking !== null} onClick={() => (picking === null ? setShowPlaces(true) : setPicking(null))}>
+            {picking === null ? <Navigation /> : <X />} {picking === null ? "My places" : `Tap the map to place ${picking}`}
           </button>
           {picked && (
             <div className="peek">
@@ -294,9 +301,9 @@ export function App({ onStopped }: { onStopped: () => void }) {
         </Toast>
       )}
       {open && (
-        <Detail key={open.id} listing={open} labels={labels} onMark={(status, note) => mark(open, status, note)}
+        <Detail key={open.id} listing={current!} labels={labels} onMark={(status, note) => mark(open, status, note)}
           onReview={(scam) => review(open, scam)} onRemove={() => api.removePost(open.offers.find((o) => o.source === "added")!.id).then(() => { setOpen(null); reload(); return loadMeta(); }).catch(fail)}
-          onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
+          onPlaces={() => setShowPlaces(true)} onShare={() => setSharing([open])} onAsk={() => ask(open)} onMap={() => { setOpen(null); go("map", keeping ? "all" : filters.view); }} onClose={() => setOpen(null)} />
       )}
       {sharing && <ShareDialog homes={sharing} onClose={() => setSharing(null)} />}
       {showFilters && (
@@ -314,6 +321,10 @@ export function App({ onStopped }: { onStopped: () => void }) {
             reload();
             loadMeta();
           }} />
+      )}
+      {showPlaces && (
+        <PlacesDialog places={places} onChange={changePlaces} onClose={() => setShowPlaces(false)}
+          onPick={(name) => { setShowPlaces(false); setOpen(null); setPicking(name); go("map", keeping ? "all" : filters.view); }} />
       )}
       {settings && <SettingsDialog agents={agents} filters={filters} onAgentsChanged={loadAgents} onStopped={onStopped}
         onReview={() => { setSettings(false); setPage("list"); update({ view: "all", sort: "suspicious" }); }} onClose={() => setSettings(false)} />}

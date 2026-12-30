@@ -2,9 +2,12 @@
 import { type AgentInput, Agents, type Message } from "./agents";
 import { taken } from "./collect";
 import { Client } from "./http";
-import { type Details, fill, type Filters, type Listing, listing, type Meta, type Point, type Post, type Row, type Status, type Trend } from "./model";
+import { type Details, fill, type Filters, type Listing, listing, type Meta, type Place, type Post, type Row, type Status, type Trend } from "./model";
 import { OpenData } from "./opendata";
 import { oneAtATime } from "./queue";
+import { type Amenity, amenities, places as bundledPlaces } from "./amenities";
+import { transit } from "./commute";
+import { findPlace } from "./geocode";
 import { refresh, type Saved, type State } from "./refresh";
 import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
@@ -22,7 +25,7 @@ const NO_DETAILS: Details = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
+  "getListings", "getListing", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "getAmenities", "findPlace", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -49,7 +52,7 @@ export class Engine {
   private agents: Agents;
   /** One for everything, because the pause between requests to a site only holds within a client. */
   private client: Client;
-  private view: (Saved & { homes: Listing[] }) | null = null;
+  private view: (Saved & { homes: Listing[]; /** The saved object that `state` was made from. */ from: State }) | null = null;
   private running: Promise<void> | null = null;
   private checked = 0;
   private tested: { reviews: Reviews; outcomes: Reviews; report: Report } | null = null;
@@ -78,9 +81,10 @@ export class Engine {
     const details = (await this.storage.read<Details>("details")) ?? NO_DETAILS;
     const outcomes = (await this.storage.read<Reviews>("outcomes")) ?? NO_REVIEWS;
     const { view } = this;
-    if (view?.state !== state || view.marks !== marks || view.reviews !== reviews || view.outcomes !== outcomes || view.details !== details) {
-      const rows = state.rows.map((r) => fill(r, details[r.id]));
-      this.view = { state: { ...state, rows }, marks, reviews, outcomes, details, homes: toHomes(rows, marks, reviews, outcomes) };
+    if (view?.from !== state || view.marks !== marks || view.reviews !== reviews || view.outcomes !== outcomes || view.details !== details) {
+      const same = view?.from === state && view.details === details;
+      const filled = same ? view.state : { ...state, rows: state.rows.map((r) => fill(r, details[r.id])) };
+      this.view = { from: state, state: filled, marks, reviews, outcomes, details, homes: toHomes(filled.rows, marks, reviews, outcomes) };
     }
     const last_refresh = this.sources.map((s) => (state.runs[s.name]?.ok ? state.runs[s.name].finished_at : "")).sort().at(-1) || null;
     // When most sites failed, you may try again immediately.
@@ -89,8 +93,9 @@ export class Engine {
     return { ...this.view!, last_refresh, age };
   }
 
-  async getListings(filters: Filters, near: Point | null) {
-    return search((await this.load()).homes, filters, near);
+  async getListings(filters: Filters, places: Place[] | null = null) {
+    const [{ homes }, timetable] = await Promise.all([this.load(), places?.length ? transit().catch(() => null) : null]);
+    return search(homes, filters, places ?? [], timetable);
   }
 
   async getMeta(): Promise<Meta> {
@@ -134,6 +139,19 @@ export class Engine {
     await this.learn(learned);
     return (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id)) ?? null;
   }
+
+  /** Everything known about one home, without asking its site. */
+  async getListing(id: string): Promise<Listing | null> {
+    return (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id)) ?? null;
+  }
+
+  /** What is around a home. Null if its position is unknown. */
+  async getAmenities(id: string): Promise<Amenity[] | null> {
+    const home = (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id));
+    return home?.lat == null ? null : amenities(await bundledPlaces(), home.lat, home.lng!);
+  }
+
+  findPlace = (text: string) => findPlace(this.client, text);
 
   private learn = (more: Details) =>
     this.inTurn(async () => this.storage.write("details", { ...(await this.load()).details, ...more }));

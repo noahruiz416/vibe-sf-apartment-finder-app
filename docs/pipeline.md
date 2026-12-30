@@ -15,7 +15,7 @@ flowchart TD
   save -.->|previous results| track
 ```
 
-[`refresh()`](../src/engine/refresh.ts) runs steps 1 through 5. It saves once when all sites have answered the search, so you see the listings, and again after it has read individual listings. In a simulated refresh of 2,280 listings, that showed them after 25 seconds instead of 44. Changing a filter runs only step 6.
+[`refresh()`](../src/engine/refresh.ts) runs steps 1 through 5. It saves once when all sites have answered the search, so you see the listings, and again after it has read individual listings. The first time, when there is nothing to look at yet, it also saves what each site found as soon as that site is done, at most every 3 seconds. In a simulated first refresh of 2,280 listings, that showed the first ones after 10 seconds instead of 32. Changing a filter runs only step 6.
 
 ## 1. Collect
 
@@ -107,6 +107,14 @@ Removed listings are deleted 60 days after they were last seen, unless you have 
 ## 6. Show
 
 [`search.ts`](../src/engine/search.ts), [`trust.ts`](../src/engine/trust.ts), [`index.ts`](../src/engine/index.ts)
+
+Three parts of a listing are worked out only when they are shown, from files that ship with Vibe:
+
+- **Travel times** ([`commute.ts`](../src/engine/commute.ts)) use the average weekday morning timetables of Muni, BART and Caltrain, from 7 to 10. Vibe works out the best way to each of your places from every stop once, then adds the walk from each home. A trip includes walking at 80 meters a minute, half the time between departures as the wait, and up to four rides. For 125 test trips, the median difference from a simulation of the full timetable was 1.6 minutes, and 90% were within 6.1 minutes. Trips to downtown Berkeley came out about 6 minutes too long.
+- **Nearby places** ([`amenities.ts`](../src/engine/amenities.ts)) come from OpenStreetMap. Parks are measured from their edge.
+- **Distances** to your places are straight lines.
+
+[`scripts/city-data.py`](../scripts/city-data.py) makes [the files](../src/engine/bundled/NOTICE.md).
 
 Listings with the same `group_id` are displayed as one home. The listing from the source closest to the landlord is used, and missing information is taken from the other copies. Weekly and nightly prices are converted to a monthly rent ([`terms.ts`](../src/engine/terms.ts)). The scam classifier then scores the home, and your filters and sort order are applied.
 

@@ -1,4 +1,4 @@
-import type { Listing } from "../engine/model";
+import type { Listing, Trip } from "../engine/model";
 import { LIKELY_SCAM } from "../engine/trust";
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -48,6 +48,9 @@ export function distance(meters: number): string {
   const miles = meters / 1609.344;
   return miles < 0.1 ? `${Math.round((meters * 3.281) / 10) * 10} ft` : `${miles.toFixed(1)} mi`;
 }
+
+/** "28 min, 14 then BART" */
+export const route = ({ minutes, lines }: Trip) => `${minutes} min, ${lines.length ? lines.join(" then ") : "on foot"}`;
 
 /** The range that holds the median rent of recent tenants nearby. */
 export const tenantRent = ({ low, high }: NonNullable<Listing["tenants"]>) => (high === null ? `${dollars(low)} or more` : `${dollars(low)}–${dollars(high)}`);

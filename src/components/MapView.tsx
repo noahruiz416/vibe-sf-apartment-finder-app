@@ -1,14 +1,14 @@
 import { Capacitor } from "@capacitor/core";
 import L from "leaflet";
 import { useEffect, useRef } from "react";
-import type { Listing, Point } from "../engine/model";
+import type { Listing, Place, Point } from "../engine/model";
 import { NativeTiles } from "../engine/tiles";
 import { shortPrice } from "../shared/format";
 
 interface Props {
   listings: Listing[];
   selected: string | null;
-  near: Point | null;
+  places: Place[];
   picking: boolean;
   /** Null when the empty map is tapped. */
   onSelect: (id: string | null) => void;
@@ -19,7 +19,7 @@ const LABEL_ZOOM = 15; // below this, prices would overlap, so draw dots
 const color = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function MapView({ listings, selected, near, picking, onSelect, onPick }: Props) {
+export function MapView({ listings, selected, places, picking, onSelect, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map>(null);
   const layer = useRef<L.LayerGroup>(null);
@@ -102,15 +102,16 @@ export function MapView({ listings, selected, near, picking, onSelect, onPick }:
 
   useEffect(() => {
     pin.current!.clearLayers();
-    if (near)
+    for (const { name, lat, lng } of places)
       pin.current!.addLayer(
-        L.marker(near, {
+        L.marker([lat, lng], {
           icon: L.divIcon({ className: "near", html: "★", iconSize: [32, 32] }),
-          alt: "Your place",
+          alt: name,
+          title: name,
           zIndexOffset: 900,
         }),
       );
-  }, [near]);
+  }, [places]);
 
   // Leaflet adds its own classes to this element, so className must never change.
   useEffect(() => void box.current!.classList.toggle("picking", picking), [picking]);

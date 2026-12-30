@@ -68,10 +68,10 @@ test("duplicates are the same as when every pair is compared", () => {
 
 const quiet: Transport = async (url) => ({ status: 200, url, text: JSON.stringify(url.includes("geojson") ? HOODS : []) });
 function engineWith(sources: Source[]) {
-  const files = new Map<string, string>();
+  const files = new Map<string, unknown>();
   return new Engine({
-    read: async (name) => JSON.parse(files.get(name) ?? "null"),
-    write: async (name, value) => void files.set(name, JSON.stringify(value)),
+    read: async <T>(name: string) => (files.get(name) ?? null) as T | null,
+    write: async (name, value) => void files.set(name, JSON.parse(JSON.stringify(value))),
   }, sources, () => new Client(0, quiet));
 }
 
@@ -88,6 +88,34 @@ test("listings show before their own pages are read, and marks made meanwhile st
   release();
   expect(await refresh).toMatchObject({ listings: 2, added: 2, gone: 0, opened: 1 });
   expect((await engine.getListings({ ...EMPTY, view: "saved" }, null))[0]).toMatchObject({ baths: 2, mark_note: "call" });
+});
+
+test("the first refresh shows each site's homes while the slowest is still being read", async () => {
+  let release = () => {};
+  const slow = new Promise<void>((done) => { release = done; });
+  const engine = engineWith([
+    { name: "appfolio", label: "", fetch: async () => ({ ...emptyResult(), listings: [make("appfolio", "1"), make("appfolio", "2", { price_min: 2000, lat: null, lng: null, address: "1 Oak St, San Francisco" })] }) },
+    { name: "rentable", label: "", fetch: async () => { throw new Error("down"); } },
+    { name: "craigslist", label: "", fetch: async () => { await slow; return { ...emptyResult(), listings: [make("craigslist", "3", { price_min: 4000 })] }; } },
+  ]);
+  const refresh = engine.refresh();
+  await vi.waitFor(async () => expect((await engine.getListings(EMPTY)).map((l) => l.id)).toEqual(["appfolio:1"])); // the other has no position yet
+  expect((await engine.getMeta()).last_refresh).toBeNull(); // so an interrupted refresh starts over
+  await engine.setMark("appfolio:1", "saved", "");
+  release();
+  expect(await refresh).toMatchObject({ listings: 3, added: 3, gone: 0 });
+  expect((await engine.getListings({ ...EMPTY, view: "saved" })).map((l) => l.id)).toEqual(["appfolio:1"]);
+  const [first] = (await engine.getListings(EMPTY)).filter((l) => l.id === "appfolio:1");
+  expect(first.history).toHaveLength(1);
+});
+
+test("homes are only put together again when something changed", async () => {
+  const engine = engineWith([{ name: "appfolio", label: "", fetch: async () => ({ ...emptyResult(), listings: [make("appfolio", "1")] }) }]);
+  await engine.refresh();
+  const [home] = await engine.getListings(EMPTY);
+  expect((await engine.getListings(EMPTY))[0]).toBe(home);
+  await engine.setMark("appfolio:1", "saved", "");
+  expect((await engine.getListings(EMPTY))[0]).toMatchObject({ status: "saved" });
 });
 
 test("slow city records do not hold up the listings", async () => {
@@ -128,9 +156,9 @@ test("reads what tenants pay from the Rent Board's inventory", async () => {
     { point, beds: "One-Bedroom", rent: "$2751-$3000", homes: "6" }, { point, beds: "1", rent: "$3001-$3250", homes: "3" }, { point, beds: "One-Bedroom", rent: "$7000+", homes: "2" },
     { point, beds: "One-Bedroom", rent: "$0 (no rent paid by the occupant)", homes: "50" }, { point, beds: "Garage", rent: "$251-$500", homes: "50" }, { beds: "Studio", rent: "$1001-$1250", homes: "50" },
   ];
-  const client = new Client(0, async (url) => { asked.push(new URL(url).search); return { status: 200, url, text: JSON.stringify(asked.length === 1 ? [{ year: "2030" }] : rows) }; });
+  const client = new Client(0, async (url) => { asked.push(new URL(url).search); return { status: 200, url, text: JSON.stringify(rows) }; });
   const found = await downloadTenants(client, new Date("2031-02-01T12:00:00Z"));
-  expect(new URLSearchParams(asked[1]).get("$where")).toContain("submission_year='2030' AND occupancy_type='Occupied by non-owner' AND occupancy_or_vacancy_date>='2028-02-01'");
+  expect(new URLSearchParams(asked[0]).get("$where")).toContain("submission_year='2030' AND occupancy_type='Occupied by non-owner' AND occupancy_or_vacancy_date>='2028-02-01'");
   expect(found).toEqual([[37.75, -122.42, 1, 2750, 3000, 6], [37.75, -122.42, 1, 3000, 3250, 3], [37.75, -122.42, 1, 7000, null, 2]]);
 
   const tenants = new Tenants(found);
