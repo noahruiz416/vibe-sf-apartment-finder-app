@@ -112,6 +112,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
     setPage("ask");
   };
   const sorts = Object.entries(SORTS).filter(([value]) => value !== "distance" || near);
+  const sites = meta?.sources.filter((s) => s.name !== "added").length ?? 0;
   const failed = meta?.sources.filter((s) => s.ok === false) ?? [];
   const stopped = meta?.sources.filter((s) => s.ok && s.refused) ?? [];
   const applied = useMemo(() => keeping ? [] : activeFilters(filters, labels), [filters, keeping, labels]);
@@ -189,7 +190,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
               <h1 aria-live="polite">{title}</h1>
               <button className="status" onClick={refresh} disabled={refreshing}>
                 {refreshing
-                  ? `Checking sites, ${meta!.checked} of ${meta!.sources.length} done`
+                  ? meta!.checked < sites ? `Checking sites, ${meta!.checked} of ${sites} done` : "Reading the newest posts"
                   : meta?.last_refresh ? `Updated ${ago(meta.last_refresh)}` : "Refresh"}
                 <RefreshCw aria-label="Refresh" className={refreshing ? "spin" : ""} />
               </button>

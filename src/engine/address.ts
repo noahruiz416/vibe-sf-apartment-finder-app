@@ -25,12 +25,15 @@ export function sameStreet(a: string, b: string): boolean {
   return !/ \d+(st|nd|rd|th)$/.test(short) && long.startsWith(`${short} `) && SHORT.has(long.slice(short.length + 1));
 }
 
+/** The same for any two keys that `sameStreet` accepts: "2619 mission st" -> "2619 mission" */
+export function streetStem(key: string): string {
+  const words = key.split(" ");
+  return words.length > 2 && SHORT.has(words.at(-1)!) ? words.slice(0, -1).join(" ") : key;
+}
+
 /** "340 Ritch St #5" -> "5" */
-const unitOf = (address: string | null) =>
+export const unitOf = (address: string | null) =>
   [...(address ?? "").matchAll(/(?:#|\b(?:apt|unit|suite|ste)\b)[\s.#]*([a-z0-9]+)/gi)].at(-1)?.[1].toLowerCase().replace(/^0+(?=.)/, "");
 
 /** Both addresses name a unit, and not the same one. */
-export function differentUnits(a: string | null, b: string | null): boolean {
-  const [unitA, unitB] = [unitOf(a), unitOf(b)];
-  return Boolean(unitA && unitB) && unitA !== unitB;
-}
+export const otherUnit = (a: string | undefined, b: string | undefined) => Boolean(a && b) && a !== b;

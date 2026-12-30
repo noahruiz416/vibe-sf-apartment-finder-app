@@ -162,12 +162,13 @@ Choose the shortcut from the Share menu in Facebook, Reddit or Zillow. These app
 
 ### Terms of use
 
-DAHLIA and RentCast provide public APIs. The remaining sources are read from their web pages, and some of them, including Craigslist, restrict this in their terms of use. Vibe waits one second between requests to a site and stops if the site refuses. It is intended for one person's apartment search. Review the terms of each source before hosting or distributing Vibe.
+DAHLIA and RentCast provide public APIs. The remaining sources are read from their web pages, and some of them, including Craigslist and AppFolio, restrict this in their terms of use. Vibe waits one second between requests to a site and stops if the site refuses. It is intended for one person's apartment search. Review the terms of each source before hosting or distributing Vibe.
 
 ## Interpreting the figures
 
 - Rents are asking prices. For a large building, the figure is usually the price of the least expensive unit of that size.
 - The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants currently pay.
+- **Tenants pay** is that rent, for homes nearby that were rented in the last three years. Owners report it to the Rent Board in steps of $250, and the city does not check it. It can include subsidized homes and single rooms, so it can be lower than what you will find.
 - Craigslist locations are approximate, and distances and sub-neighborhoods based on them are approximate as well.
 - Sub-neighborhood borders come from a 2006 city map. The city calls them general locations, and residents may draw them differently.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident.

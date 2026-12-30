@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
 import type { Listing, Status } from "../engine/model";
+import { TENANT_YEARS } from "../engine/tenants";
 import { LIKELY_SCAM } from "../engine/trust";
-import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, timeline } from "../shared/format";
+import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, tenantRent, timeline } from "../shared/format";
 import { Photo, Price } from "./ListingCard";
 
 interface Props {
@@ -108,6 +109,12 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
       <section>
         <dl className="rows">
           {facts.map(([name, value]) => value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+          {l.tenants && (
+            <div>
+              <dt>Tenants pay</dt>
+              <dd>{tenantRent(l.tenants)} <small>Typical for {l.tenants.homes.toLocaleString("en-US")} homes this size within ¼ mile, rented in the last {TENANT_YEARS} years. Reported by owners.</small></dd>
+            </div>
+          )}
           {l.incidents !== null && (
             <div>
               <dt>Police reports</dt>
