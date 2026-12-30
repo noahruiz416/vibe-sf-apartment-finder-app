@@ -11,7 +11,7 @@ import { findPlace } from "./geocode";
 import { refresh, type Saved, type State } from "./refresh";
 import { evidence, type Marks, search, toHomes } from "./search";
 import { SOURCES } from "./sources";
-import { emptyResult, message, type Source } from "./sources/base";
+import { emptyResult, type Json, message, type Source } from "./sources/base";
 import { deviceStorage, type Storage } from "./storage";
 import { investigate, type Report, report, type Reviews } from "./trust";
 
@@ -25,7 +25,7 @@ const NO_DETAILS: Details = {};
 
 /** What the interface may call. The server exposes exactly these. */
 export const METHODS = [
-  "getListings", "getListing", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "getAmenities", "findPlace", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
+  "getListings", "getListing", "getMeta", "startRefresh", "refreshIfOld", "lookCloser", "getAmenities", "getBorders", "findPlace", "setMark", "review", "getReport", "addPost", "removePost", "getTrends",
   "getAgents", "putAgent", "deleteAgent", "askAgent",
 ] as const;
 export type Api = Pick<Engine, (typeof METHODS)[number]>;
@@ -150,6 +150,10 @@ export class Engine {
     const home = (await this.load()).homes.find((h) => h.offers.some((o) => o.id === id));
     return home?.lat == null ? null : amenities(await bundledPlaces(), home.lat, home.lng!);
   }
+
+  /** The borders of the city's smaller areas, as GeoJSON. */
+  getBorders = (): Promise<Json> =>
+    new OpenData(this.client, this.storage).areas().catch(() => { throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes"); });
 
   findPlace = (text: string) => findPlace(this.client, text);
 

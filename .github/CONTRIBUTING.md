@@ -46,6 +46,7 @@ For each generated file, document the path, source, how to reproduce it and why 
 - Commit the npm lockfile for repeatable installs and the shared Xcode project, Swift sources and licensed assets for building the iPhone app.
 - Keep generated Capacitor copies, signed builds, provisioning profiles, listing exports, mail settings, agent sessions and saved searches local. This includes files stored outside `data/` through `VIBE_DATA_DIR`.
 - `src/engine/bundled/transit.json` and `src/engine/bundled/places.json` are generated. Run `pip install osmium` and `python scripts/city-data.py` to make them again, for example when Muni changes its timetable. They come from the public schedules of Muni, BART and Caltrain and from OpenStreetMap. Vibe ships them so that travel times and nearby places work at once, and so that nobody learns where you work. [NOTICE.md](../src/engine/bundled/NOTICE.md) has the permissions, reviewed on December 30, 2026.
+- `src/engine/bundled/safety.json` is generated. Run `python scripts/safety.py` about twice a year to make it again. It holds the [safety score](../docs/pipeline.md#safety-score) of each neighborhood and smaller area, from public domain records of the city. Vibe ships it so that the filter works at once.
 - Use fictional listings in tests. Describe a source with a link and the permissions you checked. Do not copy a live response, photo or personal search into an issue or fixture.
 
 ### Before committing

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
+import { SafetySlider } from "./SafetySlider";
 import { AGES, BART, BATHS, BEDS, FEATURES, KINDS, SIZES, toggled, type ChoiceKey, type ListKey, type Options } from "../client/filterOptions";
 import { type Filters, type Meta, reversedRent } from "../engine/model";
 
@@ -124,6 +125,11 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
           {choice("Baths", "baths_min", BATHS)}
           {choice("BART", "bart_max_m", BART)}
         </div>
+      </section>
+      <section>
+        <h3>Safety score</h3>
+        <SafetySlider filters={filters} onChange={onChange} />
+        <p className="hint">Compares areas with the city's average, from what residents say, police reports, 911 calls and traffic injuries. Choose <b>Safety score</b> on the map to see the colors.</p>
       </section>
       <section>
         <div className="rows">

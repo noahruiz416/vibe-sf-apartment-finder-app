@@ -8,6 +8,11 @@ import type { Storage } from "./storage";
 import { downloadTenants, type Rented, Tenants } from "./tenants";
 
 const DAY = 86_400_000;
+/** Reports of theft, violence and damage. The rest, such as warrants, lost property and missing people, say little about an area. */
+const CRIMES = [
+  "Assault", "Robbery", "Homicide", "Rape", "Sex Offense", "Weapons Offense", "Weapons Carrying Etc", "Arson",
+  "Burglary", "Larceny Theft", "Motor Vehicle Theft", "Motor Vehicle Theft?", "Malicious Mischief", "Vandalism",
+];
 
 /** Downloads city datasets and keeps them on the device between refreshes. */
 export class OpenData {
@@ -77,9 +82,9 @@ export class OpenData {
     const since = new Date(Date.now() - 90 * DAY).toISOString().slice(0, 10);
     const query = {
       $select: "latitude,longitude",
-      $where: `incident_date >= '${since}' AND latitude IS NOT NULL AND report_type_code = 'II'`,
+      $where: `incident_date >= '${since}' AND latitude IS NOT NULL AND report_type_code = 'II' AND incident_category in(${CRIMES.map((c) => `'${c}'`).join()})`,
       $limit: 50000,
     };
-    return this.cached("incidents", 3, () => this.points(withParams(`${OPEN_DATA}/wg3w-h783.json`, query)));
+    return this.cached("crimes", 3, () => this.points(withParams(`${OPEN_DATA}/wg3w-h783.json`, query)));
   }
 }

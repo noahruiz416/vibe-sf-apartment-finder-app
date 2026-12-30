@@ -6,6 +6,7 @@ import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
 import type { Listing, Status } from "../engine/model";
 import { EVICTION_YEARS, PROJECT_YEARS } from "../engine/nearby";
+import { LEVELS, PARTS, safety } from "../engine/safety";
 import { TENANT_YEARS } from "../engine/tenants";
 import { LIKELY_SCAM } from "../engine/trust";
 import { ago, comparison, day, distance, dollars, goodPrice, percent, place, route, size, tenantRent, timeline } from "../shared/format";
@@ -48,6 +49,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
     document.addEventListener("visibilitychange", leaving);
     return () => document.removeEventListener("visibilitychange", leaving);
   });
+  const safe = safety(l);
   const [around, setAround] = useState<Amenity[] | null>(null);
   useEffect(() => {
     let stale = false;
@@ -129,10 +131,16 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
               <dd>{tenantRent(l.tenants)} <small>Typical for {l.tenants.homes.toLocaleString("en-US")} homes this size within ¼ mile, rented in the last {TENANT_YEARS} years. Reported by owners.</small></dd>
             </div>
           )}
+          {safe && (
+            <div>
+              <dt>Safety score</dt>
+              <dd>{safe.score} of 100, {LEVELS[safe.level - 1].toLowerCase()} <small>For all of {safe.place}. 50 is the city's average. {PARTS.filter(([key]) => safe[key] !== null).map(([key, label]) => `${label} ${safe[key]}`).join(" · ")}</small></dd>
+            </div>
+          )}
           {l.incidents !== null && (
             <div>
               <dt>Police reports</dt>
-              <dd>{l.incidents} nearby in 90 days <small>More than {l.incidents_pct}% of listings. Busy areas score higher.</small></dd>
+              <dd>{l.incidents} nearby in 90 days <small>Theft, violence and damage. More than {l.incidents_pct}% of listings. Busy areas have more.</small></dd>
             </div>
           )}
           {typeof l.noise === "number" && (

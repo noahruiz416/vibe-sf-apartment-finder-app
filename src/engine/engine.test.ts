@@ -9,7 +9,7 @@ import { Neighborhoods } from "./geo";
 import { askCity, geocode, locate } from "./geocode";
 import { Client, HttpError, type Transport } from "./http";
 import { Engine } from ".";
-import { bathsIn, bedsIn, EMPTY, type Filters, listing, type Post, type Raw, type Row } from "./model";
+import { bathsIn, bedsIn, EMPTY, type Filters, type Listing, listing, type Post, type Raw, type Row } from "./model";
 import { emptyResult, paginate, type Source } from "./sources/base";
 import { parsePage } from "./sources/apartmentlist";
 import { flagged, parsePost } from "./sources/craigslist";
@@ -17,6 +17,7 @@ import * as appfolio from "./sources/appfolio";
 import * as rentable from "./sources/rentable";
 import * as rentsfnow from "./sources/rentsfnow";
 import type { Storage } from "./storage";
+import { search } from "./search";
 import { store } from "./track";
 import { classify, type Signals, train } from "./trust";
 
@@ -890,4 +891,12 @@ test("excluding a site keeps the homes that another site also has", async () => 
   expect(await titles({})).toEqual(["Elm", "Oak"]);
   expect(await titles({ not_source: ["craigslist"] })).toEqual(["Elm"]);
   expect(await titles({ not_source: ["craigslist", "rentable"] })).toEqual([]);
+});
+
+test("the safety filter keeps neighborhoods at or above a level, and leaves out unrated ones", () => {
+  const home = (neighborhood: string | null) => ({ neighborhood, active: true, status: null, review: null, offers: [], history: [] }) as unknown as Listing;
+  const homes = ["Tenderloin", "Noe Valley", "Presidio", null].map(home);
+  const kept = (safety_min: string) => search(homes, { ...EMPTY, safety_min }).map((h) => h.neighborhood);
+  expect(kept("")).toHaveLength(4);
+  expect(kept("2")).toEqual(["Noe Valley"]);
 });

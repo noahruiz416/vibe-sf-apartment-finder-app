@@ -1,5 +1,5 @@
 import { App as Native } from "@capacitor/app";
-import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, SlidersHorizontal, X } from "lucide-react";
+import { ChartLine, Heart, House, Map as MapIcon, MessageCircle, Navigation, Plus, RefreshCw, Search, Settings, Share as ShareIcon, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddDialog } from "./components/AddDialog";
 import { AgentPanel } from "./components/AgentPanel";
@@ -11,10 +11,12 @@ import { sharedPost, useListings } from "./client/useListings";
 import { Detail } from "./components/Detail";
 import { reversedRent, type Listing, type Meta, type Status } from "./engine/model";
 import { FilterSheet, RentWarning } from "./components/FilterSheet";
+import type { Json } from "./engine/sources/base";
 import { ago } from "./shared/format";
 import { ListingCard } from "./components/ListingCard";
 import { MapView } from "./components/MapView";
 import { PlacesDialog } from "./components/PlacesDialog";
+import { SafetySlider } from "./components/SafetySlider";
 import { ShareDialog } from "./components/ShareDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toast } from "./components/Toast";
@@ -35,6 +37,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
   const [hid, setHid] = useState<Listing | null>(null); // for undo
   const [sharing, setSharing] = useState<Listing[] | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // the name of the place to put on the map
+  const [borders, setBorders] = useState<Json | "loading" | null>(null); // while the map shows safety scores
   const [showPlaces, setShowPlaces] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -110,6 +113,12 @@ export function App({ onStopped }: { onStopped: () => void }) {
       o?.id === l.id ? { ...now, id: l.id, trips: o.trips, status: o.status, mark_note: o.mark_note, review: o.review } : o);
     // The server leaves long texts out of the list, so ask for those first. Reading the site takes longer and can fail.
     api.getListing(l.id).then(fill).catch(() => {}).then(() => api.lookCloser(l.id)).then(fill).catch(() => {});
+  };
+  const toggleSafety = () => {
+    if (borders) return setBorders(null);
+    setBorders("loading");
+    // Ignore the answer if you switched it off meanwhile
+    api.getBorders().then((map) => setBorders((now: Json) => now && map), (e) => { setBorders(null); fail(e); });
   };
   const ask = (l: Listing) => {
     setOpen(null);
@@ -274,11 +283,24 @@ export function App({ onStopped }: { onStopped: () => void }) {
         </section>
 
         <div className="map-pane">
-          <MapView listings={listings ?? []} selected={selected} places={places} picking={picking !== null}
+          <MapView listings={listings ?? []} selected={selected} places={places} picking={picking !== null} borders={borders === "loading" ? null : borders}
             onSelect={setSelected} onPick={({ lat, lng }) => { changePlaces([...places, { name: picking!, lat, lng }]); setPicking(null); }} />
+          <div className="map-tools">
           <button className="place" aria-pressed={picking !== null} onClick={() => (picking === null ? setShowPlaces(true) : setPicking(null))}>
             {picking === null ? <Navigation /> : <X />} {picking === null ? "My places" : `Tap the map to place ${picking}`}
           </button>
+          {picking === null && (
+            <button className="place" aria-pressed={borders !== null} onClick={toggleSafety}>
+              <ShieldCheck /> {borders === "loading" ? "Loading…" : "Safety score"}
+            </button>
+          )}
+          {picking === null && borders && borders !== "loading" && (
+            <div className="legend">
+              {keeping ? <div className="safety"><i /><span className="ends"><small>Below average</small><small>Above</small></span></div> : <SafetySlider filters={filters} onChange={update} />}
+              <small>Compared with the city's average, from a residents' survey, police reports, 911 calls and traffic injuries.</small>
+            </div>
+          )}
+          </div>
           {picked && (
             <div className="peek">
               <ListingCard listing={picked} onOpen={() => show(picked)} onSave={() => heart(picked)} />

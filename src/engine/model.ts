@@ -161,6 +161,8 @@ export const EMPTY = {
   price_max: "",
   baths_min: "",
   bart_max_m: "",
+  /** The lowest level in safety.ts. */
+  safety_min: "",
   sqft_min: "",
   max_age_days: "",
   feature: [] as string[],
