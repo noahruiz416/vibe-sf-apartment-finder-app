@@ -1,6 +1,7 @@
 /** What we tell an agent about the listings. */
 import type { Agent, Message } from "../engine/agents";
 import { rentControlled } from "../engine/buildings";
+import { EVICTION_YEARS } from "../engine/nearby";
 import type { Listing } from "../engine/model";
 import { comparison, distance, price, size, tenantRent } from "./format";
 
@@ -24,12 +25,15 @@ export function describe(l: Listing, full: boolean): string {
     l.available && `available ${l.available}`,
     l.built !== null && `built ${l.built}, ${l.units} homes in the building${rentControlled(l) ? ", likely rent-controlled" : ""}`,
     l.violations !== null && `${l.violations} open housing violations`,
+    l.evictions && `${l.evictions.notices} eviction notices filed on the block in ${EVICTION_YEARS} years, ${l.evictions.no_fault} of them for an owner moving in or leaving the rental business`,
+    typeof l.projects === "number" && `${l.projects} unfinished large building projects within 100 m`,
     l.posted_at && `posted ${l.posted_at.slice(0, 10)}`,
     l.amenities.length > 0 && `amenities: ${l.amenities.slice(0, full ? 30 : 6).join(", ")}`,
     l.note,
     l.status === "saved" && "saved by the user",
     l.mark_note && `user's note: ${l.mark_note}`,
     full && l.incidents !== null && `${l.incidents} police reports within 400 m in 90 days`,
+    full && typeof l.noise === "number" && `noise complaints at ${l.noise} places within 400 m in a year, more than ${l.noise_pct}% of listings`,
     full && l.description && `description: ${l.description}`,
     full && `sites: ${l.offers.map((o) => o.source).join(", ")}`,
   ];

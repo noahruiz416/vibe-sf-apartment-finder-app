@@ -171,7 +171,9 @@ DAHLIA and RentCast provide public APIs. The remaining sources are read from the
 - **Tenants pay** is that rent, for homes nearby that were rented in the last three years. Owners report it to the Rent Board in steps of $250, and the city does not check it. It can include subsidized homes and single rooms, so it can be lower than what you will find.
 - Craigslist locations are approximate, and distances and sub-neighborhoods based on them are approximate as well.
 - Sub-neighborhood borders come from a 2006 city map. The city calls them general locations, and residents may draw them differently.
-- Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident.
+- Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident. Noise complaints have the same limits, because some neighborhoods call 311 more often than others.
+- Eviction notices are for the whole block. A notice is not a completed eviction, and landlords do not have to file most notices for unpaid rent with the city, so the count is incomplete.
+- Construction comes from building permits. A permit does not mean that work has started, and some finished projects are never closed.
 
 ## Configuration
 

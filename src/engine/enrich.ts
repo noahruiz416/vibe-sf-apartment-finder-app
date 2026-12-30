@@ -3,6 +3,7 @@ import type { Buildings } from "./buildings";
 import { groupDuplicates } from "./duplicates";
 import { BART, meters, type PointGrid } from "./geo";
 import type { Row } from "./model";
+import type { Nearby } from "./nearby";
 import type { Tenants } from "./tenants";
 import { monthlyRent } from "./terms";
 
@@ -74,7 +75,8 @@ function comparePrices(rows: Row[]) {
   return medians;
 }
 
-export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null, tenants: Tenants | null = null) {
+export function enrich(rows: Row[], stops: PointGrid, incidents: PointGrid, buildings: Buildings | null, tenants: Tenants | null = null, nearby: Nearby | null = null) {
+  nearby?.describe(rows);
   if (tenants) for (const row of rows) row.tenants = tenants.near(row); // otherwise keep what we knew
   if (buildings) for (const row of rows) Object.assign(row, buildings.find(row.address) ?? { built: null, units: null, violations: null });
   describePlace(rows, stops, incidents);

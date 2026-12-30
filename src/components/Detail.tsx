@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
 import { rentControlled, VIOLATION_YEARS } from "../engine/buildings";
 import type { Listing, Status } from "../engine/model";
+import { EVICTION_YEARS, PROJECT_YEARS } from "../engine/nearby";
 import { TENANT_YEARS } from "../engine/tenants";
 import { LIKELY_SCAM } from "../engine/trust";
 import { ago, comparison, day, distance, dollars, goodPrice, percent, place, size, tenantRent, timeline } from "../shared/format";
@@ -119,6 +120,24 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onShare
             <div>
               <dt>Police reports</dt>
               <dd>{l.incidents} nearby in 90 days <small>More than {l.incidents_pct}% of listings. Busy areas score higher.</small></dd>
+            </div>
+          )}
+          {typeof l.noise === "number" && (
+            <div>
+              <dt>Noise complaints</dt>
+              <dd>{l.noise} places nearby in a year <small>More than {l.noise_pct}% of listings. Busy areas score higher.</small></dd>
+            </div>
+          )}
+          {typeof l.projects === "number" && (
+            <div>
+              <dt>Construction</dt>
+              <dd>{l.projects || "No"} large {l.projects === 1 ? "project" : "projects"} within 330 feet <small>Unfinished permits from the last {PROJECT_YEARS} years. Work may not have started.</small></dd>
+            </div>
+          )}
+          {l.evictions && (
+            <div>
+              <dt>Eviction notices</dt>
+              <dd>{l.evictions.notices || "None"} on this block <small>{l.evictions.no_fault > 0 && `${l.evictions.no_fault} for an owner moving in or leaving the rental business. `}Filed in the last {EVICTION_YEARS} years, not necessarily for this building.</small></dd>
             </div>
           )}
         </dl>

@@ -16,7 +16,7 @@ export type Violation = [street: string, number: number, cases: number];
 const SUFFIX = /^(street|st|avenue|ave?|boulevard|blvd|bl|drive|dr|road|rd|place|pl|court|ct|terrace|terr?|lane|ln|way|wy|alley|aly?|circle|cir|plaza|plz|square|sq|highway|hwy|unit|apt|suite|ste|and)$/;
 
 /** "O'Farrell St" and "OFARRELL ST" are both "ofarrell"; "03RD" and "3rd" are both "3rd". */
-function streetName(text: string): string {
+export function streetName(text: string): string {
   const words = text.toLowerCase().replace(/['’.]/g, "").match(/[a-z0-9]+/g) ?? [];
   const end = words.findIndex((w, i) => i > 0 && SUFFIX.test(w));
   const name = words.slice(0, end < 0 ? undefined : end).join(" ").replace(/^0+/, "").replace(/^saint /, "st ");
