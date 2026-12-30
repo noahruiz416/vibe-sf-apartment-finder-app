@@ -196,7 +196,7 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.baths_min && (home.baths_max ?? home.baths ?? 0) < Number(f.baths_min)) return false;
   if (f.pets && home.pets !== true) return false;
   if (f.bart_max_m && (home.bart_m === null || home.bart_m > Number(f.bart_max_m))) return false;
-  if (f.safety_min && (safety(home.neighborhood)?.level ?? 0) < Number(f.safety_min)) return false;
+  if (f.safety_min && (safety(home)?.level ?? 0) < Number(f.safety_min)) return false;
   if (f.sqft_min && (home.sqft ?? 0) < Number(f.sqft_min)) return false;
   if (f.hide_fake && home.scam >= LIKELY_SCAM) return false;
   if (f.max_age_days) {

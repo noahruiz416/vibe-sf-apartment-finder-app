@@ -297,7 +297,7 @@ export function App({ onStopped }: { onStopped: () => void }) {
           {picking === null && borders && borders !== "loading" && (
             <div className="legend">
               {keeping ? <div className="safety"><i /><span className="ends"><small>Below average</small><small>Above</small></span></div> : <SafetySlider filters={filters} onChange={update} />}
-              <small>Compared with the city's average, from a residents' survey, police reports and traffic injuries.</small>
+              <small>Compared with the city's average, from a residents' survey, police reports, 911 calls and traffic injuries.</small>
             </div>
           )}
           </div>

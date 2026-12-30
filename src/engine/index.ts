@@ -151,9 +151,9 @@ export class Engine {
     return home?.lat == null ? null : amenities(await bundledPlaces(), home.lat, home.lng!);
   }
 
-  /** The borders of the city's neighborhoods, as GeoJSON. */
+  /** The borders of the city's smaller areas, as GeoJSON. */
   getBorders = (): Promise<Json> =>
-    new OpenData(this.client, this.storage).neighborhoods().catch(() => { throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes"); });
+    new OpenData(this.client, this.storage).areas().catch(() => { throw new Error("Couldn't load the city's map of neighborhoods. Try again in a few minutes"); });
 
   findPlace = (text: string) => findPlace(this.client, text);
 

@@ -113,7 +113,7 @@ Some parts of a listing are worked out only when they are shown, from files that
 - **Travel times** ([`commute.ts`](../src/engine/commute.ts)) use the average weekday morning timetables of Muni, BART and Caltrain, from 7 to 10. Vibe works out the best way to each of your places from every stop once, then adds the walk from each home. A trip includes walking at 80 meters a minute, half the time between departures as the wait, and up to four rides. For 125 test trips, the median difference from a simulation of the full timetable was 1.6 minutes, and 90% were within 6.1 minutes. Trips to downtown Berkeley came out about 6 minutes too long.
 - **Nearby places** ([`amenities.ts`](../src/engine/amenities.ts)) come from OpenStreetMap. Parks are measured from their edge.
 - **Distances** to your places are straight lines.
-- **Safety scores** ([`safety.ts`](../src/engine/safety.ts)) belong to the neighborhood. [Safety score](#safety-score) explains them.
+- **Safety scores** ([`safety.ts`](../src/engine/safety.ts)) belong to the smaller area, or to the neighborhood if the area is unknown. [Safety score](#safety-score) explains them.
 
 [`scripts/city-data.py`](../scripts/city-data.py) and [`scripts/safety.py`](../scripts/safety.py) make [the files](../src/engine/bundled/NOTICE.md).
 
@@ -123,21 +123,33 @@ Vibe recomputes the list on demand, so a review affects scores immediately.
 
 ### Safety score
 
-The score is Vibe's own. It runs from 1 to 99, and 50 is the average of the city, where each resident counts the same. It has four parts:
+The score is Vibe's own. It runs from 1 to 99, and 50 is the average of the city, where each resident counts the same. It covers 37 neighborhoods and 113 smaller areas, and has five parts:
 
 | Part | Weight | Source |
 | --- | --- | --- |
-| How safe residents feel walking in their neighborhood by day and at night | 40% | City Survey 2026 |
-| Violence: assault, robbery, homicide, sex and weapons offenses | 30% | Police reports, 12 months |
-| Theft and damage: burglary, larceny, stolen vehicles, vandalism, arson | 20% | Police reports, 12 months |
-| Crashes with injuries | 10% | Traffic crashes, 36 months |
+| How safe residents feel walking in their neighborhood by day and at night | 35% | [City Survey 2026](https://data.sf.gov/d/nufj-bfbw) |
+| Violence: assault, robbery, homicide, sex and weapons offenses | 25% | [Police reports](https://data.sf.gov/d/wg3w-h783), 12 months |
+| 911 and other police calls from the public about fights, assaults, threats, robberies and weapons | 15% | [Dispatched calls](https://data.sf.gov/d/2zdj-bwza), 12 months |
+| Theft and damage: burglary, larceny, stolen vehicles, vandalism, arson | 15% | [Police reports](https://data.sf.gov/d/wg3w-h783), 12 months |
+| Crashes with injuries | 10% | [Traffic crashes](https://data.sf.gov/d/ubvf-ztfx), 36 months |
 
-- The counts are divided by the square root of residents times area. Counting per resident alone would punish a downtown full of visitors, and counting per area alone would punish dense housing.
-- Each part is compared with the rest of the city before the weights apply. The logarithm of a count is used, so that one extreme neighborhood does not flatten the others.
+Residents come from the [Census estimates](https://data.sf.gov/d/4qbq-hvtt), and the borders from the city's maps of [neighborhoods](https://data.sf.gov/d/j2bu-swwd) and [smaller areas](https://data.sf.gov/d/gfpk-269f).
+
+**Why several sources.** In a national survey, victims said that only about 48% of violent crimes and 30% of property crimes in 2024 were reported to police ([Bureau of Justice Statistics](https://bjs.ojp.gov/document/cv24.pdf), table 4). Calls and the survey can show some of what the reports miss.
+
+**Why not per resident.** Rates per resident and rates per person present give very different maps of crime ([Johnson, Andresen and Malleson, 2021](https://eprints.whiterose.ac.uk/id/eprint/160827/)). A study of theft from people in London found the number of people there on a workday to be the best measure ([Malleson and Andresen, 2016](https://eprints.whiterose.ac.uk/id/eprint/97074/)). Vibe has no such count. So it divides by the square root of residents times area, halfway between a rate per resident and a rate per square kilometer. This formula is our own choice.
+
+**How the rest works:**
+
+- The city places most incidents at the nearest crossing, which is often the border of two areas. The script spreads each one over a few hundred meters.
+- Each part is compared with the rest of the city before the weights apply. The logarithm of a count is used, so that one extreme place does not flatten the others.
 - Neighborhoods with few survey answers are pulled toward the average, as if 15 more people had given it.
-- Neighborhoods with fewer than 10 answers or 1,000 residents have no score: Golden Gate Park, Lincoln Park, McLaren Park, the Presidio and Treasure Island. In the Presidio, federal police also keep their own reports.
+- The survey and the number of residents exist only for whole neighborhoods. A smaller area shares them with the neighborhood that covers most of it, so only the counts tell the areas of one neighborhood apart.
+- Treasure Island has only 4 survey answers. Its score does without the survey, and its areas share it.
+- Golden Gate Park, Lincoln Park and McLaren Park have too few residents for a score. The Presidio has none because the [United States Park Police](https://presidio.gov/visit/public-safety) work there, and the city's reports miss most of what they handle.
+- Calls marked as domestic violence are left out of the calls. The police reports do not separate them.
 
-The weights are a judgment, not a finding. When each weight was changed at random by up to half, the order of the neighborhoods stayed nearly the same (rank correlation of at least 0.95 in 2,000 tries).
+The weights are a judgment, not a finding. When each weight was changed at random by up to half, the order of the neighborhoods stayed nearly the same (rank correlation of at least 0.95 in 2,000 tries). With the survey alone, the correlation is 0.77.
 
 ## Example
 

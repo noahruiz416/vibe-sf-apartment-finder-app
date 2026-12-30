@@ -49,7 +49,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
     document.addEventListener("visibilitychange", leaving);
     return () => document.removeEventListener("visibilitychange", leaving);
   });
-  const safe = safety(l.neighborhood);
+  const safe = safety(l);
   const [around, setAround] = useState<Amenity[] | null>(null);
   useEffect(() => {
     let stale = false;
@@ -134,7 +134,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
           {safe && (
             <div>
               <dt>Safety score</dt>
-              <dd>{safe.score} of 100, {LEVELS[safe.level - 1].toLowerCase()} <small>For all of {l.neighborhood}. 50 is the city's average. {PARTS.map(([key, label]) => `${label} ${safe[key]}`).join(" · ")}</small></dd>
+              <dd>{safe.score} of 100, {LEVELS[safe.level - 1].toLowerCase()} <small>For all of {safe.place}. 50 is the city's average. {PARTS.filter(([key]) => safe[key] !== null).map(([key, label]) => `${label} ${safe[key]}`).join(" · ")}</small></dd>
             </div>
           )}
           {l.incidents !== null && (

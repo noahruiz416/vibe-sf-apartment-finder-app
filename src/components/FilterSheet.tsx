@@ -129,7 +129,7 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
       <section>
         <h3>Safety score</h3>
         <SafetySlider filters={filters} onChange={onChange} />
-        <p className="hint">Compares neighborhoods with the city's average, from what residents say, police reports and traffic injuries. Choose <b>Safety score</b> on the map to see the colors.</p>
+        <p className="hint">Compares areas with the city's average, from what residents say, police reports, 911 calls and traffic injuries. Choose <b>Safety score</b> on the map to see the colors.</p>
       </section>
       <section>
         <div className="rows">
