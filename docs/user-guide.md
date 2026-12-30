@@ -9,6 +9,8 @@ For a one-bedroom near BART, open **Filters**. Select one bedroom, set the maxim
 The active filters appear below the sort menu. On a phone, swipe across the row to see the rest. Remove the BART limit to see how much it narrows your options. **Reset** clears all filters while preserving the text search, sort order and view.
 
 - If the minimum rent is higher than the maximum, use **Swap limits**. Vibe swaps the two amounts and leaves your other filters alone.
+- **Sub-neighborhoods** splits a neighborhood into smaller areas. Under Nob Hill, for example, you can choose Lower Nob Hill, or Nob Hill for the upper part. If you choose an area, it replaces its whole neighborhood. The list shows only areas that have homes now.
+- **Baths** counts the largest floor plan when a building offers several. Many posts don't give a number, and any choice except **Any** leaves those out.
 - **New** shows homes that appeared in the last 24 hours. **Biggest drop** limits the list to homes with a recorded rent decrease. Choose **Show newest** if that leaves you with no results.
 - **Saved** and **Hidden** ignore the filters on Homes. A text search still applies, so try **Clear search** if a place seems to be missing.
 
@@ -166,7 +168,8 @@ DAHLIA and RentCast provide public APIs. The remaining sources are read from the
 
 - Rents are asking prices. For a large building, the figure is usually the price of the least expensive unit of that size.
 - The typical rent is the median of similar listings that Vibe found. It does not represent the rent that tenants currently pay.
-- Craigslist locations are approximate, and distances based on them are approximate as well.
+- Craigslist locations are approximate, and distances and sub-neighborhoods based on them are approximate as well.
+- Sub-neighborhood borders come from a 2006 city map. The city calls them general locations, and residents may draw them differently.
 - Police report counts depend on foot traffic. They measure reports near the property, not the risk to a resident.
 
 ## Configuration

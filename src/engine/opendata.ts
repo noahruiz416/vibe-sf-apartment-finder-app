@@ -33,6 +33,13 @@ export class OpenData {
     );
   }
 
+  /** The Planning Department's 117 smaller areas, from its SF Find map. Their borders are approximate. */
+  areas(): Promise<Json> {
+    return this.cached("areas", 90, () =>
+      this.client.json(withParams(`${OPEN_DATA}/gfpk-269f.geojson`, { $limit: 500 })),
+    );
+  }
+
   private async points(url: string): Promise<LatLng[]> {
     const rows: Json[] = await this.client.json(url);
     return rows.filter((r) => r.latitude).map((r) => [Number(r.latitude), Number(r.longitude)]);

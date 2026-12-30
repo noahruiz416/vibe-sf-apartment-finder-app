@@ -11,10 +11,9 @@ function parse(raw: Json) {
   const amenities: string[] = raw.amenitiesHighlighted ?? [];
   return (raw.bedCountData ?? []).map((option: Json) => {
     const plans = (raw.floorPlans ?? []).filter((p: Json) => p.bedCount === option.beds);
-    const least = (values: (number | null | undefined)[]) => {
-      const known = values.filter((v): v is number => Boolean(v));
-      return known.length ? Math.min(...known) : null;
-    };
+    const known = (values: (number | null | undefined)[]) => values.filter((v): v is number => Boolean(v));
+    const least = (values: number[]) => (values.length ? Math.min(...values) : null);
+    const baths = known(plans.map((p: Json) => p.bathCount));
     return listing({
       source: "rentdotcom",
       external_id: `${raw.id}-${option.beds}`,
@@ -23,8 +22,9 @@ function parse(raw: Json) {
       price_min: toInt(option.prices?.low),
       price_max: toInt(option.prices?.high),
       beds_min: option.beds,
-      baths: least(plans.map((p: Json) => p.bathCount)),
-      sqft: least(plans.map((p: Json) => p.sqFtRange?.min)),
+      baths: least(baths),
+      baths_max: baths.length ? Math.max(...baths) : null,
+      sqft: least(known(plans.map((p: Json) => p.sqFtRange?.min))),
       // Sometimes "1830 Alemany Blvd unit 1830 Alemany Blvd., Unit 702, San Francisco"
       address: raw.addressFull?.replace(/^(\d+ )(.*?) unit \1/i, "$1").replace(/\bunit (?=unit\b)/i, ""),
       lat: raw.location.lat,

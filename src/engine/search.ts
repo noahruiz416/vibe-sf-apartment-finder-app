@@ -30,7 +30,7 @@ const PREFERENCE = [
 ];
 const FILL = ["address", "sqft", "baths", "pets", "image", "description", "available", "posted_at", "built", "units", "violations", "neighborhood"] as const;
 /** These describe one point, so they are taken together. */
-const PLACE = ["lat", "lng", "neighborhood", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct"] as const;
+const PLACE = ["lat", "lng", "neighborhood", "area", "muni_m", "bart_m", "bart_name", "incidents", "incidents_pct"] as const;
 const FEATURES: Record<string, RegExp> = {
   laundry:
     /in[- ]?unit (laundry|washer|w\/?d)|(laundry|washer.{0,12}dryer|w\/d) in[- ]?(the )?unit|in[- ]home (laundry|washer)/,
@@ -167,7 +167,7 @@ function matches(home: Listing, f: Filters): boolean {
   if (f.view === "new" && !home.is_new) return false;
   if (f.kind.length && !f.kind.includes(home.kind)) return false;
   if (f.source.length && !home.offers.some((o) => f.source.includes(o.source))) return false;
-  if (f.neighborhood.length && !f.neighborhood.includes(home.neighborhood ?? "")) return false;
+  if ((f.neighborhood.length || f.area.length) && !f.neighborhood.includes(home.neighborhood ?? "") && !f.area.includes(home.area ?? "")) return false;
   if (f.price_min && (home.price_min === null || home.price_max! < Number(f.price_min))) return false;
   if (f.price_max && (home.price_min === null || home.price_min > Number(f.price_max))) return false;
   if (f.beds.length) {
@@ -175,7 +175,7 @@ function matches(home: Listing, f: Filters): boolean {
     if (low === null || high === null) return false;
     if (!f.beds.map(Number).some((b) => (low <= b && b <= high) || (b === 4 && high >= 4))) return false;
   }
-  if (f.baths_min && (home.baths ?? 0) < Number(f.baths_min)) return false;
+  if (f.baths_min && (home.baths_max ?? home.baths ?? 0) < Number(f.baths_min)) return false;
   if (f.pets && home.pets !== true) return false;
   if (f.bart_max_m && (home.bart_m === null || home.bart_m > Number(f.bart_max_m))) return false;
   if (f.sqft_min && (home.sqft ?? 0) < Number(f.sqft_min)) return false;
@@ -185,7 +185,7 @@ function matches(home: Listing, f: Filters): boolean {
     if (!home.posted_at || new Date(home.posted_at).getTime() < oldest) return false;
   }
   if (f.q || f.feature.length) {
-    const all = [home.title, home.address, home.neighborhood, home.description, ...home.amenities].filter(Boolean).join(", ");
+    const all = [home.title, home.address, home.neighborhood, home.area, home.description, ...home.amenities].filter(Boolean).join(", ");
     const text = plain(all);
     const has = f.feature.length ? plain(offered(all)) : ""; // in this order, because "Folsom St parking" is not on the street
     if (!f.feature.every((name) => (name === "rent control" ? rentControlled(home) : Object.hasOwn(FEATURES, name) && FEATURES[name].test(has)))) return false;

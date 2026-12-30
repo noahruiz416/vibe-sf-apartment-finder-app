@@ -1,7 +1,7 @@
 import { Heart } from "lucide-react";
 import { useState } from "react";
 import type { Listing } from "../engine/model";
-import { dollars, price, size, verdict } from "../shared/format";
+import { neighborhood, dollars, price, size, verdict } from "../shared/format";
 
 /** The photo, or the neighborhood's name when no photo loads. */
 export function Photo({ listing: l }: { listing: Listing }) {
@@ -38,7 +38,7 @@ export function ListingCard({ listing: l, onOpen, onSave }: Props) {
   const said = verdict(l);
   const saved = l.status === "saved";
   const dimensions = size(l);
-  const place = [l.neighborhood, l.miles !== null && `${l.miles} mi away`].filter(Boolean).join(" · ");
+  const place = [neighborhood(l), l.miles !== null && `${l.miles} mi away`].filter(Boolean).join(" · ");
   return (
     <article className="card">
       <button className="open" onClick={onOpen}>

@@ -24,7 +24,7 @@ export async function serveMcp(engine: Engine) {
         min_rent: z.number().optional(),
         max_rent: z.number().optional(),
         kinds: z.array(z.enum(["apartment", "room", "sublet", "affordable"])).default([]),
-        neighborhoods: list,
+        neighborhoods: list.describe("Neighborhoods, or smaller areas such as Lower Nob Hill"),
         features: z.array(z.enum(["laundry", "parking", "dishwasher", "outdoor", "furnished", "rent control"])).default([]),
         pets: z.boolean().default(false),
         view: z.enum(["all", "new", "saved"]).default("all").describe("new is the last 24 hours, saved is the shortlist"),
@@ -34,13 +34,15 @@ export async function serveMcp(engine: Engine) {
     },
     async (a) => {
       const say = (text: string) => ({ content: [{ type: "text" as const, text }] });
-      const { neighborhoods, last_refresh } = await engine.getMeta();
+      const { neighborhoods, areas, last_refresh } = await engine.getMeta();
       if (!last_refresh) return say("Vibe has no listings yet. Run `npm run refresh` in its folder first.");
-      const wanted = a.neighborhoods.map((name) => neighborhoods.find((n) => n.toLowerCase() === name.trim().toLowerCase()) ?? name);
-      const unknown = wanted.filter((name) => !neighborhoods.includes(name));
-      if (unknown.length) return say(`There is no neighborhood called ${unknown.join(" or ")}. Use these: ${neighborhoods.join(", ")}.`);
+      const known = [...new Set([...neighborhoods, ...areas.flatMap((group) => group.names)])];
+      const wanted = a.neighborhoods.map((name) => known.find((n) => n.toLowerCase() === name.trim().toLowerCase()) ?? name);
+      const unknown = wanted.filter((name) => !known.includes(name));
+      if (unknown.length) return say(`There is no neighborhood called ${unknown.join(" or ")}. Use these: ${known.join(", ")}.`);
       const filters = {
-        ...EMPTY, q: a.text, beds: a.beds.map(String), kind: a.kinds, neighborhood: wanted,
+        ...EMPTY, q: a.text, beds: a.beds.map(String), kind: a.kinds, neighborhood: wanted.filter((name) => neighborhoods.includes(name)),
+        area: wanted.filter((name) => !neighborhoods.includes(name)),
         feature: a.features, pets: a.pets, view: a.view, sort: a.sort,
         price_min: String(a.min_rent ?? ""), price_max: String(a.max_rent ?? ""),
       };

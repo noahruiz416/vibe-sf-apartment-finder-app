@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Dialog";
-import { AGES, BART, BATHS, BEDS, FEATURES, KINDS, SIZES, type ChoiceKey, type ListKey, type Options } from "../client/filterOptions";
+import { AGES, BART, BATHS, BEDS, FEATURES, KINDS, SIZES, toggled, type ChoiceKey, type ListKey, type Options } from "../client/filterOptions";
 import { type Filters, type Meta, reversedRent } from "../engine/model";
 
 export function RentWarning({ filters, onChange }: Pick<Props, "filters" | "onChange">) {
@@ -26,9 +26,7 @@ interface Props {
 export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }: Props) {
   const [initial] = useState(filters); // what is unfolded at first. Following later changes would fold a list that is in use.
   const toggle = (key: ListKey, value: string) =>
-    onChange({
-      [key]: filters[key].includes(value) ? filters[key].filter((v) => v !== value) : [...filters[key], value],
-    });
+    onChange(toggled(filters, meta?.areas ?? [], key, value));
   const buttons = (label: string, key: ListKey, options: Options, className = "chips") => (
     <div className={className} role="group" aria-label={label}>
       {options.map(([value, text]) => (
@@ -64,6 +62,9 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
     </details>
   );
 
+  // A neighborhood with a single area has nothing to choose between.
+  const areas = (meta?.areas ?? []).filter((a) => a.names.length > 1);
+
   return (
     <Dialog title="Filters" onClose={onClose}
       action={onClear && <button className="link" onClick={onClear}>Reset</button>}
@@ -98,6 +99,12 @@ export function FilterSheet({ filters, meta, done, onChange, onClear, onClose }:
       <section>
         <div className="rows">
           {folded("Neighborhoods", "neighborhood", buttons("Neighborhoods", "neighborhood", (meta?.neighborhoods ?? []).map((n) => [n, n])))}
+          {areas.length > 0 && folded("Sub-neighborhoods", "area", areas.map(({ neighborhood, names }) => (
+            <div key={neighborhood}>
+              <h4>{neighborhood}</h4>
+              {buttons(`Parts of ${neighborhood}`, "area", names.map((n) => [n, n]))}
+            </div>
+          )))}
           {folded("Sites", "source", buttons("Sites", "source", (meta?.sources ?? []).map((s) => [s.name, `${s.label} ${s.count.toLocaleString("en-US")}`])))}
         </div>
       </section>

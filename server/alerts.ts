@@ -102,10 +102,16 @@ export class Alerts implements AlertApi {
 
   private inTurn = oneAtATime();
 
+  /** An alert from an earlier version lacks the filters that came later. */
+  private async read(): Promise<Saved | null> {
+    const saved = await this.storage.read<Saved>("alert");
+    return saved && { ...saved, filters: { ...EMPTY, ...saved.filters } };
+  }
+
   usesGmail = async () => !this.server;
 
   async getAlert(): Promise<Alert | null> {
-    const saved = await this.storage.read<Saved>("alert");
+    const saved = await this.read();
     if (!saved) return null;
     const { password: _, seen: __, watched: ___, sites: ____, checked_at: _____, ...alert } = saved;
     return { ...alert, also: alert.also ?? [] };
@@ -157,7 +163,7 @@ export class Alerts implements AlertApi {
 
   /** Call after a refresh. Returns how many homes were in the email. */
   check = (): Promise<number> => this.inTurn(async () => {
-    const saved = await this.storage.read<Saved>("alert");
+    const saved = await this.read();
     if (!saved) return 0;
     const found = await this.matches(saved.filters);
     const mine = await this.saved();

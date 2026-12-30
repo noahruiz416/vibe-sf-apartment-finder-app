@@ -106,6 +106,7 @@ option { color: light-dark(#000, #fff); background: var(--row); }
 .fold summary span::after { content: "›"; display: inline-block; margin-left: 10px; font-size: 20px; transition: transform 0.2s; }
 .fold[open] summary span::after { transform: rotate(90deg); }
 .fold .chips { padding: 4px 0 16px; }
+.fold h4 { margin: 0; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .fold .chips button { background: var(--fill); }
 .fold .chips [aria-pressed="true"] { background: var(--ink); }
 

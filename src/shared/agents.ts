@@ -13,6 +13,7 @@ export function describe(l: Listing, full: boolean): string {
     size(l),
     l.address ?? l.neighborhood,
     l.address && l.neighborhood,
+    l.area && l.area !== l.neighborhood && `in the ${l.area} area`,
     comparison(l),
     l.review ? `the user labeled it ${l.review === "scam" ? "a scam" : "legitimate"}` : l.scam >= 0.2 && `${Math.round(l.scam * 100)}% estimated probability of a scam: ${l.reasons.filter((r) => r.bad).map((r) => r.text).join(", ")}`,
     l.muni_m !== null && `Muni stop ${distance(l.muni_m)}`,
