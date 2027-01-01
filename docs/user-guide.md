@@ -67,7 +67,7 @@ The installer puts everything in the `.vibe-apartments` folder of your home fold
 
 Use the refresh button beside the last update time to check for new posts. Vibe checks for a new day or a gap of six hours since the last refresh. On iPhone, open Vibe each day to refresh. You can turn on a reminder in **Settings**.
 
-To refresh the desktop copy at 7 a.m. even when the app is closed, run this on macOS or Linux.
+To refresh the desktop copy at 7 a.m. even when the app is closed, run this on macOS or Linux. Use a 24-hour time. This isn't available on Windows, but you can create a task in Task Scheduler that runs `vibe refresh`.
 
 ```sh
 vibe schedule 07:00
@@ -111,7 +111,7 @@ On iPhone, choose a destination in the share sheet. On the web, copy the details
 
 ## Email alerts
 
-The web app can email you about new listings and price drops. A home must match your filters, cost no more than the typical rent for its size and area, and have a [scam score](#scam-detection) below 50%. For saved homes, you'll also hear about price changes, removals and relistings regardless of your search.
+The web app can email you about new listings and price drops. A home must match your filters, cost no more than the typical rent for its size and area, and have a [scam score](#scam-detection) below 50%. The city's income-restricted homes don't have to pass the rent check. For saved homes, you'll also hear about price changes, removals and relistings regardless of your search.
 
 1. Set your filters.
 2. Enable 2-Step Verification and create a [Google app password](https://myaccount.google.com/apppasswords).
@@ -119,11 +119,11 @@ The web app can email you about new listings and price drops. A home must match 
 
 Vibe checks after each refresh. Keep the computer on and run Vibe or [schedule a daily refresh](#daily-updates). The iPhone app doesn't send email.
 
-**Also send to** adds a recipient. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. An address with `smtp:` must offer encryption (STARTTLS), unless the server is on this computer. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
+**Also send to** adds up to five recipients. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. An address with `smtp:` must offer encryption (STARTTLS), unless the server is on this computer. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
 
 ## Agents
 
-The **Ask** page sends listing details and your notes to each configured agent. Read [what gets sent](agents.md) before connecting a service.
+The **Ask** page sends listing details and your notes to each configured agent. It also sends the names of your places with the travel times. Read [what gets sent](agents.md) before connecting a service.
 
 ## Sources
 
