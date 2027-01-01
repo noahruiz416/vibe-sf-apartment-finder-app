@@ -232,7 +232,7 @@ export class Engine {
     if (this.running) return;
     if ((await this.load()).age < MIN_GAP)
       throw new Error("Listings were refreshed less than 5 minutes ago, so they are up to date");
-    this.begin();
+    if (!this.running) this.begin(); // another call may have started one in the meantime
   }
 
   /** Refreshes when it is a new day, 6 hours have passed, or most sites could not be reached the last time. */

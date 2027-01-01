@@ -8,6 +8,7 @@ Add an endpoint in **Settings**. Every configured agent receives each question, 
 
 - **Ask** sends the first 20 results in your current sort order, including your notes.
 - **Ask your agents** on a listing sends that home’s details, including your note and the listing description.
+- Both include the names of [your places](user-guide.md#search-for-a-home), such as work, with the distance and travel time from each home.
 
 Check the [message builder](../src/shared/agents.ts) before connecting a hosted service. Listing text comes from strangers. Vibe asks the agent to ignore instructions in that text, but an agent may still act on them. Use a read-only setup if the agent has access to tools.
 
@@ -33,9 +34,17 @@ API keys and the app password for email alerts are stored without encryption. On
 
 ## Searching Vibe from an agent
 
-The [MCP](https://modelcontextprotocol.io) server exposes one read-only tool, `search_listings`. It searches the desktop copy of your listings. It can't read the iPhone database.
+The [MCP](https://modelcontextprotocol.io) server exposes one read-only tool, `search_listings`. It searches the desktop copy of your listings. It can't read the iPhone database. Results include your notes and which homes you saved, but not your places.
 
-Run `npm run build` in the repository root. Add this entry to your MCP client and replace the example path with the absolute path to `build/main.js`.
+If you used the installer on a Mac or Linux, add this entry to your MCP client. Replace `/Users/you` with your home folder.
+
+```json
+{"mcpServers": {"vibe": {"command": "/Users/you/.vibe-apartments/bin/vibe", "args": ["mcp"]}}}
+```
+
+On Windows, use the full path of `.vibe-apartments\node\node.exe` as the command, and the full path of `.vibe-apartments\app\build\main.js` followed by `mcp` as the arguments. In JSON, write each backslash twice.
+
+In a clone, run `npm run build` in the repository root. Then replace the example path with the absolute path to `build/main.js`.
 
 ```json
 {"mcpServers": {"vibe": {"command": "node", "args": ["/path/to/vibe-sf-apartment-finder-app/build/main.js", "mcp"]}}}

@@ -25,6 +25,29 @@ export async function backup(folder: string, now = new Date()) {
   return target;
 }
 
+/** Removes a file from every backup, or only the entry with this id. Call it after you changed the file itself. */
+export async function forget(folder: string, name: string, id?: string) {
+  await rm(join(folder, `${name}.damaged.json`), { force: true });
+  const backups = join(folder, "backups");
+  for (const copy of await readdir(backups).catch(() => [])) {
+    await rm(join(backups, copy, `${name}.damaged.json`), { force: true });
+    const file = join(backups, copy, `${name}.json`);
+    const text = await readFile(file, "utf8").catch(() => null);
+    if (text === null) continue;
+    let rest: Record<string, unknown> | null = null;
+    try {
+      if (id !== undefined) {
+        const { [id]: _, ...others } = JSON.parse(text);
+        rest = others;
+      }
+    } catch {
+      // A damaged copy is of no use, and may still hold the key.
+    }
+    if (rest) await writeFile(file, JSON.stringify(rest), { mode: 0o600 });
+    else await rm(file);
+  }
+}
+
 export function fileStorage(folder: string): Storage {
   const loaded = new Map<string, { modified: number; value: unknown }>();
   const path = (name: string) => join(folder, `${name}.json`);

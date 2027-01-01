@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Meta } from "../src/engine/model";
 
 const START_SECONDS = 30;
 const STOP_SECONDS = 15;
@@ -43,11 +44,28 @@ export async function open(port: number, server: string[], data: string, show = 
   spawn(command, args, { detached: true, stdio: "ignore" }).on("error", () => console.log(`Open ${url} in your browser.`)).unref();
 }
 
+const call = (port: number, method: string) =>
+  fetch(`http://127.0.0.1:${port}/api/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "[]" });
+
+/** Lets the Vibe that is running refresh its listings, and waits for it. Returns null if none is running. */
+export async function refreshRunning(port: number, pause = 2000): Promise<Meta | null> {
+  if (!(await isRunning(port))) return null;
+  const ask = async (method: string) => {
+    const reply = await call(port, method);
+    const { result, error } = (await reply.json()) as { result?: unknown; error?: string };
+    if (!reply.ok) throw new Error(error ?? "Vibe could not refresh");
+    return result;
+  };
+  await ask("startRefresh");
+  let meta: Meta;
+  while ((meta = (await ask("getMeta")) as Meta).refreshing) await sleep(pause);
+  if (meta.problem) throw new Error(meta.problem);
+  return meta;
+}
+
 export async function stop(port: number) {
   if (!(await isRunning(port))) return console.log("Vibe is not running.");
-  const reply = await fetch(`http://127.0.0.1:${port}/api/stopServer`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: "[]",
-  });
+  const reply = await call(port, "stopServer");
   if (!reply.ok) throw new Error("Vibe could not stop. Press Ctrl+C in the window where it runs");
   const until = Date.now() + STOP_SECONDS * 1000;
   while (await isRunning(port)) {

@@ -81,7 +81,7 @@ Vibe assigns posts the same `group_id` only if the home type and bedroom count m
 
 - Both are on sites for larger buildings (Rent.com, Apartment List, Rentable or AvalonBay) and share a street address. Rents are not compared, because some of these sites include fees.
 - They are on any other two sites, and either share an address with rents within 2%, or have the same rent and are located within 60 meters of each other.
-- They are on the same site and have the same rent and headline. On Craigslist, the headline may differ if the photo is the same, or if the location is the same and the listings also share a size or an unusual rent, such as $3,599.
+- They are on the same site and have the same rent and headline. On Craigslist, the headline may differ if the size is the same, or missing from both, and the photo is also the same. Without the same photo, they need the same location and either a known size or an unusual rent, such as $3,599.
 
 Only posts with the same street address or the same rent can match, so Vibe compares just those. Addresses that specify different units are never matched. Uncertain cases remain separate, because a visible duplicate causes less harm than a home that has been hidden by mistake.
 
@@ -99,7 +99,9 @@ All data is stored as JSON files, in the `data` folder on a computer or in the p
 | `details` | Information from the individual pages of listings |
 | `trends` | The median rents for each day |
 | `marks`, `reviews` | Your saved and hidden homes, notes and reviews |
-| `outcomes` | Whether earlier Craigslist posts were flagged or deleted, with their features |
+| `outcomes` | Whether the last 500 removed Craigslist posts were flagged or deleted, with their features |
+| `agents` | The agents you added, with their API keys |
+| `alert` | Your email alert, with the app password and what it has already told you (web app only) |
 | `neighborhoods`, `areas`, `tenants`, `evictions`, `noise`, `projects`, `muni`, `crimes`, `parcels`, `cases` | Copies of the city's data |
 
 Removed listings are deleted 60 days after they were last seen, unless you have saved, hidden or annotated them. Saves, notes and reviews are stored for every copy of a home, so they are preserved when one site removes its listing. Each file is written in full before it replaces the previous version, so an interruption cannot damage it.
@@ -159,7 +161,7 @@ The addresses match and the rents differ by less than 2%. Vibe stores both posts
 
 ## Inspecting a refresh
 
-The command `npm run refresh` performs steps 1 to 5 and prints a summary:
+The command `npm run refresh`, or `vibe refresh` if you used the installer, performs steps 1 to 5 and prints a summary:
 
 ```
 Craigslist: 1678
@@ -179,7 +181,9 @@ Read the terms of the site first. A `robots.txt` that allows a page does not rep
 1. Create a file in `src/engine/sources/` that exports `fetch`. The functions `paginate` and `collect` in [`base.ts`](../src/engine/sources/base.ts) handle pagination and invalid listings.
 2. Set `complete` to true only if the result contains every listing on the site. Otherwise, available homes will be marked as removed.
 3. Add the source to `sources/index.ts` and to `PREFERENCE` in `search.ts`, which ranks sources by their proximity to the landlord.
-4. If the individual pages of the site contain additional information, also export `details`.
+4. If anyone can post on the site, add it to `OPEN_SITES` in `trust.ts`. Otherwise the scam score treats it as a site where only landlords and managers list. If the site shows one starting price per size for a whole building, add it to `BUILDING_SOURCES` in `duplicates.ts`.
+5. If the individual pages of the site contain additional information, also export `details`.
+6. Add the source to the table in the [user guide](user-guide.md#sources).
 
 ## Known limitations
 

@@ -55,10 +55,10 @@ The server accepts connections only from this computer. Your iPhone keeps its ow
 
 The installer puts everything in the `.vibe-apartments` folder of your home folder. Your data is in `data` inside it. A clone of the repository uses its own `data` folder.
 
-- **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password.
+- **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password. If you turn off email alerts or delete an agent in Vibe, its password or key also goes from the backups.
 - **Restore:** Stop Vibe, then copy the files from a backup folder into `data`.
 - **Stop:** Choose **Settings > Stop Vibe** or type `vibe stop`. If a refresh is running, Vibe drops it and keeps the earlier listings.
-- **Update:** Type `vibe update`. Vibe makes a backup copy, builds the new version and then swaps it in, so if the update fails, the old version stays. If your copy says "Unknown command", run the install line once more.
+- **Update:** Type `vibe update`. Vibe makes a backup copy, downloads the newest commit and checks that its files are exactly the ones in that commit. It shows a link to the commit. Then it builds the new version and swaps it in, so if the update fails, the old version stays. The check finds a damaged or changed download, but not harmful code that someone with access to the repository added. If `VIBE_DATA_DIR` points to a folder inside `app`, the update copies it to the new version. If your copy says "Unknown command", run the install line once more.
 - **Try a branch:** Type `vibe update` and the name of the branch, such as `vibe update some-branch`. Only try branches from people you trust, because their code runs on your computer. To go back, type `vibe update`. If the branch is too old to know that command, run the install line.
 - **Update a clone:** Run `npm run update`, or `npm run update some-branch`. This switches your clone to `main` or to that branch. It stops if you changed files or have commits that GitHub doesn't. Then restart Vibe with `npm start`.
 - **Remove:** Type `vibe schedule off` if you set up daily updates, then `vibe stop`. Delete the `.vibe-apartments` folder. This also deletes your data.
@@ -67,7 +67,7 @@ The installer puts everything in the `.vibe-apartments` folder of your home fold
 
 Use the refresh button beside the last update time to check for new posts. Vibe checks for a new day or a gap of six hours since the last refresh. On iPhone, open Vibe each day to refresh. You can turn on a reminder in **Settings**.
 
-To refresh the desktop copy at 7 a.m. even when the app is closed, run this on macOS or Linux.
+To refresh the desktop copy at 7 a.m. even when the app is closed, run this on macOS or Linux. Use a 24-hour time. This isn't available on Windows, but you can create a task in Task Scheduler that runs `vibe refresh`.
 
 ```sh
 vibe schedule 07:00
@@ -111,7 +111,7 @@ On iPhone, choose a destination in the share sheet. On the web, copy the details
 
 ## Email alerts
 
-The web app can email you about new listings and price drops. A home must match your filters, cost no more than the typical rent for its size and area, and have a [scam score](#scam-detection) below 50%. For saved homes, you'll also hear about price changes, removals and relistings regardless of your search.
+The web app can email you about new listings and price drops. A home must match your filters, cost no more than the typical rent for its size and area, and have a [scam score](#scam-detection) below 50%. The city's income-restricted homes don't have to pass the rent check. For saved homes, you'll also hear about price changes, removals and relistings regardless of your search.
 
 1. Set your filters.
 2. Enable 2-Step Verification and create a [Google app password](https://myaccount.google.com/apppasswords).
@@ -119,11 +119,11 @@ The web app can email you about new listings and price drops. A home must match 
 
 Vibe checks after each refresh. Keep the computer on and run Vibe or [schedule a daily refresh](#daily-updates). The iPhone app doesn't send email.
 
-**Also send to** adds a recipient. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
+**Also send to** adds up to five recipients. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. An address with `smtp:` must offer encryption (STARTTLS), unless the server is on this computer. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
 
 ## Agents
 
-The **Ask** page sends listing details and your notes to each configured agent. Read [what gets sent](agents.md) before connecting a service.
+The **Ask** page sends listing details and your notes to each configured agent. It also sends the names of your places with the travel times. Read [what gets sent](agents.md) before connecting a service.
 
 ## Sources
 

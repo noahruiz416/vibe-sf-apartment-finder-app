@@ -87,7 +87,7 @@ export class Client {
     for (let attempt = 0; ; attempt++) {
       const last = this.last.get(host);
       if (last !== undefined) {
-        const wait = last + this.delay * 4 ** attempt - Date.now();
+        const wait = last + this.delay * 4 ** attempt - performance.now();
         if (wait > 0) await sleep(wait);
       }
       let reply: Reply;
@@ -97,7 +97,7 @@ export class Client {
         if (attempt === 2 || options.retry === false) throw error;
         continue;
       } finally {
-        this.last.set(host, Date.now());
+        this.last.set(host, performance.now()); // unlike the time of day, this never jumps
       }
       if (RETRY.has(reply.status) && attempt < 2 && options.retry !== false) continue;
       if (reply.status >= 400) throw new HttpError(reply.status, host, reply.text);

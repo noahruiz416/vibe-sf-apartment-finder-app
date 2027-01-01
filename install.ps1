@@ -3,7 +3,7 @@
 #   irm https://raw.githubusercontent.com/noahruiz416/vibe-sf-apartment-finder-app/main/install.ps1 | iex
 #
 # Everything goes in the .vibe-apartments folder of your user, including a private copy of Node.js.
-# It needs no administrator. An update replaces app\ and never touches data\.
+# It needs no administrator. An update replaces app\ and never touches data\. If your data is inside app\, it is copied.
 # For tests: VIBE_ARCHIVE is another address for the code, and VIBE_NO_START=1 does not start Vibe.
 
 function Install-Vibe {
@@ -61,9 +61,11 @@ function Install-Vibe {
     $package = Join-Path $temp 'vibe.tar.gz'
     Get-File $archive $package
     Remove-Folder $new
+    # An earlier update that stopped between the two moves below
+    if (-not (Test-Path $app) -and (Test-Path $old)) { Move-Item $old $app }
     Expand-File $package $new
     if (Test-Path "$app\.env") { Copy-Item "$app\.env" "$new\.env" }
-    else { [IO.File]::WriteAllText("$new\.env", "VIBE_DATA_DIR=~/.vibe-apartments/data`n") }
+    elseif (-not (Test-Path "$app\data")) { [IO.File]::WriteAllText("$new\.env", "VIBE_DATA_DIR=~/.vibe-apartments/data`n") }
     Write-Host "`nSetting up Vibe. This can take a few minutes..."
     $env:Path = "$nodeDir;$env:Path"
     # cmd writes the log, because Windows PowerShell treats warnings from other programs as errors.
@@ -76,6 +78,10 @@ function Install-Vibe {
     if (Test-Path "$app\build\main.js") {
       & $node "$app\build\main.js" stop
       if ($LASTEXITCODE) { throw 'Vibe was not updated: stop Vibe and run the command again.' }
+    }
+    if (Test-Path $app) {
+      & $node "$new\build\main.js" keep-data $app
+      if ($LASTEXITCODE) { throw 'Vibe was not updated: your data could not be copied to the new version. Nothing has changed.' }
     }
     Remove-Folder $old
     if (Test-Path $app) { Move-Item $app $old }

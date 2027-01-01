@@ -4,6 +4,8 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { treeId, unpack } from "./archive";
 
 const REPOSITORY = "noahruiz416/vibe-sf-apartment-finder-app";
 export const MAIN = "main";
@@ -25,13 +27,28 @@ export function parseBranch(name = MAIN): string {
   return name;
 }
 
-/** Downloads the installer of a branch, because the branch may need a newer one than ours. */
-async function installer(branch: string, file: string): Promise<string> {
-  const reply = await fetch(`https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/${branch.split("/").map(encodeURIComponent).join("/")}/${file}`)
+async function get(url: string, missing: string, accept = "*/*"): Promise<Response> {
+  const reply = await fetch(url, { headers: { accept } })
     .catch(() => { throw new Error("Couldn't reach GitHub. Check your internet connection and try again"); });
-  if (reply.status === 404) throw new Error(`There is no branch called ${branch}. It may have been merged, so try: vibe update`);
+  if (reply.status === 404 || reply.status === 422) throw new Error(missing);
+  if (reply.status === 403 || reply.status === 429) throw new Error("GitHub allows only some requests each hour from your network. Try again in an hour");
   if (!reply.ok) throw new Error(`GitHub answered with an error (${reply.status}). Try again in a few minutes`);
-  return reply.text();
+  return reply;
+}
+
+/** The newest commit of a branch: its archive, and the installer in it. Nothing runs unless the files are those of the commit. */
+async function download(branch: string, file: string) {
+  const missing = `There is no branch called ${branch}. It may have been merged, so try: vibe update`;
+  const name = branch.split("/").map(encodeURIComponent).join("/");
+  const { sha, commit } = await (await get(`https://api.github.com/repos/${REPOSITORY}/commits/heads/${name}`, missing, "application/vnd.github+json")).json() as
+    { sha: string; commit: { tree: { sha: string } } };
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("GitHub gave an answer that Vibe doesn't understand. Try again in a few minutes");
+  const archive = new Uint8Array(await (await get(`https://github.com/${REPOSITORY}/archive/${sha}.tar.gz`, missing)).arrayBuffer());
+  let files: ReturnType<typeof unpack> | null = null;
+  try { files = unpack(archive); } catch { /* the same message as for other files */ }
+  const installer = files?.get(file);
+  if (!files || !installer || treeId(files) !== commit.tree.sha) throw new Error("The download is not the same as the code on GitHub, so nothing was changed. Try again in a few minutes");
+  return { sha, archive, installer: installer.data };
 }
 
 /** A copy made by the install line. The installer builds the new version first, so a failure leaves the old one. */
@@ -40,15 +57,17 @@ async function reinstall(root: string, branch: string, start: Run, windows: bool
   const env: Record<string, string> = {};
   let script = join(root, file);
   let folder: string | null = null;
-  // For tests, VIBE_ARCHIVE is another address for the code. The installer that is already here then fetches it.
-  if (!process.env.VIBE_ARCHIVE) {
-    const text = await installer(branch, file);
-    folder = await mkdtemp(join(tmpdir(), "vibe-update-"));
-    script = join(folder, file);
-    await writeFile(script, text);
-    env.VIBE_ARCHIVE = `https://github.com/${REPOSITORY}/archive/refs/heads/${branch}.tar.gz`;
-  }
   try {
+    // For tests, VIBE_ARCHIVE is another address for the code. The installer that is already here then fetches it.
+    if (!process.env.VIBE_ARCHIVE) {
+      const { sha, archive, installer } = await download(branch, file);
+      console.log(`Checked the download. This is commit ${sha.slice(0, 7)}: https://github.com/${REPOSITORY}/commit/${sha}`);
+      folder = await mkdtemp(join(tmpdir(), "vibe-update-"));
+      script = join(folder, file);
+      await writeFile(script, installer);
+      await writeFile(join(folder, "vibe.tar.gz"), archive);
+      env.VIBE_ARCHIVE = pathToFileURL(join(folder, "vibe.tar.gz")).href;
+    }
     const code = windows
       ? await start("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], { env })
       : await start("sh", [script], { env });

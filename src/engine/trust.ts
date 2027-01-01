@@ -20,7 +20,7 @@ const SIGNALS = {
   misplaced: { prior: 4, says: "Describes land or a mobile home, not a home in San Francisco" },
   photoless: { prior: 0.7, says: "No photo" },
   copied: { prior: 1, says: "Its photo is also on a post in another part of the city" },
-  confirmed: { prior: -1.5, says: "Listed on more than one site" },
+  confirmed: { prior: -1.5, says: "Listed on more than one site where landlords and managers list" },
 } as const;
 type Name = keyof typeof SIGNALS;
 export type Signals = Record<Name, number>;
@@ -61,8 +61,17 @@ export interface Clues {
   undercut: Set<string>;
 }
 
+const textOf = (r: Row) => `${r.title} ${r.description ?? ""} ${r.amenities.join(" ")}`;
+
+/** Whether this one page of a home has a warning sign of its own, while the home also has a page on a managed site. */
+export const risky = (row: Row, members: Row[], clues: Clues): boolean =>
+  OPEN_SITES.has(row.source) && members.some((m) => !OPEN_SITES.has(m.source)) &&
+  (PRESSURE.test(textOf(row)) || MISPLACED.test(textOf(row)) || clues.undercut.has(row.id) || clues.pasted.has(row.id));
+
 export function signals(home: Row, members: Row[], clues: Clues): Signals {
-  const text = `${home.title} ${home.description ?? ""} ${home.amenities.join(" ")}`;
+  const text = textOf(home);
+  // The home shows the text of its best copy. A scam that copies a real home would hide behind it.
+  const said = [text, ...members.map(textOf)];
   // Nothing at 20% below typical, everything at 70% below.
   const cheap = Math.min(1, Math.max(0, (-0.2 - (home.vs_median ?? 0)) / 0.5));
   const open = members.every((m) => OPEN_SITES.has(m.source));
@@ -76,13 +85,13 @@ export function signals(home: Row, members: Row[], clues: Clues): Signals {
     cheap: open ? cheap : 0,
     teaser: open ? 0 : cheap,
     explained: open && explained ? cheap : 0,
-    pressure: Number(PRESSURE.test(text)),
-    misplaced: Number(MISPLACED.test(text)),
+    pressure: Number(said.some((t) => PRESSURE.test(t))),
+    misplaced: Number(said.some((t) => MISPLACED.test(t))),
     photoless: Number(!home.image),
     undercut: Number(members.some((m) => clues.undercut.has(m.id))),
     pasted: Number(members.some((m) => clues.pasted.has(m.id))),
-    copied: Number(clues.copied.has(home.image ?? "")),
-    confirmed: Number(new Set(members.map((m) => m.source)).size > 1),
+    copied: Number(members.some((m) => clues.copied.has(m.image ?? ""))),
+    confirmed: Number(new Set(members.map((m) => m.source).filter((s) => !OPEN_SITES.has(s))).size > 1),
   };
 }
 

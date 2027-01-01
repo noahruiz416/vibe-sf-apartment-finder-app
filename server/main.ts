@@ -1,7 +1,6 @@
 /** Runs Vibe on a computer: the web app (`open` in the background, `serve` in the foreground), a single refresh, the daily job, an update, or the MCP server. */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ALERT_METHODS } from "../src/shared/alerts";
@@ -10,13 +9,14 @@ import { Engine, METHODS } from "../src/engine";
 import type { Listing } from "../src/engine/model";
 import { SOURCES } from "../src/engine/sources";
 import { Alerts } from "./alerts";
-import { isRunning, open, stop } from "./launch";
+import { dataFolder, keepData } from "./dataFolder";
+import { isRunning, open, refreshRunning, stop } from "./launch";
 import { serveMcp } from "./mcp";
 import { brief } from "./brief";
 import { apiPort } from "./port";
 import { rentcast } from "./rentcast";
 import { lastingNode, parseTime, setDaily } from "./schedule";
-import { backup, fileStorage } from "./storage";
+import { backup, fileStorage, forget } from "./storage";
 import { update } from "./update";
 import { type Method, webServer } from "./web";
 
@@ -41,7 +41,7 @@ Object.defineProperty(globalThis, "DOMParser", {
 });
 
 const PORT = apiPort(process.env.VIBE_PORT);
-const data = resolve(ROOT, (process.env.VIBE_DATA_DIR || "data").replace(/^~(?=\/|$)/, homedir()));
+const data = dataFolder(ROOT, process.env.VIBE_DATA_DIR);
 const key = process.env.RENTCAST_API_KEY;
 // Roomies answers the iPhone app but refuses Node with a bot check, which we respect.
 const sources = SOURCES.filter((s) => s.name !== "roomies");
@@ -62,6 +62,17 @@ const control: ControlApi = {
 };
 const api = new Map([...pick(engine, METHODS), ...pick(alerts, ALERT_METHODS), ...pick(control, CONTROL_METHODS)]);
 const getListings = api.get("getListings")!;
+// A backup must not keep a password or a key that you deleted.
+const deleteAlert = api.get("deleteAlert")!;
+api.set("deleteAlert", async () => {
+  await deleteAlert();
+  await engine.betweenSaves(() => forget(data, "alert"));
+});
+const deleteAgent = api.get("deleteAgent")!;
+api.set("deleteAgent", async (id) => {
+  await deleteAgent(id);
+  await engine.betweenSaves(() => forget(data, "agents", String(id)));
+});
 api.set("getListings", async (...args) => brief((await getListings(...args)) as Listing[]));
 
 function serve() {
@@ -79,6 +90,12 @@ function serve() {
 }
 
 async function refreshOnce() {
+  // Two programs that save the same files would undo each other's changes.
+  const running = await refreshRunning(PORT);
+  if (running) {
+    for (const s of running.sources) console.log(`${s.label}: ${s.ok ? s.count : "failed"}${s.message && ` (${s.message})`}`);
+    return console.log("\nVibe was already running, so it refreshed its own listings.");
+  }
   const { listings, homes, added, repriced, gone, placed, opened } = await engine.refresh();
   for (const s of (await engine.getMeta()).sources)
     console.log(`${s.label}: ${s.ok ? s.count : "failed"}${s.message && ` (${s.message})`}`);
@@ -109,6 +126,8 @@ const commands: Record<string, () => unknown> = {
   schedule: () => schedule(argument),
   update: updateVibe,
   mcp: () => serveMcp(engine),
+  // For the installer, which builds the new version in another folder before it replaces the old one
+  "keep-data": () => keepData(resolve(argument), ROOT, process.env.VIBE_DATA_DIR),
 };
 try {
   if (!commands[command]) throw new Error(`Unknown command. Use one of: ${Object.keys(commands).join(", ")}`);

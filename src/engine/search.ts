@@ -5,7 +5,7 @@ import { NICKNAMES } from "./geo";
 import { rentControlled } from "./buildings";
 import { safety } from "./safety";
 import { EMPTY, type Filters, historyOf, reversedRent, type Listing, type Place, type Row, type Status } from "./model";
-import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, signals, train } from "./trust";
+import { type Clues, distinct, investigate, classify, LIKELY_SCAM, type Review, type Reviews, risky, signals, train } from "./trust";
 
 type Mark = { status: Status; note: string };
 export type Marks = Record<string, Mark>;
@@ -135,6 +135,7 @@ function merge(members: Row[], { marks, reviews, baseline, clues, weights }: Con
       history: historyOf(m),
       first_seen: m.first_seen,
       gone: m.active ? null : m.last_seen,
+      risky: risky(m, members, clues),
     })),
   };
 }
