@@ -30,7 +30,7 @@ async function mailbox() {
       else socket.write("250 ok\r\n");
     });
   });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  await new Promise<void>((done) => server.listen(0, process.platform === "linux" ? "0.0.0.0" : "127.0.0.1", done));
   return { mails, url: `smtp://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => server.close() };
 }
 
@@ -148,4 +148,17 @@ test("turning alerts off while an email is going out keeps them off", async () =
 test("explains a mail server address it cannot use", async () => {
   for (const url of ["smtps://me:pa#ss@mail.example.com", "smtps://me:pa/ss@mail.example.com", "mail.example.com", "https://example.com"])
     await expect(setUp({}, url)).rejects.toThrow("VIBE_SMTP_URL should look like");
+});
+
+test("the password is never sent without encryption, except on this computer", async () => {
+  const box = await mailbox();
+  const storage = { read: async () => null, write: async () => {} };
+  const engine = new Engine(storage, [], () => new Client(0, async (url) => ({ status: 200, url, text: "[]" })));
+  const alert = { email: "me@example.com", also: [], password: "x", filters: EMPTY };
+  // Another name for this computer that does not look like one
+  const elsewhere = new Alerts(storage, engine, box.url.replace("127.0.0.1", "127.0.0.2").replace("//", "//me:secret@"));
+  await expect(elsewhere.putAlert(alert)).rejects.toThrow("Couldn't send");
+  await new Alerts(storage, engine, box.url).putAlert(alert);
+  expect(box.mails).toHaveLength(1);
+  box.close();
 });

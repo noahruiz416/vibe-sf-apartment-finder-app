@@ -246,7 +246,7 @@ export function Detail({ listing: l, labels, onMark, onReview, onRemove, onPlace
           <div className="rows">
             {l.offers.map((o) => (
               <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer">
-                {site(o)} <span>{o.price !== null && dollars(o.price)} <ChevronRight /></span>
+                {site(o)}{o.risky && " (signs of a scam)"} <span>{o.price !== null && dollars(o.price)} <ChevronRight /></span>
               </a>
             ))}
           </div>

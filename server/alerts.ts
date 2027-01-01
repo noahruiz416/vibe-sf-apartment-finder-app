@@ -27,6 +27,8 @@ const MOST_PEOPLE = 5;
 const MOST = 20;
 const TIMEOUT = 20_000;
 
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
 const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -118,7 +120,8 @@ export class Alerts implements AlertApi {
   }
 
   private send({ email, password, also = [] }: Pick<Saved, "email" | "password"> & { also?: string[] }, mail: { subject: string; text: string; html?: string }) {
-    const server = this.server ? { url: this.server } : { host: "smtp.gmail.com", port: 465, secure: true, auth: { user: email, pass: password } };
+    // smtp: starts without encryption. Without requireTLS, someone on the network can keep it that way and read the password.
+    const server = this.server ? { url: this.server, requireTLS: !LOCAL.test(new URL(this.server).hostname) } : { host: "smtp.gmail.com", port: 465, secure: true, auth: { user: email, pass: password } };
     const patience = { connectionTimeout: TIMEOUT, greetingTimeout: TIMEOUT, socketTimeout: TIMEOUT };
     return createTransport({ ...server, ...patience }).sendMail({ from: email, to: [email, ...also], ...mail });
   }

@@ -4,16 +4,16 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { browser, isRunning, open, stop } from "./launch";
-import { backup } from "./storage";
+import { browser, isRunning, open, refreshRunning, stop } from "./launch";
+import { backup, forget } from "./storage";
 import { webServer } from "./web";
 
 const temporary = () => mkdtempSync(join(tmpdir(), "vibe-"));
 
-async function serve(page: string, stopServer = async () => {}) {
+async function serve(page: string, stopServer = async () => {}, more: [string, () => Promise<unknown>][] = []) {
   const folder = temporary();
   writeFileSync(join(folder, "index.html"), page);
-  const server = webServer(new Map([["stopServer", stopServer]]), folder);
+  const server = webServer(new Map<string, () => Promise<unknown>>([["stopServer", stopServer], ...more]), folder);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return { server, port: (server.address() as AddressInfo).port };
 }
@@ -57,4 +57,34 @@ test("the browser command for each system", () => {
   expect(browser("darwin", url)).toEqual(["open", [url]]);
   expect(browser("win32", url)).toEqual(["cmd", ["/c", "start", "", url]]);
   expect(browser("linux", url)).toEqual(["xdg-open", [url]]);
+});
+
+test("a refresh from the command line is left to the Vibe that is running", async () => {
+  let [left, problem]: [number, string | null] = [2, null];
+  const start = vi.fn(async () => {});
+  const { server, port } = await serve("<title>Vibe: San Francisco apartments</title>", undefined,
+    [["startRefresh", start], ["getMeta", async () => ({ refreshing: left-- > 0, problem, sources: [] })]]);
+  expect(await refreshRunning(port, 1)).toMatchObject({ refreshing: false });
+  expect(start).toHaveBeenCalledTimes(1);
+  problem = "offline";
+  await expect(refreshRunning(port, 1)).rejects.toThrow("offline");
+  start.mockRejectedValue(new Error("less than 5 minutes ago"));
+  await expect(refreshRunning(port, 1)).rejects.toThrow("less than 5 minutes ago");
+  server.close();
+  server.closeAllConnections();
+  expect(await refreshRunning(port, 1)).toBeNull();
+});
+
+test("a deleted password or key also goes from the backups", async () => {
+  const folder = temporary();
+  writeFileSync(join(folder, "alert.json"), '{"password":"secret"}');
+  writeFileSync(join(folder, "agents.json"), '{"a":{"key":"k1"},"b":{"key":"k2"}}');
+  writeFileSync(join(folder, "alert.damaged.json"), '{"password":"secret"');
+  await forget(folder, "nothing"); // there are no backups yet
+  const copy = await backup(folder);
+  await forget(folder, "alert");
+  await forget(folder, "agents", "a");
+  expect(readdirSync(copy)).toEqual(["agents.json"]);
+  expect(readFileSync(join(copy, "agents.json"), "utf8")).toBe('{"b":{"key":"k2"}}');
+  expect(readdirSync(folder).sort()).toEqual(["agents.json", "alert.json", "backups"]);
 });

@@ -9,10 +9,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: npm ci
@@ -30,7 +30,7 @@ jobs:
       VIBE_NO_START: 1
       VIBE_NO_BROWSER: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       # A recent refresh, so that starting Vibe does not contact the rental sites
@@ -51,6 +51,11 @@ jobs:
           vibe
           vibe stop
           test -f ~/.vibe-apartments/data/state.json
+          # Data inside the app folder, as the example settings once suggested
+          cp -R ~/.vibe-apartments/data ~/.vibe-apartments/app/data
+          echo 'VIBE_DATA_DIR=./data' > ~/.vibe-apartments/app/.env
+          vibe update
+          test -f ~/.vibe-apartments/app/data/state.json
       - name: Install, start, update while running, and stop (Windows PowerShell)
         if: runner.os == 'Windows'
         shell: powershell
@@ -68,13 +73,19 @@ jobs:
           vibe stop
           if ($LASTEXITCODE) { exit 1 }
           if (-not (Test-Path "$env:USERPROFILE\.vibe-apartments\data\state.json")) { exit 1 }
+          # Data inside the app folder, as the example settings once suggested
+          Copy-Item -Recurse "$env:USERPROFILE\.vibe-apartments\data" "$env:USERPROFILE\.vibe-apartments\app\data"
+          [IO.File]::WriteAllText("$env:USERPROFILE\.vibe-apartments\app\.env", "VIBE_DATA_DIR=./data`n")
+          vibe update
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\.vibe-apartments\app\data\state.json")) { exit 1 }
   iphone:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: npm ci

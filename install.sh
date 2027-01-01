@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/noahruiz416/vibe-sf-apartment-finder-app/main/install.sh | sh
 #
 # Everything goes in ~/.vibe-apartments, including a private copy of Node.js. It needs no password.
-# An update replaces app/ and never touches data/.
+# An update replaces app/ and never touches data/. If your data is inside app/, it is copied to the new version.
 # For tests: VIBE_ARCHIVE is another address for the code, and VIBE_NO_START=1 does not start Vibe.
 set -eu
 
@@ -48,12 +48,14 @@ install_app() {
   say "Downloading Vibe..."
   download "$ARCHIVE" "$TEMP/vibe.tar.gz"
   new=$HOME_DIR/app.new
+  # An earlier update that stopped between the two moves below
+  if [ ! -d "$APP" ] && [ -d "$HOME_DIR/app.old" ]; then mv "$HOME_DIR/app.old" "$APP"; fi
   rm -rf "$new"
   mkdir -p "$new"
   tar -xzf "$TEMP/vibe.tar.gz" -C "$new" --strip-components 1
   if [ -f "$APP/.env" ]; then
     cp -p "$APP/.env" "$new/.env"
-  else
+  elif [ ! -d "$APP/data" ]; then # older copies without settings keep their data in there
     (umask 077 && printf 'VIBE_DATA_DIR=~/.vibe-apartments/data\n' > "$new/.env")
   fi
   say "Setting up Vibe. This can take a few minutes..."
@@ -63,6 +65,7 @@ install_app() {
   fi
   # Keep the old version until the new one is ready.
   if [ -f "$APP/build/main.js" ]; then node "$APP/build/main.js" stop || fail "stop Vibe and run the command again."; fi
+  if [ -d "$APP" ]; then node "$new/build/main.js" keep-data "$APP" || fail "your data could not be copied to the new version. Nothing has changed."; fi
   rm -rf "$HOME_DIR/app.old"
   if [ -d "$APP" ]; then mv "$APP" "$HOME_DIR/app.old"; fi
   mv "$new" "$APP"

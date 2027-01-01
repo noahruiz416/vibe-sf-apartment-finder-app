@@ -55,10 +55,10 @@ The server accepts connections only from this computer. Your iPhone keeps its ow
 
 The installer puts everything in the `.vibe-apartments` folder of your home folder. Your data is in `data` inside it. A clone of the repository uses its own `data` folder.
 
-- **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password.
+- **Save:** Vibe saves each change as you make it. **Settings > Save progress** also makes a backup copy in `data/backups` and keeps the last five. The copies are on the same computer, so they don't help if you lose it. They can contain API keys and your mail password. If you turn off email alerts or delete an agent in Vibe, its password or key also goes from the backups.
 - **Restore:** Stop Vibe, then copy the files from a backup folder into `data`.
 - **Stop:** Choose **Settings > Stop Vibe** or type `vibe stop`. If a refresh is running, Vibe drops it and keeps the earlier listings.
-- **Update:** Type `vibe update`. Vibe makes a backup copy, builds the new version and then swaps it in, so if the update fails, the old version stays. If your copy says "Unknown command", run the install line once more.
+- **Update:** Type `vibe update`. Vibe makes a backup copy, builds the new version and then swaps it in, so if the update fails, the old version stays. If `VIBE_DATA_DIR` points to a folder inside `app`, the update copies it to the new version. If your copy says "Unknown command", run the install line once more.
 - **Try a branch:** Type `vibe update` and the name of the branch, such as `vibe update some-branch`. Only try branches from people you trust, because their code runs on your computer. To go back, type `vibe update`. If the branch is too old to know that command, run the install line.
 - **Update a clone:** Run `npm run update`, or `npm run update some-branch`. This switches your clone to `main` or to that branch. It stops if you changed files or have commits that GitHub doesn't. Then restart Vibe with `npm start`.
 - **Remove:** Type `vibe schedule off` if you set up daily updates, then `vibe stop`. Delete the `.vibe-apartments` folder. This also deletes your data.
@@ -119,7 +119,7 @@ The web app can email you about new listings and price drops. A home must match 
 
 Vibe checks after each refresh. Keep the computer on and run Vibe or [schedule a daily refresh](#daily-updates). The iPhone app doesn't send email.
 
-**Also send to** adds a recipient. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
+**Also send to** adds a recipient. Mail comes from your account. For another mail provider, set `VIBE_SMTP_URL` in `.env`. An address with `smtp:` must offer encryption (STARTTLS), unless the server is on this computer. Vibe stores mail credentials unencrypted on this computer. Keep your data folder and `.env` private.
 
 ## Agents
 

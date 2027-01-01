@@ -110,7 +110,7 @@ export interface Listing extends Row {
   trips: Trip[];
   status: Status;
   mark_note: string;
-  offers: (Pick<Row, "id" | "source" | "url" | "history" | "first_seen"> & { price: number | null; gone: string | null })[];
+  offers: (Pick<Row, "id" | "source" | "url" | "history" | "first_seen"> & { price: number | null; gone: string | null; /** This page has a sign of a scam, even if the home is real. */ risky?: boolean })[];
 }
 
 /** Typical rent on one day for a studio, 1, 2 and 3 bedrooms. */
